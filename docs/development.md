@@ -14,7 +14,7 @@ Run `npm run doctor`, `npm run preflight:ios`, and `npm run bundle:ios` for depe
 
 ## Android build
 
-The app name and Expo slug are `tennis-notebook`; both platform identifiers are `uk.tennisnotebook.app`. Native projects are generated from `app.json`. Regenerate them after identity changes; existing APKs still contain their original name and identifier.
+The app's display name is Tennis Notebook. The Expo slug remains `tennis-notebook`, and both platform identifiers remain `uk.tennisnotebook.app`. Regenerate the native projects from `app.json` and rebuild after display-name changes so the installed app shows the updated name.
 
 Phone and tablet configuration allows portrait/landscape rotation, iPad multitasking, and Android activity resizing. The local `plugins/withResizableActivity.cjs` plugin is applied during native generation. See [Phone and tablet support](tablet-readiness.md) for layout expectations and the device-verification checklist.
 

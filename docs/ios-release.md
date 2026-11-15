@@ -2,6 +2,8 @@
 
 The local project is linked to [@tudor-barbarosie/tennis-notebook](https://expo.dev/accounts/tudor-barbarosie/projects/tennis-notebook), EAS project ID `9593c315-7eab-4491-9215-9618a293d286`. The first iOS simulator cloud build succeeded on 11 November 2026. Apple app registration, signing, runtime testing, and TestFlight submission remain pending.
 
+The current display name is Tennis Notebook. The Expo slug remains `tennis-notebook`, and the iOS bundle identifier remains `uk.tennisnotebook.app`.
+
 iOS release work is paused after the successful simulator build. To resume, confirm Apple Account access and complete individual Developer Program enrollment before configuring signing.
 
 ## Local checks
@@ -67,7 +69,7 @@ The downloaded artifact is `output/ios/tennis-notebook-simulator.tar.gz` (20,562
 
 Static inspection of the compiled `.app` confirmed:
 
-- Display name `tennis-notebook`, bundle identifier `uk.tennisnotebook.app`, version `0.1.0`, build `1`.
+- Display name `tennis-notebook` in this archived simulator build, bundle identifier `uk.tennisnotebook.app`, version `0.1.0`, build `1`. Future builds use the current display name, Tennis Notebook.
 - iPhone and iPad device families, minimum iOS 16.4, all four orientations for both families, and no full-screen requirement.
 - Both `x86_64` and `arm64` simulator slices in the executable and all eight bundled frameworks. Each slice identifies its platform as iOS Simulator; an `arm64` slice here does not permit physical-device installation.
 - App icons, compiled asset catalog and launch storyboard, bundled JavaScript, both PDF fonts and their license.
