@@ -1,4 +1,3 @@
-import React from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import type { PointObservations } from '../domain/points.ts';
 import { other } from '../domain/scoring.ts';

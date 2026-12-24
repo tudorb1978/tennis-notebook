@@ -1,4 +1,3 @@
-import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { countRows, formattedRates, strokeMetrics, strokeRows } from '../reports/metrics.ts';
 import type { PlayerStats, summarisePoints } from '../domain/points.ts';

@@ -1,10 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import type { MatchTiming } from '../domain/history.ts';
 import { pointLabels, pointStakes } from '../domain/scoring.ts';
 import type { MatchScore, PointStake, Side } from '../domain/scoring.ts';
-import { effectiveServer } from '../domain/serviceOrder.ts';
-import { persistentServerOrder } from '../application/matchCommands.ts';
+import { currentServer, persistentServerOrder } from '../application/matchCommands.ts';
 import { setTieBreakLabel } from '../reports/report.ts';
 import type { MatchRecord } from '../storage/model.ts';
 import { CourtLines } from './CourtLines.tsx';
@@ -63,7 +62,7 @@ export function Scoreboard({ record, score, timing, toggleServer, correctScore, 
   }
   const overridden = persistentServerOrder(record, score.current?.server);
   const serving = score.status === 'in-progress' && !reportView
-    ? effectiveServer(score.current!.server, overridden, record.draft.actualServer) : null;
+    ? currentServer(record, score.current!.server) : null;
   const stakes = showPointStakes ? pointStakes(score, serving ?? undefined) : null;
   const status = serving !== null
     ? `${record.players[serving].name} serving${overridden ? ' · order switched' : ''}${score.current!.phase !== 'game' ? ' · tie-break' : ''}`

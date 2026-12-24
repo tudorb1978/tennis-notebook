@@ -1,10 +1,10 @@
 import React from 'react';
-import { Image, Text, View, useWindowDimensions } from 'react-native';
-import { replayMatch } from '../domain/history.ts';
+import { FlatList, ScrollView, Image, Text, View, useWindowDimensions } from 'react-native';
+import { matchSummary } from '../storage/validateHistory.ts';
 import type { MatchScore } from '../domain/scoring.ts';
 import { resultLabel, resultParts } from '../reports/report.ts';
 import type { MatchGroup } from '../storage/matchGroups.ts';
-import type { MatchRecord, PlayerProfile } from '../storage/model.ts';
+import type { PlayerProfile } from '../storage/model.ts';
 import { CourtLines } from './CourtLines.tsx';
 import { Icon } from './Icon.tsx';
 import { Button, Card, Choices, Eyebrow, Row, Stack, T, useContentWidth, useTheme } from './kit.tsx';
@@ -23,7 +23,9 @@ const welcomeFeatures = [
   { icon: 'report', title: 'Share a report', detail: 'Send a match PDF to your coach.' },
 ] as const;
 
-export function MatchLibrary({ groups, players, filter, busy, available, incomplete, onFilter, onNewMatch, onAddToEvent, onPerformance, onOpenMatch }: {
+export function MatchLibrary({ groups, players, filter, busy, available, incomplete, onFilter, onNewMatch, onAddToEvent, onPerformance, onOpenMatch, before, after }: {
+  before: React.ReactNode;
+  after: React.ReactNode;
   groups: readonly MatchGroup[];
   players: readonly PlayerProfile[];
   filter: string;
@@ -50,7 +52,17 @@ export function MatchLibrary({ groups, players, filter, busy, available, incompl
   const emptyMessage = incomplete ? 'No readable matches for this selection'
     : selectedPlayer ? `No matches recorded yet for ${selectedPlayer.name}` : 'No matches recorded yet';
 
-  return <Stack>
+  // Bound the first render even when an entire season belongs to one event.
+  const rows = visibleGroups.flatMap(({ group, matches }) => {
+    const items = [];
+    const columns = grid ? 2 : 1;
+    for (let i = 0; i < matches.length; i += columns) {
+      items.push({ group, matches: matches.slice(i, i + columns), first: i === 0 });
+    }
+    return items;
+  });
+  const header = <Stack>
+    {before}
     <View style={{
       backgroundColor: c.court, borderRadius: 22, padding: empty ? 22 : 20, overflow: 'hidden',
       flexDirection: empty && wide ? 'row' : 'column', alignItems: empty && wide ? 'center' : 'stretch',
@@ -77,7 +89,7 @@ export function MatchLibrary({ groups, players, filter, busy, available, incompl
       <Button primary icon="plus" style={{ flex: 1, minWidth: 0 }} testID="new-match" disabled={busy || !available} onPress={onNewMatch}>New match &amp; event</Button>
       {hasEvents && <Button icon="calendar" style={{ flex: 1, minWidth: 0 }} disabled={busy} onPress={onAddToEvent}>Add match to event</Button>}
     </View>}
-    <Card style={{ gap: 12 }}>
+    <Card style={rows.length ? { borderBottomWidth: 0, borderBottomLeftRadius: 0, borderBottomRightRadius: 0, paddingBottom: 4 } : undefined}>
       <Row style={{ justifyContent: 'space-between' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, flexShrink: 1 }}>
           <View style={{ width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: c.soft }}>
@@ -97,47 +109,6 @@ export function MatchLibrary({ groups, players, filter, busy, available, incompl
           <T small bold style={{ flex: 1 }}>{emptyMessage}</T>
         </View>
       </Button>}
-      {visibleGroups.map(({ group, matches }) => <View key={group.key} style={{ gap: 8, borderTopWidth: 1, borderColor: c.line, paddingTop: 8 }}>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <View style={{ flex: 1, minWidth: 104 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-              <Icon name="calendar" size={13} color={c.sub} />
-              <T small muted style={{ flexShrink: 1 }}>{group.dateLabel}</T>
-            </View>
-            <T bold style={{ fontSize: 16, lineHeight: 22 }}>{group.name}</T>
-          </View>
-          {group.named && <Button quiet compact icon="chart" disabled={busy} onPress={() => onPerformance(group)}>Event performance</Button>}
-        </Row>
-        <View testID={`match-grid-${group.key}`} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch', gap: 8 }}>
-          {matches.map(match => {
-            const projection = match.firstServer === null ? null : replayMatch(match.format, match.firstServer, match.events);
-            const active = projection?.score.status === 'in-progress' || projection?.score.status === 'suspended';
-            const title = `${match.players[0].name} vs ${match.players[1].name}`;
-            const result = projection ? resultLabel(projection.score) : null;
-            const pointCount = projection?.points.length;
-            const status = projection ? statusLabels[projection.score.status] : 'Not started';
-            return <Button key={match.id} testID={`match-card-${match.id}`} label={result ? `${title}, ${status}, ${result}` : `${title}, ${status}`} disabled={busy} onPress={() => onOpenMatch(match.id)}
-              style={{ width: grid ? (width - 40) / 2 : '100%', flexDirection: 'row', alignItems: 'flex-start', gap: 8, backgroundColor: c.bg, paddingHorizontal: 12, paddingVertical: 12 }}>
-              <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
-                <T bold style={{ fontSize: 16, lineHeight: 22 }}>{title}</T>
-                {projection && <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 10 }}>
-                  {resultParts(projection.score).map(({ score, setTieBreak }, index) =>
-                    <Text key={index} style={{ color: c.ink, fontSize: 22, fontWeight: '700', lineHeight: 26, letterSpacing: -0.5, fontVariant: ['tabular-nums'] }}>
-                      {score}{setTieBreak && <Text style={{ fontSize: 14 }}>{setTieBreak}</Text>}
-                    </Text>)}
-                </View>}
-                <T small muted>{match.date}{pointCount === undefined ? '' : ` · ${pointCount} ${pointCount === 1 ? 'recorded point' : 'recorded points'}`}</T>
-              </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                <View style={{ backgroundColor: active ? c.soft : c.card, borderRadius: 8, paddingVertical: 4, paddingHorizontal: 7 }}>
-                  <T small bold style={{ color: active ? c.ink : c.sub }}>{status}</T>
-                </View>
-                <Icon name="chevron-right" size={15} color={c.sub} />
-              </View>
-            </Button>;
-          })}
-        </View>
-      </View>)}
     </Card>
     {empty && <Card style={{ gap: 14, padding: 17 }}>
       <T bold>From first point to final report</T>
@@ -156,4 +127,74 @@ export function MatchLibrary({ groups, players, filter, busy, available, incompl
       </View>
     </Card>}
   </Stack>;
+
+  function renderRow({ group, matches, first }: typeof rows[number], index: number) {
+    const last = index === rows.length - 1;
+    return <View key={matches[0]!.id} style={{ gap: 8, backgroundColor: c.card, borderColor: c.line, borderLeftWidth: 1, borderRightWidth: 1,
+      paddingHorizontal: 15, paddingTop: 8, ...(last && { borderBottomWidth: 1, borderBottomLeftRadius: 17, borderBottomRightRadius: 17, paddingBottom: 15 }) }}>
+      {first && <Row style={{ borderTopWidth: 1, borderColor: c.line, paddingTop: 8, justifyContent: 'space-between' }}>
+        <View style={{ flex: 1, minWidth: 104 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            <Icon name="calendar" size={13} color={c.sub} />
+            <T small muted style={{ flexShrink: 1 }}>{group.dateLabel}</T>
+          </View>
+          <T bold style={{ fontSize: 16, lineHeight: 22 }}>{group.name}</T>
+        </View>
+        {group.named && <Button quiet compact icon="chart" disabled={busy} onPress={() => onPerformance(group)}>Event performance</Button>}
+      </Row>}
+      <View testID={first ? `match-grid-${group.key}` : undefined} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch', gap: 8 }}>
+        {matches.map(match => {
+          const summary = match.firstServer === null ? null : matchSummary(match);
+          const active = summary?.score.status === 'in-progress' || summary?.score.status === 'suspended';
+          const title = `${match.players[0].name} vs ${match.players[1].name}`;
+          const result = summary ? resultLabel(summary.score) : null;
+          const pointCount = summary?.pointCount;
+          const status = summary ? statusLabels[summary.score.status] : 'Not started';
+          return <Button key={match.id} testID={`match-card-${match.id}`} label={result ? `${title}, ${status}, ${result}` : `${title}, ${status}`} disabled={busy} onPress={() => onOpenMatch(match.id)}
+            style={{ width: grid ? (width - 40) / 2 : '100%', flexDirection: 'row', alignItems: 'flex-start', gap: 8, backgroundColor: c.bg, paddingHorizontal: 12, paddingVertical: 12 }}>
+            <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
+              <T bold style={{ fontSize: 16, lineHeight: 22 }}>{title}</T>
+              {summary && <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 10 }}>
+                {resultParts(summary.score).map(({ score, setTieBreak }, index) =>
+                  <Text key={index} style={{ color: c.ink, fontSize: 22, fontWeight: '700', lineHeight: 26, letterSpacing: -0.5, fontVariant: ['tabular-nums'] }}>
+                    {score}{setTieBreak && <Text style={{ fontSize: 14 }}>{setTieBreak}</Text>}
+                  </Text>)}
+              </View>}
+              <T small muted>{match.date}{pointCount === undefined ? '' : ` · ${pointCount} ${pointCount === 1 ? 'recorded point' : 'recorded points'}`}</T>
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+              <View style={{ backgroundColor: active ? c.soft : c.card, borderRadius: 8, paddingVertical: 4, paddingHorizontal: 7 }}>
+                <T small bold style={{ color: active ? c.ink : c.sub }}>{status}</T>
+              </View>
+              <Icon name="chevron-right" size={15} color={c.sub} />
+            </View>
+          </Button>;
+        })}
+      </View>
+    </View>;
+  }
+
+  const padding = { paddingTop: 10, paddingBottom: 28 };
+  const footer = after ? <View style={{ marginTop: 16 }}>{after}</View> : undefined;
+  // A small library renders faster without window measurement and batching.
+  if (rows.length <= 12) {
+    return <ScrollView testID="library-list" contentContainerStyle={padding}>
+      {header}
+      {rows.map(renderRow)}
+      {footer}
+    </ScrollView>;
+  }
+
+  return <FlatList
+    testID="library-list"
+    data={rows}
+    initialNumToRender={8}
+    maxToRenderPerBatch={8}
+    windowSize={7}
+    keyExtractor={row => row.matches[0]!.id}
+    contentContainerStyle={padding}
+    ListHeaderComponent={header}
+    ListFooterComponent={footer}
+    renderItem={({ item, index }) => renderRow(item, index)}
+  />;
 }

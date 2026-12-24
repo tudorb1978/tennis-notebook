@@ -1,4 +1,5 @@
-import { appendEvent, replayMatch, undoLast } from '../domain/history.ts';
+import { activeProjection } from '../storage/validateHistory.ts';
+import { prepareAppend, undoLast } from '../domain/history.ts';
 import type { MatchEvent } from '../domain/history.ts';
 import { decidePoint } from '../domain/pointDecision.ts';
 import { clearReturn, doubleFaultObservations } from '../domain/points.ts';
@@ -11,7 +12,7 @@ import { effectiveServer } from '../domain/serviceOrder.ts';
 import { answerServeEntry, previousServeEntryStep, serveEntryStep, skipServeEntry } from '../domain/serveEntry.ts';
 import type { MatchGroup } from '../storage/matchGroups.ts';
 import { emptyDraft } from '../storage/model.ts';
-import type { MatchDraft, MatchRecord, PlayerProfile, RecordingMode, UnstartedMatchRecord } from '../storage/model.ts';
+import type { MatchDraft, MatchRecord, PlayerProfile, RecordingMode, StartedMatchRecord, UnstartedMatchRecord } from '../storage/model.ts';
 
 export type SavedMatchDetails = Pick<MatchRecord, 'group' | 'date' | 'round' | 'venue' | 'surface' | 'courtSetting' | 'conditions'>;
 export type MatchDetails = Required<SavedMatchDetails>;
@@ -44,6 +45,10 @@ export function canRecordMatch(status: MatchScore['status'] | undefined): boolea
   return status === 'in-progress' || status === 'suspended';
 }
 
+export function setupFormat(id: PresetId, event: MatchGroup | null) {
+  return event?.latest.format.id === id ? event.latest.format : presets[id];
+}
+
 /** Construct the same saved record regardless of the form or layout that supplied the values. */
 export function createMatch(values: SetupValues, players: readonly PlayerProfile[], setupEvent: MatchGroup | null, runtime: CommandRuntime): {
   match: UnstartedMatchRecord;
@@ -59,7 +64,7 @@ export function createMatch(values: SetupValues, players: readonly PlayerProfile
   const match: UnstartedMatchRecord = {
     schemaVersion: 1, id: runtime.id(), revision: 0, createdAt: now, updatedAt: now, timingStartedAt: null,
     players: [{ id: ownerId, name }, { id: null, name: values.opponent.trim() }], ...details, ...(eventId ? { eventId } : {}),
-    format: setupEvent?.latest.format.id === values.preset ? setupEvent.latest.format : presets[values.preset],
+    format: setupFormat(values.preset, setupEvent),
     firstServer: null, mode: values.mode, events: [], draft: emptyDraft(),
   };
   return { match, newPlayer };
@@ -68,12 +73,16 @@ export function createMatch(values: SetupValues, players: readonly PlayerProfile
 export function appendMatchEvent(match: MatchRecord, event: MatchEvent, clearDraft = false): MatchRecord {
   if (match.firstServer === null) throw new Error('Start the match before recording play.');
   const savedOrder = clearDraft ? preserveLegacyServerOrder(match) : match;
-  return { ...savedOrder, events: appendEvent(match.format, match.firstServer, match.events, event), draft: clearDraft ? emptyDraft() : match.draft };
+  const next = { ...savedOrder, firstServer: match.firstServer,
+    events: prepareAppend(match.format, match.firstServer, match.events, event),
+    draft: clearDraft ? emptyDraft() : match.draft };
+  activeProjection(next);
+  return next;
 }
 
 export function undoMatch(match: MatchRecord, id: string): MatchRecord {
   if (match.firstServer === null) throw new Error('Start the match before recording play.');
-  if (!canRecordMatch(replayMatch(match.format, match.firstServer, match.events).score.status)) {
+  if (!canRecordMatch(activeProjection(match).score.status)) {
     throw new Error('Finished matches cannot be undone.');
   }
   return { ...preserveLegacyServerOrder(match), events: undoLast(match.format, match.firstServer, match.events, id), draft: emptyDraft() };
@@ -96,19 +105,24 @@ export function selectPointDetail(match: MatchRecord, pending: MatchDraft['pendi
 }
 
 export function toggleDraftServer(match: MatchRecord, scheduledServer: Side): MatchRecord {
-  const current = effectiveServer(scheduledServer, persistentServerOrder(match, scheduledServer), match.draft.actualServer);
+  const current = currentServer(match, scheduledServer);
   return { ...match, serverOrderSwitched: other(current) !== scheduledServer, draft: { ...match.draft, actualServer: null } };
+}
+
+/** The rules schedule a server. Switches and draft overrides describe who actually serves. */
+export function currentServer(match: MatchRecord, scheduled: Side) {
+  return effectiveServer(scheduled, persistentServerOrder(match, scheduled), match.draft.actualServer);
 }
 
 /** Older versions kept the selection in the current draft. Retain that choice on upgrade. */
 export function persistentServerOrder(match: MatchRecord, scheduledServer?: Side): boolean {
   if (match.serverOrderSwitched !== undefined) return match.serverOrderSwitched;
   if (match.draft.actualServer == null || match.firstServer === null) return false;
-  const scheduled = scheduledServer ?? replayMatch(match.format, match.firstServer, match.events).score.current?.server;
+  const scheduled = scheduledServer ?? activeProjection(match).score.current?.server;
   return scheduled !== undefined && match.draft.actualServer !== scheduled;
 }
 
-function preserveLegacyServerOrder(match: MatchRecord): MatchRecord {
+function preserveLegacyServerOrder(match: StartedMatchRecord): StartedMatchRecord {
   return match.serverOrderSwitched === undefined && match.draft.actualServer != null
     ? { ...match, serverOrderSwitched: persistentServerOrder(match) } : match;
 }
@@ -116,10 +130,9 @@ function preserveLegacyServerOrder(match: MatchRecord): MatchRecord {
 /** Snapshot the server on each new point so later switches cannot rewrite its statistics. */
 export function preparePointInput(match: MatchRecord, input: PointInput, currentScore?: MatchScore): PointInput {
   if (match.firstServer === null) throw new Error('Start the match before recording play.');
-  const score = currentScore ?? replayMatch(match.format, match.firstServer, match.events).score;
+  const score = currentScore ?? activeProjection(match).score;
   if (score.status !== 'in-progress' || !score.current) throw new Error('The match is not in progress.');
-  return { ...input, actualServer: input.actualServer ?? effectiveServer(score.current.server,
-    persistentServerOrder(match, score.current.server), match.draft.actualServer) };
+  return { ...input, actualServer: input.actualServer ?? currentServer(match, score.current.server) };
 }
 
 /** The form selects an actual player; the scoring engine stores its baseline service order. */

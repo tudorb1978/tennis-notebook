@@ -1,4 +1,3 @@
-import React from 'react';
 import { View } from 'react-native';
 import { Button, Card, Heading, Stack, T, useTheme } from './kit.tsx';
 

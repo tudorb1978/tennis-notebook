@@ -1,4 +1,3 @@
-import React from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import type { Side } from '../domain/scoring.ts';
 import { endingNames, strokeNames } from '../reports/report.ts';

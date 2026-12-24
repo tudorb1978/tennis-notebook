@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Text, View, useWindowDimensions } from 'react-native';
 import { isMatchDate, localDate, monthsBefore } from '../domain/matchDates.ts';
 import { performanceCountLabels, playerPerformance } from '../reports/playerPerformance.ts';

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 import { expectedServer } from '../domain/history.ts';
 import type { EditImpact } from '../domain/history.ts';

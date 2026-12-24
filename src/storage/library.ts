@@ -21,13 +21,13 @@ export interface Library {
 
 class NewerMatchVersion extends Error {}
 
-export function decodeMatch(row: MatchRow): MatchRecord {
+export function decodeMatch(row: MatchRow, purpose: 'read' | 'active' = 'read'): MatchRecord {
   const record: unknown = JSON.parse(row.payload);
   if (record && typeof record === 'object' && 'schemaVersion' in record &&
     typeof record.schemaVersion === 'number' && record.schemaVersion > 1) {
     throw new NewerMatchVersion();
   }
-  validateMatch(record);
+  validateMatch(record, purpose);
   if (record.id !== row.id || record.revision !== row.revision || record.players[0].id !== row.playerId) {
     throw new Error('Match details disagree with the saved index.');
   }

@@ -1,4 +1,4 @@
-import { validateHistory } from './validateHistory.ts';
+import { activeProjection, validateHistory } from './validateHistory.ts';
 import { checkBackupSize, maxRecordsPerPart, utf8Size } from './backup.ts';
 import type { BackupPartInfo } from './backup.ts';
 import type { MatchEvent } from '../domain/history.ts';
@@ -55,7 +55,7 @@ function timestamp(value: unknown): void { text(value, 40, true); if (!Number.is
 export function validatePlayer(value: unknown): asserts value is PlayerProfile {
   object(value); id(value.id); text(value.name, 80, true); timestamp(value.createdAt);
 }
-export function validateMatch(value: unknown): asserts value is MatchRecord {
+export function validateMatch(value: unknown, purpose: 'read' | 'active' = 'read'): asserts value is MatchRecord {
   object(value);
   if (value.schemaVersion !== 1) throw new Error('Unsupported match version.');
   id(value.id); timestamp(value.createdAt); timestamp(value.updatedAt);
@@ -102,7 +102,8 @@ export function validateMatch(value: unknown): asserts value is MatchRecord {
     validateFormat(match.format);
   } else {
     if (match.timingStartedAt !== undefined) timestamp(match.timingStartedAt);
-    validateHistory(match.format, match.firstServer, match.events);
+    if (purpose === 'active') activeProjection(match);
+    else validateHistory(match);
   }
 }
 
@@ -123,6 +124,7 @@ export function parseBackup(input: string): Backup {
         throw new Error('Invalid backup part information.');
       }
     }
+    // Keep the original marker so backups made before the rename still open.
     if (value.application !== 'tennis-tracker' || value.schemaVersion !== 1) throw new Error('Unsupported backup format.');
     timestamp(value.exportedAt);
     if (!Array.isArray(value.players) || !Array.isArray(value.matches) || value.players.length > maxRecordsPerPart || value.matches.length > maxRecordsPerPart) throw new Error('Invalid backup contents.');

@@ -1,3 +1,5 @@
+import { describeFormat } from '../../src/domain/formatDescription.ts';
+import { activeProjection, matchSummary } from '../../src/storage/validateHistory.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
@@ -65,11 +67,14 @@ test('Match setup constructs a valid unstarted record without mutating form data
 test('Adding a match to an event preserves its identity and historical rules snapshot', () => {
   const latest = fixture();
   latest.serverOrderSwitched = true;
-  latest.format = { ...latest.format, name: 'Earlier FAST4 rules', serviceLet: 'play-on' };
+  latest.format = { ...latest.format, stages: [{ ...presets['fast4-single'].stages[0],
+    tieBreak: { pointsToWin: 5, winBy: 1, cap: 5, serviceOrder: 'one-then-two' } }], name: 'Earlier FAST4 rules', serviceLet: 'play-on' };
   const event: MatchGroup = { key: 'event-existing', name: latest.group, dateLabel: latest.date, named: true, latest, matches: [latest] };
   const { match } = createMatch(values, [player], event, runtime());
   assert.equal(match.eventId, event.key);
   assert.deepEqual(match.format, latest.format);
+  assert.match(describeFormat(match.format), /3–3 to 5, capped at 5/);
+  assert.match(describeFormat(match.format), /Play on after a service let/);
   assert.equal(match.serverOrderSwitched, undefined, 'A service-order mistake belongs only to the original match.');
   const changed = createMatch({ ...values, preset: 'normal-best-of-three' }, [player], event, runtime()).match;
   assert.equal(changed.eventId, event.key);
@@ -292,4 +297,41 @@ test('Going back to double fault replaces a stale second serve and return, inclu
     assert.equal(stats.players[server].secondServesIn, 0);
     assert.equal(draft.draft.observations.secondServe, 'in');
   }
+});
+
+test('The active calculation follows events, first server, format and starting time only', () => {
+  const recorded = appendMatchEvent(fixture(), point, true);
+  assert(recorded.firstServer !== null);
+  const result = activeProjection(recorded);
+  assert.equal(activeProjection({ ...recorded, draft: { ...emptyDraft(), lets: 3 } }), result);
+  assert.equal(activeProjection({ ...recorded, players: [recorded.players[0], { id: null, name: 'Different' }] }), result);
+  assert.equal(Object.isFrozen(recorded.events[0]), true);
+  const timed = activeProjection({ ...recorded, timingStartedAt: '2026-10-01T13:00:00Z' });
+  assert.notEqual(timed, result);
+  assert.equal(timed.timing?.startedAt, '2026-10-01T13:00:00Z');
+  assert.equal(activeProjection({ ...recorded, firstServer: 1 }).score.firstServer, 1);
+  assert.equal(activeProjection({ ...recorded, format: presets['normal-best-of-three'] }).score.format.stages.length, 3);
+  const next = undoMatch(recorded, 'undo');
+  assert(next.firstServer !== null);
+  assert.equal(activeProjection(next).points.length, 0);
+  assert.equal(matchSummary(next).pointCount, 0);
+  assert.equal(matchSummary(recorded).pointCount, 1);
+});
+
+test('The library reuses validated summaries until history changes or a record is restored', () => {
+  const match = fixture();
+  validateMatch(match);
+  const original = matchSummary(match);
+  assert.equal(matchSummary({ ...match, matchNotes: 'New note' }), original);
+  const restored = { ...structuredClone(match), events: [point] };
+  validateMatch(restored);
+  const next = matchSummary(restored);
+  assert.notEqual(next, original);
+  assert.equal(next.pointCount, 1);
+  assert.deepEqual(next.score.current?.points, [1, 0]);
+  const edited = appendMatchEvent(restored, { type: 'edit-point', id: 'edit', targetId: point.id,
+    input: { type: 'winner-only', winner: 1 } });
+  assert(edited.firstServer !== null);
+  assert.deepEqual(matchSummary(edited).score.current?.points, [0, 1]);
+  assert.deepEqual(matchSummary(restored).score.current?.points, [1, 0]);
 });

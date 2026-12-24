@@ -86,7 +86,7 @@ test('Views use application commands rather than repositories or history mutatio
       assert.notEqual(target, path.join(sourceRoot, 'storage/repository.ts'), violation(file, target));
       assert.notEqual(target, path.join(sourceRoot, 'reports/files.ts'), violation(file, target));
       if (target === path.join(sourceRoot, 'domain/history.ts')) {
-        assert.ok(!names.some(name => name === 'appendEvent' || name === 'undoLast'), `History mutations belong in application commands: ${violation(file, target)}`);
+        assert.ok(!names.some(name => ['appendEvent', 'prepareAppend', 'undoLast'].includes(name)), `History mutations belong in application commands: ${violation(file, target)}`);
       }
       if (inDirectory(target, 'platform')) {
         assert.equal(file, path.join(root, 'App.tsx'), `Only the composition root wires platform adapters: ${violation(file, target)}`);

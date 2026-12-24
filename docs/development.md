@@ -70,8 +70,8 @@ Choose and preserve production signing credentials before public distribution, c
 
 The current Expo CLI and fingerprint dependencies report moderate upstream glob/minimatch advisories affecting development tooling. No force downgrade or cross-major override is applied. Recheck supported Expo updates before a public release; these tools do not run inside the bundled Android app.
 
-## Verified preview build
+## Verification on 24 December 2026
 
-The verification below describes the earlier `uk.tennistracker.app` preview. A newly packaged `uk.tennisnotebook.app` APK needs its own native verification.
+For the current `uk.tennisnotebook.app` preview, the local checks include TypeScript with unused-symbol checks, domain and repository tests, phone and tablet browser journeys, and extracted PDF comparisons. The same commands run in the GitHub Actions workflow on pushes and pull requests. See [Android performance checks](performance.md) for the separate emulator workload and its limitations.
 
-The current preview APK passed signature and checksum verification. Type checking and 54 automated domain, SQLite, backup, and PDF tests passed. The browser application test passed through match completion, PDF and CSV exports, and restore into empty storage. The APK also passed an Android 16 emulator trial: native recording, cold start with network disabled, recovery of a pending stroke, saved notes, detailed serve entry, and PDF sharing. A physical phone trial remains the next step.
+Earlier physical phone feedback applies to earlier previews. Test the current build on a physical device before making release decisions.

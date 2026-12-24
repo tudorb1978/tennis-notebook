@@ -1,6 +1,6 @@
 import { ReplayError, replayMatch } from '../domain/history.ts';
-import type { MatchFormat, Side } from '../domain/scoring.ts';
-import type { MatchEvent } from '../domain/history.ts';
+import type { StartedMatchRecord } from './model.ts';
+import type { MatchEvent, MatchProjection } from '../domain/history.ts';
 import { validateObservations, validatePointShape } from '../domain/points.ts';
 import { validateCorrection, validateLifecycle } from '../domain/scoring.ts';
 
@@ -54,15 +54,63 @@ function invalidAction(index: number, cause: unknown) {
   return new Error(`Action ${index + 1} is invalid. ${cause instanceof Error ? cause.message : ''}`);
 }
 
-export function validateHistory(format: MatchFormat, firstServer: Side, events: readonly MatchEvent[]) {
+function checkHistory({ format, firstServer, events, timingStartedAt }: StartedMatchRecord) {
   const ids = new Set<string>();
   for (const [index, event] of events.entries()) {
     try { validateAction(event, ids); }
     catch (error) { throw invalidAction(index, error); }
   }
-  try { replayMatch(format, firstServer, events); }
+  try { return replayMatch(format, firstServer, events, timingStartedAt); }
   catch (error) {
     if (error instanceof ReplayError) throw invalidAction(events.indexOf(error.event), error);
     throw error;
   }
+}
+
+interface Summary {
+  format: StartedMatchRecord['format'];
+  score: MatchProjection['score'];
+  pointCount: number;
+}
+
+// The library owns its event arrays. Removing or reloading a row also drops
+// its summary, even when a restored match happens to have the same ID.
+const summaries = new WeakMap<readonly MatchEvent[], Summary>();
+let active: { format: StartedMatchRecord['format']; events: readonly MatchEvent[]; start: string | undefined; result: MatchProjection } | undefined;
+
+// createScore takes its own rules copy. Compare the original input reference.
+export function validateHistory(match: StartedMatchRecord) {
+  const result = checkHistory(match);
+  summaries.set(match.events, { format: match.format, score: result.score, pointCount: result.points.length });
+  return result;
+}
+
+export function matchSummary(match: StartedMatchRecord): Summary {
+  const cached = summaries.get(match.events);
+  if (cached && cached.format === match.format && cached.score.firstServer === match.firstServer) return cached;
+  validateHistory(match);
+  return summaries.get(match.events)!;
+}
+
+// Only the active match needs a full projection. Seal the inputs once so the
+// save path cannot accidentally trust a mutated event or rules snapshot.
+const sealed = new WeakSet<object>();
+function sealSnapshot(value: unknown) {
+  if (!value || typeof value !== 'object' || sealed.has(value)) return;
+  for (const child of Object.values(value)) sealSnapshot(child);
+  Object.freeze(value);
+  sealed.add(value);
+}
+
+export function activeProjection(match: StartedMatchRecord): MatchProjection {
+  const { events, timingStartedAt: start } = match;
+  if (active && active.events === events && active.start === start && active.format === match.format &&
+      active.result.score.firstServer === match.firstServer) {
+    return active.result;
+  }
+  const result = validateHistory(match);
+  sealSnapshot(match.format);
+  sealSnapshot(events);
+  active = { format: match.format, events, start, result };
+  return result;
 }

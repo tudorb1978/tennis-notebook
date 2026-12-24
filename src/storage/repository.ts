@@ -90,7 +90,7 @@ export class MatchRepository {
   async getMatch(id: string): Promise<MatchRecord | null> {
     const row = await this.db.getFirstAsync<MatchRow>('SELECT id, playerId, revision, updatedAt, payload FROM matches WHERE id = ?', id);
     if (!row) return null;
-    try { return decodeMatch(row); }
+    try { return decodeMatch(row, 'active'); }
     catch { throw new Error('This match cannot be read. Check Backup and restore in Settings.'); }
   }
   async resumeId(): Promise<string | null> { return (await this.db.getFirstAsync<{ value: string | null }>("SELECT value FROM preferences WHERE key = 'resumeMatch'"))?.value ?? null; }
@@ -130,7 +130,7 @@ export class MatchRepository {
   }
   private async writeMatch<T extends MatchRecord>(record: T, expectedRevision: number): Promise<T> {
     const saved = { ...record, revision: expectedRevision + 1 };
-    try { validateMatch(saved); }
+    try { validateMatch(saved, 'active'); }
     catch (error) {
       throw new InvalidMatchError(error instanceof Error ? error.message : 'Invalid match data.');
     }

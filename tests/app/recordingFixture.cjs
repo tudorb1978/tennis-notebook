@@ -1,0 +1,56 @@
+const fs = require('node:fs');
+const { expect } = require((process.env.PLAYWRIGHT_MODULE || 'playwright') + '/test');
+
+// The restore journey swaps browser contexts to simulate a fresh installation.
+module.exports = function recordingFixture(getPage) {
+  const button=name=>getPage().getByRole('button',{name,exact:true});
+  const idle=async()=>{await expect(getPage().getByText('Saving…',{exact:true})).toHaveCount(0);};
+  const points=async(a,b)=>{
+    await expect(getPage().locator('[data-testid^="score-0-"]').last()).toHaveText(a);
+    await expect(getPage().locator('[data-testid^="score-1-"]').last()).toHaveText(b);
+  };
+  const noPointSaved=()=>expect(getPage().getByTestId('point-saved-confirmation')).toHaveCount(0,{timeout:1000});
+  const choose=async(label,value)=>{await getPage().getByText(label,{exact:true}).locator('..').getByRole('button',{name:value,exact:true}).click();};
+  const pickWinner=side=>getPage().getByTestId(`point-winner-${side}`).click();
+  const serviceQuestion=async(step,missed=false)=>{
+    for(const name of ['first-serve','second-serve','return-result','return-stroke']){
+      const question=getPage().getByTestId(`service-step-${name}`);
+      if(name===step)await expect(question).toBeVisible();else await expect(question).toHaveCount(0);
+    }
+    await expect(getPage().getByTestId('service-choices')).toHaveCount(step==='point-ending'?0:1);
+    await expect(getPage().getByTestId('skip-service-detail')).toHaveCount(step==='point-ending'?0:1);
+    for(const side of [0,1]){
+      const option=getPage().getByTestId(`point-winner-${side}`);
+      if(step==='point-ending'&&!missed)await expect(option).toBeVisible();else await expect(option).toHaveCount(0);
+    }
+    if(step!=='point-ending'){
+      await expect(button('Not sure which error')).toHaveCount(0);
+      await expect(getPage().locator('[data-testid^="ending-section-"]')).toHaveCount(0);
+    }
+  };
+  const openStart=async(opponent)=>{
+    await getPage().getByRole('button',{name:`Alex vs ${opponent}, Not started`,exact:true}).click();
+    await button('Start match').click();
+    await expect(getPage().getByRole('heading',{name:'Who serves first?',exact:true})).toBeVisible();
+    await expect(getPage().getByTestId('start-match')).toBeDisabled();
+  };
+  const correction=async(games,score,nextServer='Jamie',expectedServer)=>{
+    await button('Correct score').click();
+    if(expectedServer)await expect(getPage().getByText('Next server',{exact:true}).locator('..').getByRole('button',{name:expectedServer,exact:true})).toHaveAttribute('aria-pressed','true');
+    for(let i=0;i<2;i++)await getPage().getByRole('textbox',{name:`${i?'Jamie':'Alex'} games`,exact:true}).fill(String(games[i]));
+    if(games[0]===3&&games[1]===3){
+      for(let i=0;i<2;i++)await getPage().getByRole('textbox',{name:`${i?'Jamie':'Alex'} points`,exact:true}).fill(String(score[i]));
+    }else{
+      const labels=getPage().getByText('Points',{exact:true});
+      // Scope to the two correction cards, excluding the scoreboard column heading.
+      for(let i=0;i<2;i++)await labels.nth(i+1).locator('..').getByRole('button',{name:['0','15','30','40','Ad'][score[i]],exact:true}).click();
+    }
+    await choose('Next server',nextServer);await getPage().getByTestId('apply-correction').click();await expect(getPage().getByRole('button',{name:'Apply correction',exact:true})).toHaveCount(0);await idle();await noPointSaved();
+  };
+  const settingsBackup=async()=>{
+    const pending=getPage().waitForEvent('download');
+    await button('Back up all records').click();
+    return JSON.parse(fs.readFileSync(await (await pending).path(),'utf8'));
+  };
+  return { button, idle, points, noPointSaved, choose, pickWinner, serviceQuestion, openStart, correction, settingsBackup };
+};

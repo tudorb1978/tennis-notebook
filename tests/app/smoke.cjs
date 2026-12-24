@@ -14,7 +14,7 @@ const output=process.env.TEST_OUTPUT||'/tmp';
   let context=await browser.newContext({viewport:{width:412,height:915},acceptDownloads:true});
   let page=await context.newPage();const errors=[];
   const wire=()=>{page.on('pageerror',e=>errors.push(e.message));page.on('console',message=>{if(message.type()==='error'&&/Unexpected text node|must be rendered within a <Text>/i.test(message.text()))errors.push(message.text());});};wire();
-  const button=name=>page.getByRole('button',{name,exact:true});
+  const { button, idle, points, noPointSaved, choose, pickWinner, serviceQuestion, openStart, correction, settingsBackup } = require('./recordingFixture.cjs')(() => page);
   const lightAppearance=async()=>{
     const newMatch=button('Start recording your first match');
     await expect(newMatch).toHaveCSS('background-color','rgb(33, 74, 56)');
@@ -28,12 +28,6 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     });
     assert.equal(background,'rgb(244, 245, 237)');
   };
-  const idle=async()=>{await expect(page.getByText('Saving…',{exact:true})).toHaveCount(0);};
-  const points=async(a,b)=>{
-    await expect(page.locator('[data-testid^="score-0-"]').last()).toHaveText(a);
-    await expect(page.locator('[data-testid^="score-1-"]').last()).toHaveText(b);
-  };
-  const noPointSaved=()=>expect(page.getByTestId('point-saved-confirmation')).toHaveCount(0,{timeout:1000});
   const pointSaved=async(score,context,winnerSide,next='Next point')=>{
     // React Native's web animation calculates elapsed time with Date.now().
     await page.clock.setSystemTime(await page.evaluate(()=>Date.now()));
@@ -47,8 +41,6 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     await expect(page.getByTestId('point-saved-accent')).toHaveCSS('background-color',winnerSide===0?'rgb(224, 242, 174)':'rgb(223, 235, 245)');
     await expect(confirmation).toHaveCSS('pointer-events','none');
   };
-  const choose=async(label,value)=>{await page.getByText(label,{exact:true}).locator('..').getByRole('button',{name:value,exact:true}).click();};
-  const pickWinner=side=>page.getByTestId(`point-winner-${side}`).click();
   const skipServiceDetails=async()=>{
     for(let attempts=0;attempts<3&&await page.getByTestId('skip-service-detail').count();attempts++){
       const current=await page.locator('[data-testid^="service-step-"]').getAttribute('data-testid');
@@ -56,22 +48,6 @@ const output=process.env.TEST_OUTPUT||'/tmp';
       await expect(page.getByTestId(current)).toHaveCount(0);await idle();
     }
     await expect(page.getByTestId('skip-service-detail')).toHaveCount(0);
-  };
-  const serviceQuestion=async(step,missed=false)=>{
-    for(const name of ['first-serve','second-serve','return-result','return-stroke']){
-      const question=page.getByTestId(`service-step-${name}`);
-      if(name===step)await expect(question).toBeVisible();else await expect(question).toHaveCount(0);
-    }
-    await expect(page.getByTestId('service-choices')).toHaveCount(step==='point-ending'?0:1);
-    await expect(page.getByTestId('skip-service-detail')).toHaveCount(step==='point-ending'?0:1);
-    for(const side of [0,1]){
-      const option=page.getByTestId(`point-winner-${side}`);
-      if(step==='point-ending'&&!missed)await expect(option).toBeVisible();else await expect(option).toHaveCount(0);
-    }
-    if(step!=='point-ending'){
-      await expect(button('Not sure which error')).toHaveCount(0);
-      await expect(page.locator('[data-testid^="ending-section-"]')).toHaveCount(0);
-    }
   };
   const captureService=async(step,missed=false)=>{
     const viewport=page.viewportSize();
@@ -120,28 +96,9 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     const depth=await page.getByText('Recording depth',{exact:true}).boundingBox();
     assert.ok(players.y<event.y&&event.y<format.y&&format.y<depth.y,'Setup order must be Players, event/context, format, recording depth');
   };
-  const openStart=async(opponent)=>{
-    await page.getByRole('button',{name:`Alex vs ${opponent}, Not started`,exact:true}).click();
-    await button('Start match').click();
-    await expect(page.getByRole('heading',{name:'Who serves first?',exact:true})).toBeVisible();
-    await expect(page.getByTestId('start-match')).toBeDisabled();
-  };
   const confirmStart=async()=>{
     await page.getByTestId('first-server-0').click();
     await page.getByTestId('start-match').click();await expect(page.getByTestId('point-winner-0')).toBeVisible();await idle();
-  };
-  const correction=async(games,score,nextServer='Jamie',expectedServer)=>{
-    await button('Correct score').click();
-    if(expectedServer)await expect(page.getByText('Next server',{exact:true}).locator('..').getByRole('button',{name:expectedServer,exact:true})).toHaveAttribute('aria-pressed','true');
-    for(let i=0;i<2;i++)await page.getByRole('textbox',{name:`${i?'Jamie':'Alex'} games`,exact:true}).fill(String(games[i]));
-    if(games[0]===3&&games[1]===3){
-      for(let i=0;i<2;i++)await page.getByRole('textbox',{name:`${i?'Jamie':'Alex'} points`,exact:true}).fill(String(score[i]));
-    }else{
-      const labels=page.getByText('Points',{exact:true});
-      // Scope to the two correction cards, excluding the scoreboard column heading.
-      for(let i=0;i<2;i++)await labels.nth(i+1).locator('..').getByRole('button',{name:['0','15','30','40','Ad'][score[i]],exact:true}).click();
-    }
-    await choose('Next server',nextServer);await page.getByTestId('apply-correction').click();await expect(page.getByRole('button',{name:'Apply correction',exact:true})).toHaveCount(0);await idle();await noPointSaved();
   };
   try{
     await page.clock.setFixedTime(new Date('2026-11-05T11:40:00Z'));
@@ -797,11 +754,6 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     await expect(renameHeading).toHaveCount(0);
     await expect(button('Rename Alexander')).toBeVisible();
     await expect(button('Delete Jordan')).toBeVisible();
-    const settingsBackup=async()=>{
-      const pending=page.waitForEvent('download');
-      await button('Back up all records').click();
-      return JSON.parse(fs.readFileSync(await (await pending).path(),'utf8'));
-    };
     const renamedBackup=await settingsBackup();
     const renamedPlayer=renamedBackup.players.find(player=>player.id===backup.players[0].id);
     assert.equal(renamedPlayer.name,'Alexander');
@@ -903,6 +855,7 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     await expect(page.getByText(`1 new players and ${regressionBackup.matches.length} new matches.`,{exact:true})).toBeVisible();await button('Import new records').click();
     for(const [index,item]of inheritanceCases.entries()){
       await button('Add match to event').click();await button(`${item.group} · 2026-11-08 to 2026-11-09`).click();
+      if(index===0)await expect(page.getByTestId('match-format-summary')).toContainText('3–3 to 5');
       await expect(page.getByTestId(item.preset)).toHaveAttribute('aria-pressed','true');
       await expect(page.getByTestId(`recording-depth-${item.mode}`)).toHaveAttribute('aria-pressed','true');
       await expect(page.getByTestId('opponent-name')).toHaveValue('');
@@ -975,82 +928,6 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     }
     console.log('PASS Opponent edits trim names, reject empty input, survive reload in every match state and preserve all scoring, point, stroke, draft and note data');
 
-    // Keep service-order coverage separate so the main report fixtures retain their original totals.
-    await context.close();context=await browser.newContext({viewport:{width:390,height:915},acceptDownloads:true});page=await context.newPage();wire();
-    await page.goto(base,{waitUntil:'domcontentloaded'});await button('Start recording your first match').click();
-    await page.getByTestId('new-player-name').fill('Alex');await page.getByTestId('opponent-name').fill('Jamie');
-    await page.getByTestId('fast4-match-tiebreak').click();await page.getByTestId('recording-depth-detailed').click();
-    await page.getByTestId('save-match').click();await openStart('Jamie');
-    await page.getByTestId('first-server-0').click();await page.getByTestId('start-match').click();await serviceQuestion('first-serve');
-    const persistentToggle=page.getByTestId('toggle-point-server');
-    const serviceStatus=async(name,switched=true)=>{
-      const status=page.getByText(new RegExp(`^${name} serving(?: ·.*)?$`));
-      await expect(status).toBeVisible();
-      if(switched)await expect(status).toContainText('order switched');else await expect(status).not.toContainText('order switched');
-      await expect(persistentToggle).toHaveAccessibleName(switched?'Switch server back to the original order':'Switch server for the rest of the match');
-      await expect(persistentToggle).toHaveText('Switch server');
-    };
-    await serviceStatus('Alex',false);await persistentToggle.click();await serviceStatus('Jamie');
-    for(const [index,score]of ['15','30','40','0'].entries()){
-      await expect(page.getByTestId('first-in')).toHaveCSS('background-color','rgb(223, 235, 245)');
-      await page.getByTestId('serve-ace').click();await points('0',score);
-      if(index===1){
-        await button('Pause').click();await expect(button('Resume recording')).toBeVisible();
-        await page.reload({waitUntil:'domcontentloaded'});await expect(button('Resume recording')).toBeVisible();await points('0','30');
-        await button('Resume recording').click();await serviceQuestion('first-serve');
-      }
-      await serviceStatus(index===3?'Alex':'Jamie');
-    }
-    await page.reload({waitUntil:'domcontentloaded'});await serviceStatus('Alex');
-    await expect(page.getByTestId('first-in')).toHaveCSS('background-color','rgb(224, 242, 174)');
-    await correction([0,0],[0,0],'Jamie','Alex');await serviceStatus('Jamie');
-    await correction([0,0],[0,3],'Alex','Jamie');await serviceStatus('Alex');
-    await expect(page.getByTestId('point-stakes-1')).toHaveText('Jamie · Break point');
-    await page.getByTestId('serve-ace').click();await points('15','40');await serviceStatus('Alex');
-    await page.getByTestId('tab-report').click();
-    await expect(page.getByLabel('Jamie, Aces: 4',{exact:true})).toBeVisible();
-    await expect(page.getByLabel('Alex, Aces: 1',{exact:true})).toBeVisible();
-    await expect(page.getByLabel('Jamie, First serves in: 100% (4/4)',{exact:true})).toBeVisible();
-    await expect(page.getByLabel('Alex, First serves in: 100% (1/1)',{exact:true})).toBeVisible();
-    await expect(page.getByLabel('Jamie, Break points · Own chances: 0 won · 1 lost',{exact:true})).toBeVisible();
-    await expect(page.getByLabel('Alex, Break points · Faced: 1 saved · 0 lost',{exact:true})).toBeVisible();
-    await page.getByTestId('tab-record').click();
-    await page.getByTestId('recording-mode').click();await button('Score').click();await serviceStatus('Alex');
-    await correction([3,3],[0,0],'Jamie','Alex');
-    const tieBreakServers=['Jamie','Alex','Alex','Jamie','Jamie','Alex','Alex'];
-    for(const [index,name]of tieBreakServers.entries()){
-      await serviceStatus(name);await pickWinner(0);
-      await points(index===6?'0':String(index+1),'0');
-    }
-    await serviceStatus('Alex');await expect(page.getByText('Set 2',{exact:true})).toBeVisible();
-    await page.reload({waitUntil:'domcontentloaded'});await serviceStatus('Alex');
-    await correction([0,3],[0,3],'Alex','Alex');await pickWinner(1);await points('0','0');
-    await expect(page.getByText('MTB',{exact:true})).toBeVisible();await serviceStatus('Jamie');
-    await pickWinner(0);await points('1','0');await serviceStatus('Alex');
-    await page.reload({waitUntil:'domcontentloaded'});await points('1','0');await serviceStatus('Alex');
-    await persistentToggle.click();await serviceStatus('Jamie',false);
-    await pickWinner(1);await points('1','1');await serviceStatus('Jamie',false);
-    await page.getByTestId('back-to-matches').click();await button('Settings').click();const switchedBackup=await settingsBackup();
-    const switchedMatch=switchedBackup.matches[0];assert.equal(Boolean(switchedMatch.serverOrderSwitched),false);
-    const servicePoints=switchedMatch.events.filter(event=>event.type==='point');
-    assert.deepEqual(servicePoints.map(event=>event.input.actualServer),[1,1,1,1,0,1,0,0,1,1,0,0,0,1,1]);
-    console.log('PASS Service order persists across points, games, sets, tie-breaks, pause and reload; corrections, colours, pressure and serve statistics use the actual server until manually restored');
-    const previewFile=async contents=>{
-      const chooser=page.waitForEvent('filechooser');
-      await button('Restore backup').click();
-      await (await chooser).setFiles({name:'test.json',mimeType:'application/json',buffer:Buffer.from(contents)});
-    };
-    await button('Settings').click();
-    await previewFile('{broken');
-    await expect(page.getByText(/Incomplete or invalid JSON/)).toBeVisible();
-    await previewFile(JSON.stringify({application:'tennis-notebook-recovery',issues:[]}));
-    await expect(page.getByText(/recovery file for manual repair/)).toBeVisible();
-    await previewFile(JSON.stringify({...switchedBackup,part:{number:2,total:3,excluded:1}}));
-    await expect(page.getByText(/Part 2 of 3/)).toBeVisible();
-    await expect(page.getByText(/Partial backup.*1 record could not be read/)).toBeVisible();
-    await expect(button('Import new records')).toBeDisabled();
-    await button('Cancel').click();
-    console.log('PASS Restore distinguishes broken files, manual recovery files and partial numbered backups');
     assert.deepEqual(errors,[]);console.log('PASS Restore into an empty installation, duplicate import, narrow layout, and no runtime errors');
   }catch(error){console.error((await page.locator('body').innerText()).slice(-6000));await page.screenshot({path:path.join(output,'tennis-app-failure.png'),fullPage:true});throw error;}
   finally{await browser.close();}

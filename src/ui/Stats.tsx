@@ -1,4 +1,3 @@
-import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { DimensionValue } from 'react-native';
 import { countRows, rateRows, strokeMetrics, strokeRows, strokeValues } from '../reports/metrics.ts';

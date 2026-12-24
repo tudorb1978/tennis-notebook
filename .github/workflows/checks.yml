@@ -1,0 +1,31 @@
+name: Tennis Notebook checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      APP_URL: http://localhost:8093
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_OFFLINE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npx playwright install --with-deps chromium
+      - run: sudo apt-get install -y poppler-utils
+      - name: Check phone, tablet and report journeys
+        run: |
+          npm run web -- --localhost --port 8093 > /tmp/metro.log 2>&1 &
+          preview=$!
+          trap 'kill "$preview" || true' EXIT
+          curl --fail --retry 40 --retry-delay 2 --retry-connrefused "$APP_URL/status" || { cat /tmp/metro.log; exit 1; }
+          npm run test:app
+          npm run test:tablet
+          npm run test:reports

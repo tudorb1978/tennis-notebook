@@ -80,7 +80,8 @@ export function replayMatch(format: MatchFormat, firstServer: Side, events: read
   let timingComplete = Number.isFinite(lastChangeMs);
   const active = activeEvents(events);
 
-  // Resolve point changes before replaying the score, keeping other actions in place.
+  // Apply edits at the original point. A note added later must not move the
+  // point or extend the playing time of a finished match.
   const livePoints: { id: string; input: PointInput; index: number }[] = [];
   const pointsById = new Map<string, (typeof livePoints)[number]>();
   let lastCorrectionIndex = -1;
@@ -180,6 +181,13 @@ function prepareEdit({ pointEntries }: MatchProjection, event: Extract<MatchEven
 
 /** Validate before persistence; retrying the identical event cannot duplicate a point. */
 export function appendEvent(format: MatchFormat, firstServer: Side, events: readonly MatchEvent[], event: MatchEvent): readonly MatchEvent[] {
+  const next = prepareAppend(format, firstServer, events, event);
+  if (next !== events) replayMatch(format, firstServer, next);
+  return next;
+}
+
+/** Prepare an immutable update. The caller must validate the resulting history before use. */
+export function prepareAppend(format: MatchFormat, firstServer: Side, events: readonly MatchEvent[], event: MatchEvent): readonly MatchEvent[] {
   const existing = events.findIndex(previous => previous.id === event.id);
   if (existing >= 0) {
     const saved = JSON.stringify(events[existing]);
@@ -188,9 +196,7 @@ export function appendEvent(format: MatchFormat, firstServer: Side, events: read
   }
   // JSON snapshots also isolate event inputs from later changes in UI drafts.
   const snapshot = JSON.parse(JSON.stringify(prepareEvent(format, firstServer, events, event))) as MatchEvent;
-  const next = [...events, snapshot];
-  replayMatch(format, firstServer, next);
-  return next;
+  return [...events, snapshot];
 }
 
 export interface EditImpact {

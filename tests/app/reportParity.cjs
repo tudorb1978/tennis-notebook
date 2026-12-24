@@ -45,7 +45,7 @@ function fixture() {
       await download.saveAs(file);
       return execFileSync('pdftotext', ['-layout', file, '-'], { encoding: 'utf8' }).replace(/\s+/g, ' ');
     }
-    await page.goto(process.env.APP_URL || 'http://localhost:8081');
+    await page.goto(process.env.APP_URL || 'http://localhost:8093');
     await button('Settings').click();
     const pick = page.waitForEvent('filechooser');
     await button('Restore backup').click();

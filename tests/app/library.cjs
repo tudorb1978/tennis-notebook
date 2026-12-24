@@ -1,0 +1,55 @@
+const assert = require('node:assert/strict');
+const pw = process.env.PLAYWRIGHT_MODULE || 'playwright';
+const { chromium } = require(pw);
+const { expect } = require(pw + '/test');
+const { emptyDraft } = require('../../src/storage/model.ts');
+const { presets } = require('../../src/domain/presets.ts');
+
+function season() {
+  const createdAt = '2026-11-04T10:00:00.000Z';
+  const players = [{ id: 'a', name: 'Alex', createdAt }, { id: 'b', name: 'Sam', createdAt }];
+  const matches = Array.from({ length: 250 }, (_, i) => {
+    const player = players[i % 2];
+    return {
+      id: 'game-' + i, schemaVersion: 1, revision: 1, createdAt: new Date(Date.parse(createdAt) - 1000 * i).toISOString(), updatedAt: createdAt, date: '2026-11-04',
+      group: 'Practice', venue: '', round: '', surface: '', conditions: '', mode: 'score',
+      players: [{ id: player.id, name: player.name }, { id: null, name: 'Opponent ' + i }],
+      format: presets['fast4-single'], firstServer: 0, draft: emptyDraft(),
+      events: [{ type: 'point', id: 'p', input: { type: 'winner-only', winner: 0 } }],
+    };
+  });
+  return { application: 'tennis-tracker', schemaVersion: 1, exportedAt: createdAt, players, matches };
+}
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: process.env.CHROME_EXECUTABLE, args: ['--no-sandbox'] });
+  try {
+    const page = await browser.newPage({ viewport: { width: 360, height: 800 } });
+    const { button, points } = require('./recordingFixture.cjs')(() => page);
+    await page.goto(process.env.APP_URL || 'http://localhost:8093');
+    await button('Settings').click();
+    const pick = page.waitForEvent('filechooser');
+    await button('Restore backup').click();
+    await (await pick).setFiles({ name: 'season.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(season())) });
+    await button('Import new records').click();
+    const list = page.getByTestId('library-list');
+    const cards = list.locator('[data-testid^="match-card-"]');
+    await expect(cards.first()).toBeVisible();
+    assert.ok(await cards.count() < 100, 'The entire season should not mount at once');
+    await button('Sam').click();
+    await expect(cards.first()).toContainText('Sam vs');
+    await page.mouse.move(150, 620);
+    await expect.poll(async () => {
+      await page.mouse.wheel(0, 1700);
+      return page.getByTestId('match-card-game-249').count();
+    }, { timeout: 12000, intervals: [100] }).toBe(1);
+    await page.getByTestId('match-card-game-249').click();
+    await points('15', '0');
+    await page.getByTestId('point-winner-0').click();
+    await points('30', '0');
+    await page.getByTestId('back-to-matches').click();
+    await expect(button('Sam')).toHaveAttribute('aria-pressed', 'true');
+    await expect(cards.first()).toContainText('Sam vs');
+    console.log('PASS A filtered 250-match event opens its last row and preserves the filter after recording');
+  } finally { await browser.close(); }
+})().catch(error => { console.error(error); process.exitCode = 1; });

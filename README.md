@@ -1,4 +1,4 @@
-# tennis-notebook
+# Tennis Notebook
 
 A courtside tennis recording app for parents and coaches, targeting iPhones, iPads, Android phones, and Android tablets. Match recording must work without an internet connection and support both quick point outcomes and more detailed serve and return observations.
 
@@ -6,7 +6,8 @@ The app should eventually be usable by other families. Player and match records 
 
 ## App identity
 
-- App name, Expo slug, npm package, and local folder: `tennis-notebook`.
+- Android display name **Tennis Notebook**
+- The Expo slug, npm package and local folder use `tennis-notebook`.
 - Android application ID and iOS bundle identifier: `uk.tennisnotebook.app`.
 - URL scheme: `tennis-notebook`.
 
@@ -43,8 +44,8 @@ SQLite saves each recording action before the app advances the score. Pending st
 
 ## Running the domain checks
 
-Use Node.js 24.12 or later. Install dependencies with `npm ci`, then run `npm run check` for type checking and domain, storage, application, and dependency-boundary tests. `npm test` runs the tests alone. The actual application check is `tests/app/smoke.cjs`; the earlier interface checks remain separately in `tests/prototype`.
+Use Node.js 24.12 or later. Install dependencies with `npm ci`, then run `npm run check` for type checking and domain, storage, application, and dependency-boundary tests. `npm test` runs the tests alone. The browser suites cover the complete match journey, editing, service order, large libraries, tablet layouts and exported reports. See [Development](docs/development.md) for instructions.
 
-The source in `src/domain` has no dependency on Expo, React Native, SQLite, or cloud services. It can be connected to the Android interface without changing the tennis rules.
+The source in `src/domain` has no dependency on Expo, React Native, SQLite, or cloud services. The Android and browser interfaces share these rules.
 
-The next milestone is a practice-match trial on the user's Android phone. Additional formats will use the same scoring model and receive their own scoring tests before release.
+The Android preview has been used at real matches. The preview installer uses development signing. Public distribution still needs release signing and device verification. See the [24 December 2026 performance checks](docs/performance.md) for the latest emulator results.

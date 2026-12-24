@@ -1,0 +1,65 @@
+import React, { useRef } from 'react';
+import { KeyboardAvoidingView, Modal, Platform, ScrollView, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Button, Content, Row, useLayout, useTheme } from './kit.tsx';
+import { PointNotesEditor } from './ObservationForm.tsx';
+import { OutcomeGuide } from './OutcomeGuide.tsx';
+import { MoreShotOptions } from './LastShotCard.tsx';
+import { revealFocusedInput, useKeyboardReveal } from './keyboard.ts';
+import type { NotebookController } from '../application/useNotebook.ts';
+
+import { MatchDialogs } from './MatchDialogs.tsx';
+import { ReportDialogs } from './ReportDialogs.tsx';
+import { LibraryDialogs } from './LibraryDialogs.tsx';
+
+export function NotebookDialogs({ state, errorBlock }: { state: NotebookController; errorBlock: React.ReactNode }) {
+  const layout = useLayout();
+  const c = useTheme();
+  const {
+    record, busy, panel, guideOpen, setGuideOpen, strokeMenuOpen, closePanel, selectedEntry,
+    saveSelectedPoint, endingDraft, allowServeStroke, stroke
+  } = state;
+  const modalScroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  useKeyboardReveal(modalScroll, (panel !== null || guideOpen || strokeMenuOpen) && panel?.kind !== 'point-notes');
+  const closeLabel = strokeMenuOpen ? 'Close' : panel?.kind === 'backup-parts' ? 'Back'
+    : panel?.kind === 'settings' || panel?.kind === 'pdf-ready' ? 'Done' : 'Cancel';
+  const close = () => {
+    if (guideOpen) setGuideOpen(false);
+    else if (!busy) closePanel();
+  };
+  const reveal = () => { if (!guideOpen) revealFocusedInput(modalScroll); };
+  const formKey = selectedEntry ? `${panel?.kind}-${selectedEntry.id}` : panel?.kind ?? (strokeMenuOpen ? 'more-strokes' : 'closed');
+
+  return <Modal visible={panel !== null || guideOpen || strokeMenuOpen} transparent animationType="none" onRequestClose={close}>
+    <SafeAreaView style={layout.modal}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'web' ? undefined : 'padding'}
+        style={{ flex: 1, minHeight: 0, width: '100%', justifyContent: 'center' }}>
+        <View testID="app-dialog" style={layout.sheet}>
+          {guideOpen ? <ScrollView style={{ flexShrink: 1, minHeight: 0 }} contentContainerStyle={layout.dialogContent}>
+            <Content><OutcomeGuide onClose={close} /></Content>
+          </ScrollView> : <Row style={{ paddingHorizontal: 12, justifyContent: 'flex-end', borderBottomWidth: 1,
+            borderColor: c.line, backgroundColor: c.card }}>
+            <Button quiet compact icon="close" disabled={busy} onPress={closePanel}>{closeLabel}</Button>
+          </Row>}
+          {panel?.kind === 'point-notes' && selectedEntry && record && !guideOpen ? <PointNotesEditor
+            key={selectedEntry.id} input={selectedEntry.input} names={[record.players[0].name, record.players[1].name]}
+            busy={busy} errorBlock={errorBlock} onSave={saveSelectedPoint}
+          /> : <ScrollView ref={modalScroll} key={formKey} keyboardShouldPersistTaps="handled"
+            style={{ flexShrink: 1, minHeight: 0, ...(guideOpen ? { display: 'none' } : {}) }}
+            contentContainerStyle={layout.dialogContent} onKeyboardDidShow={reveal} onLayout={reveal}>
+            <Content>
+              {errorBlock}
+              {strokeMenuOpen && endingDraft && record && <MoreShotOptions
+                name={record.players[endingDraft.actor].name} side={endingDraft.actor} ending={endingDraft.ending}
+                busy={busy} allowServe={allowServeStroke} onStroke={value => void stroke(value)}
+              />}
+              <LibraryDialogs state={state} />
+              <MatchDialogs state={state} />
+              <ReportDialogs state={state} />
+            </Content>
+          </ScrollView>}
+        </View>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  </Modal>;
+}

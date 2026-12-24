@@ -16,7 +16,13 @@ export function matchEventKey(match: MatchRecord): string | null {
 
 export function groupMatches(matches: readonly MatchRecord[]): MatchGroup[] {
   const groups = new Map<string, MatchRecord[]>();
-  const newestFirst = [...matches].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
+  // Dates and creation timestamps are stored in ISO order. Comparing them
+  // directly avoids initialising the phone’s language collator on first open.
+  const newestFirst = [...matches].sort((a, b) => {
+    if (a.date !== b.date) return a.date > b.date ? -1 : 1;
+    if (a.createdAt === b.createdAt) return 0;
+    return a.createdAt > b.createdAt ? -1 : 1;
+  });
   for (const match of newestFirst) {
     const key = matchEventKey(match) ?? `day:${match.date}`;
     const existing = groups.get(key);

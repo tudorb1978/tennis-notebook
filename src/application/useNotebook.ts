@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { previewEdit, replayMatch } from '../domain/history.ts';
+import { previewEdit } from '../domain/history.ts';
 import type { EditImpact, MatchEvent } from '../domain/history.ts';
 import { canChooseServe, decidePoint } from '../domain/pointDecision.ts';
 import { clearReturn, pointWinner } from '../domain/points.ts';
 import type { PointInput, PointObservations, Stroke } from '../domain/points.ts';
 import { other } from '../domain/scoring.ts';
-import { effectiveServer } from '../domain/serviceOrder.ts';
+import { activeProjection, matchSummary } from '../storage/validateHistory.ts';
 import { serveEntryStep } from '../domain/serveEntry.ts';
 import type { LifecycleAction, ScoreCorrection, Side } from '../domain/scoring.ts';
 import { encodeBackup } from '../storage/backup.ts';
@@ -24,7 +24,7 @@ import type { MatchPDFVariant } from '../reports/pdf.ts';
 import { pointSavedSummary } from '../reports/pointSaved.ts';
 import type { PointSavedSummary } from '../reports/pointSaved.ts';
 import type { NotebookDependencies, NotebookRepository, PreparedPDF } from './ports.ts';
-import { appendMatchEvent, backDraftService, canRecordMatch, changeDraftObservations, correctionForServerOrder, createMatch, persistentServerOrder, preparePointInput, selectPointDetail as changePointDetail, selectStrokeInput, serviceEndingInput, skipDraftService, toggleDraftServer, undoMatch } from './matchCommands.ts';
+import { appendMatchEvent, backDraftService, canRecordMatch, changeDraftObservations, correctionForServerOrder, createMatch, currentServer, preparePointInput, selectPointDetail as changePointDetail, selectStrokeInput, serviceEndingInput, skipDraftService, toggleDraftServer, undoMatch } from './matchCommands.ts';
 import type { MatchDetailsValues, SetupValues } from './matchCommands.ts';
 
 type Screen = 'loading' | 'home' | 'setup' | 'match' | 'player-report';
@@ -78,7 +78,13 @@ export function useNotebook(dependencies: NotebookDependencies) {
   const [reportPlayerId, setReportPlayerId] = useState('');
   const [reportEventKey, setReportEventKey] = useState<string | null>(null);
   const setCurrent = (next: MatchRecord | null) => { current.current = next; setRecord(next); };
-  const updateList = (next: MatchRecord) => setMatches(rows => [next, ...rows.filter(row => row.id !== next.id)].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
+  const updateList = (next: MatchRecord) => setMatches(rows => {
+    const index = rows.findIndex(row => row.id === next.id);
+    if (index < 0) return [next, ...rows];
+    const updated = rows.slice();
+    updated[index] = next;
+    return updated;
+  });
 
   const load = useCallback(async () => {
     setError('');
@@ -90,7 +96,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
       setMatches(library.matches);
       setIssues(library.issues);
       const active = library.matches.find(m => m.id === resumeId);
-      if (active && active.firstServer !== null && canRecordMatch(replayMatch(active.format, active.firstServer, active.events).score.status)) {
+      if (active && active.firstServer !== null && canRecordMatch(matchSummary(active).score.status)) {
         current.current = active; setRecord(active); setTab('record'); setScreen('match');
       } else { setCurrent(null); setScreen('home'); }
     } catch (e) { setFailure({ message: e instanceof Error ? e.message : 'Could not open saved records.', reload: true }); setScreen('home'); }
@@ -153,7 +159,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
     return addEvent(event, saved => {
       setPanel(null);
       if (saved.firstServer !== null) {
-        const next = replayMatch(saved.format, saved.firstServer, saved.events);
+        const next = activeProjection(saved);
         setSavedPoint({ id: event.id, matchId: saved.id,
           summary: pointSavedSummary(next, [saved.players[0].name, saved.players[1].name]) });
       }
@@ -178,7 +184,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
         setPanel({ kind: 'open-unstarted-match', match: latest });
         return;
       }
-      const status = replayMatch(latest.format, latest.firstServer, latest.events).score.status;
+      const status = activeProjection(latest).score.status;
       if (status === 'suspended' && choice === undefined) {
         setPanel({ kind: 'open-paused-match', match: latest });
         return;
@@ -200,6 +206,17 @@ export function useNotebook(dependencies: NotebookDependencies) {
     setPanel(panel?.kind === 'rename-player' || panel?.kind === 'delete-player' || panel?.kind === 'backup-parts' ? { kind: 'settings' } : null);
     setError('');
   };
+  const openPanel = (kind: 'finish' | 'recording-mode' | 'correct' | 'settings' | 'match-details'
+    | 'pick-event-for-match' | 'pick-event-for-report' | 'export-match-pdf') => {
+    setError('');
+    if (kind === 'settings') setNotice('');
+    setPanel({ kind });
+  };
+  const selectTab = (value: Tab) => {
+    setSavedPoint(null);
+    setTab(value);
+    setNotice('');
+  };
   const handleBack = () => {
     if (saving.current) return true;
     if (guideOpen) { setGuideOpen(false); return true; }
@@ -211,13 +228,15 @@ export function useNotebook(dependencies: NotebookDependencies) {
     if (screen === 'match' || screen === 'setup' || screen === 'player-report') { void home(); return true; }
     return false;
   };
-  const projection = useMemo(() => record && record.firstServer !== null
-    ? replayMatch(record.format, record.firstServer, record.events, record.timingStartedAt) : null, [record]);
+  // A busy-state render can still be showing the previous score while the
+  // repository is writing the new one. Keep that render out of the save path.
+  const projection = useMemo(() => record && record.firstServer !== null ? activeProjection(record) : null,
+    [record?.format, record?.firstServer, record?.events, record?.timingStartedAt]);
   const canRecord = canRecordMatch(projection?.score.status);
   const tab = selectedTab === 'record' && !canRecord ? 'report' : selectedTab;
   const scheduledServer = projection?.score.current?.server;
   const pointServer = record && scheduledServer !== undefined
-    ? effectiveServer(scheduledServer, persistentServerOrder(record, scheduledServer), record.draft.actualServer) : undefined;
+    ? currentServer(record, scheduledServer) : undefined;
   const endingDraft = record?.draft.pending && !('winner' in record.draft.pending) ? record.draft.pending : null;
   const strokeMenuOpen = screen === 'match' && tab === 'record' && projection?.score.status === 'in-progress'
     && endingDraft !== null && panel === null && !guideOpen;
@@ -228,7 +247,9 @@ export function useNotebook(dependencies: NotebookDependencies) {
     void mutate(match => toggleDraftServer(match, scheduledServer));
   };
   const selectedEntry = panel && 'id' in panel ? projection?.pointEntries.find(p => p.id === panel.id) : undefined;
-  const groups = useMemo(() => groupMatches(matches), [matches]);
+  // No library or event picker is visible while recording. Group once on return.
+  const needsGroups = screen === 'home' || screen === 'player-report';
+  const groups = useMemo(() => needsGroups ? groupMatches(matches) : [], [matches, needsGroups]);
   const events = groups.filter(group => group.named);
   const reportEvent = events.find(event => event.key === reportEventKey) ?? null;
 
@@ -416,6 +437,8 @@ export function useNotebook(dependencies: NotebookDependencies) {
   });
   const viewPDF = (pdf: PreparedPDF) => external(() => dependencies.files.viewPDF(pdf));
   const sharePDF = (pdf: PreparedPDF) => external(() => dependencies.files.sharePDF(pdf));
+  // Lets remind the recorder of replays during this serve. They do not count
+  // as serve attempts and reset when the point is completed.
   const addLet = () => mutate(m => ({ ...m, draft: { ...m.draft, lets: m.draft.lets + 1 } }));
   const choosePointWinner = (winner: Side) => {
     if (!record) return;
@@ -433,7 +456,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
     filter, setupEvent, reportPlayerId, reportEventKey, projection, canRecord, tab,
     pointServer, endingDraft, strokeMenuOpen, allowServeStroke, selectedEntry, groups, events, reportEvent,
     available: repository.current !== null, canRetrySave: !!failure?.retry, canReload: !!failure?.reload,
-    setFilter, setReportPlayerId, setReportEventKey, setTab, setPanel, setGuideOpen, setError, setNotice, setSavedPoint,
+    setFilter, setReportPlayerId, setReportEventKey, selectTab, openPanel, setPanel, setGuideOpen, setError, setNotice,
     dismissSavedPoint, home, openMatch, closePanel, handleBack, togglePointServer,
     showSetup, showPlayerReport, saveSetup, startMatch, exportBackup, exportPart, exportRecovery, recheckLibrary, restore, renamePlayer, deletePlayer,
     openPointPanel, openMatchNotes, saveSelectedPoint, saveWithoutReturn, selectPointDetail, stroke, saveServiceEnding,

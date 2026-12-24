@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { replayMatch } from '../domain/history.ts';
+import { matchSummary } from '../storage/validateHistory.ts';
 import type { MatchRecord, PlayerProfile } from '../storage/model.ts';
 import { Icon } from './Icon.tsx';
 import { Button, Card, Field, Heading, Notice, Row, Stack, T, useTheme, useContentWidth } from './kit.tsx';
@@ -78,7 +78,7 @@ export function DeletePlayerConfirmation({ player, matches, busy, onConfirm, onC
   const counts = useMemo(() => {
     const owned = matches.filter(match => match.players[0].id === player.id);
     const points = owned.reduce((total, match) => total + (match.firstServer === null ? 0
-      : replayMatch(match.format, match.firstServer, match.events, match.timingStartedAt).points.length), 0);
+      : matchSummary(match).pointCount), 0);
     return { matches: owned.length, points };
   }, [matches, player.id]);
   return <Stack>

@@ -20,6 +20,14 @@ The application separates tennis rules, saved records, application operations, a
 
 The dependency direction matters more than whether a component imports a domain type. A scoreboard can use the shared score-label calculator, and a form can display a domain validation error. Tennis rules must not import UI components, and changing component geometry must not change how an operation is recorded.
 
+## Recording and library calculations
+
+`useNotebook` stays mounted above recording, history and dialogs. The views receive the parts of the controller they need. Tab changes clear the previous confirmation. Point edits and help dialogs preserve the original point identity.
+
+`activeProjection` checks one scoring history and shares its result with the save, confirmation and view. Its inputs are the event array, rules snapshot, first server and timing start. Active events and rules are frozen recursively. Create new snapshots for edits, corrections and undo. Each tap still writes its draft to SQLite with a revision check. A let count belongs to the current serve and clears with the draft.
+
+Library reads and imports validate the entire input. Library cards use the score and point count from that validation. A weak map ties each summary to the event array, with extra checks for the original format and first server. Replacing or restoring a record creates a new key even if the match ID is reused. Only the active calculation keeps a complete point history projection. Returning home groups records by event and date. Long lists render rows as needed.
+
 ## Changing a screen
 
 For changes to spacing, colours, typography, navigation presentation, dialogs, or the arrangement of existing controls, edit the presentation layer. A wide screen can place a match list beside a report while a narrow screen shows them sequentially. Both call the same application commands.

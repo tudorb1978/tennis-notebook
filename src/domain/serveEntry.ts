@@ -20,6 +20,8 @@ export function serveEntryStep(draft: EntryDraft): ServeEntryStep {
   return obs.firstServe === 'fault' ? 'second-serve' : 'first-serve';
 }
 
+// Back leaves answers visible. Replacing a serve clears the return details
+// that depended on the old serve.
 export function answerServeEntry(draft: EntryDraft, observations: PointObservations): EntryUpdate {
   switch (serveEntryStep(draft)) {
     case 'first-serve': return {
