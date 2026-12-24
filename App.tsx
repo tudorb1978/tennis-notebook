@@ -53,7 +53,7 @@ function Main() {
     screen, players, matches, issues, record, panel, guideOpen, busy, error, notice, savedPoint, entrySavedVersion,
     filter, setupEvent, reportPlayerId, reportEventKey, projection, canRecord, tab,
     pointServer, endingDraft, strokeMenuOpen, allowServeStroke, selectedEntry, groups, events, reportEvent,
-    available, canRetrySave,
+    available, canRetrySave, canReload,
     setFilter, setReportPlayerId, setReportEventKey, setTab, setPanel, setGuideOpen, setError, setNotice, setSavedPoint,
     dismissSavedPoint, home, openMatch, closePanel, handleBack, togglePointServer,
     showSetup, showPlayerReport, saveSetup, startMatch, exportBackup, exportPart, exportRecovery, recheckLibrary, restore, renamePlayer, deletePlayer,
@@ -240,10 +240,13 @@ function Main() {
       onOpenMatch={id => void openMatch(id)}
     />;
   }
-  const errorBlock = error ? <Stack><Notice error>{error}</Notice><Row>
+  const errorBlock = error ? <Stack>
+    <Notice error>{error}</Notice>
     {canRetrySave && <Button disabled={busy} onPress={() => void retrySave()}>Retry saving</Button>}
-    <Button disabled={busy} onPress={() => void reloadSavedRecords()}>{record ? 'Reload saved match' : 'Retry loading'}</Button>
-  </Row></Stack> : null;
+    {canReload && <Button disabled={busy} onPress={() => void reloadSavedRecords()}>
+      {panel ? 'Discard changes and reload' : record ? 'Reload saved match' : 'Retry loading'}
+    </Button>}
+  </Stack> : null;
 
   const pinScore = screen === 'match' && tab === 'record' && projection?.score.status === 'in-progress'
     && height >= 720 && fontScale <= 1.3;
@@ -339,8 +342,7 @@ function Main() {
       /> : <ScrollView ref={modalScroll} style={{ flexShrink: 1, minHeight: 0, ...(guideOpen ? { display: 'none' } : {}) }} key={selectedEntry ? `${panel?.kind}-${selectedEntry.id}` : panel?.kind ?? (strokeMenuOpen ? 'more-strokes' : 'closed')} keyboardShouldPersistTaps="handled" contentContainerStyle={layout.dialogContent}
         onKeyboardDidShow={() => { if (!guideOpen) revealFocusedInput(modalScroll); }}
         onLayout={() => { if (!guideOpen) revealFocusedInput(modalScroll); }}><Content>
-      {panel && ['pdf-ready', 'export-match-pdf', 'settings', 'backup-parts', 'import'].includes(panel.kind)
-        ? error ? <Notice error>{error}</Notice> : null : errorBlock}
+      {errorBlock}
       {strokeMenuOpen && endingDraft && record && <MoreShotOptions
         name={record.players[endingDraft.actor].name} side={endingDraft.actor} ending={endingDraft.ending}
         busy={busy} allowServe={allowServeStroke} onStroke={value => void stroke(value)}

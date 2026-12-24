@@ -1,18 +1,14 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { strokes } from '../domain/points.ts';
-import type { PlayerStats, StrokeCounts, summarisePoints } from '../domain/points.ts';
-import { pressurePointExplanation, pressurePointRows, strokeNames } from '../reports/report.ts';
+import { countRows, formattedRates, strokeMetrics, strokeRows } from '../reports/metrics.ts';
+import type { PlayerStats, summarisePoints } from '../domain/points.ts';
+import { pressurePointExplanation, pressurePointRows } from '../reports/report.ts';
 import { Icon } from './Icon.tsx';
 import { Card, T, useTheme } from './kit.tsx';
 
 const sides = [0, 1] as const;
 type PlayerNames = readonly [string, string];
 type MetricRow = { label: string; values: readonly (string | number)[] };
-
-function observedRate(inCount: number, observed: number) {
-  return observed ? `${Math.round(100 * inCount / observed)}% (${inCount}/${observed})` : '—';
-}
 
 function PlayerHeading({ side, name }: { side: (typeof sides)[number]; name: string }) {
   const { ink, header } = useTheme().reportPlayers[side];
@@ -42,25 +38,9 @@ function SideBySideTable({ names, rows, label }: { names: PlayerNames; rows: rea
   </View>;
 }
 
-const strokeMetrics = [
-  { key: 'winners', label: 'W', fullLabel: 'Winners' },
-  { key: 'unforcedErrors', label: 'UFE', fullLabel: 'Unforced errors' },
-  { key: 'forcedErrors', label: 'FE', fullLabel: 'Forced errors' },
-] as const;
-
 function ShotTable({ names, players }: { names: PlayerNames; players: readonly [PlayerStats, PlayerStats] }) {
   const c = useTheme();
-  const recorded = strokes.filter(stroke => players.some(player => Object.values(player.byStroke[stroke]).some(Boolean)));
-  const totals = players.map(player => Object.values(player.byStroke).reduce<StrokeCounts>((sum, row) => ({
-    winners: sum.winners + row.winners,
-    unforcedErrors: sum.unforcedErrors + row.unforcedErrors,
-    forcedErrors: sum.forcedErrors + row.forcedErrors,
-  }), { winners: 0, unforcedErrors: 0, forcedErrors: 0 }));
-  const rows = [
-    ...recorded.map(stroke => ({ stroke, label: strokeNames[stroke], values: players.map(player => player.byStroke[stroke]) })),
-    { stroke: 'total', label: 'Total', values: totals },
-  ];
-
+  const rows = strokeRows(players);
   return <View style={[styles.frame, { borderColor: c.line }]}>
     <View style={[styles.row, { backgroundColor: c.court }]}>
       <T small bold style={[styles.stroke, { color: c.courtInk }]}>Stroke</T>
@@ -95,14 +75,7 @@ export function MatchReportStats({ names, stats, title, showPressure = false }: 
 }) {
   const c = useTheme();
   const { players, coverage } = stats;
-  const rows: MetricRow[] = [
-    { label: 'Points won', values: players.map(player => player.pointsWon) },
-    { label: 'Aces', values: players.map(player => player.aces) },
-    { label: 'Double faults', values: players.map(player => player.doubleFaults) },
-    { label: 'First serves in', values: players.map(player => observedRate(player.firstServesIn, player.firstServesObserved)) },
-    { label: 'Second serves in', values: players.map(player => observedRate(player.secondServesIn, player.secondServesObserved)) },
-    { label: 'Returns in', values: players.map(player => observedRate(player.returnsIn, player.returnsObserved)) },
-  ];
+  const rows = [...countRows(players), ...formattedRates(players, '—')];
   const pressure = showPressure ? pressurePointRows(players) : [];
 
   return <Card style={{ gap: 14, padding: 12 }}>

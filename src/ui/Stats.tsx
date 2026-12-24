@@ -1,18 +1,11 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { DimensionValue } from 'react-native';
-import { strokes } from '../domain/points.ts';
+import { countRows, rateRows, strokeMetrics, strokeRows, strokeValues } from '../reports/metrics.ts';
 import type { PlayerStats } from '../domain/points.ts';
-import { pressurePointExplanation, pressurePointRows, strokeNames } from '../reports/report.ts';
+import { pressurePointExplanation, pressurePointRows } from '../reports/report.ts';
 import { Icon } from './Icon.tsx';
 import { Card, T, useTheme } from './kit.tsx';
-
-const strokeColumns = ['Winners', 'Unforced errors', 'Forced errors'] as const;
-const serveMetrics = [
-  { label: 'First serves in', count: 'firstServesIn', total: 'firstServesObserved' },
-  { label: 'Second serves in', count: 'secondServesIn', total: 'secondServesObserved' },
-  { label: 'Returns in', count: 'returnsIn', total: 'returnsObserved' },
-] as const;
 
 function ReportCardHeading({ title, icon }: { title: string; icon: 'chart' | 'court' | 'record' }) {
   const c = useTheme();
@@ -26,10 +19,6 @@ function ReportCardHeading({ title, icon }: { title: string; icon: 'chart' | 'co
 
 export function StatsTable({ name, stats }: { name: string; stats: PlayerStats }) {
   const c = useTheme();
-  const totals = Object.values(stats.byStroke).reduce<[number, number, number]>(
-    ([winners, unforced, forced], stroke) => [winners + stroke.winners, unforced + stroke.unforcedErrors, forced + stroke.forcedErrors],
-    [0, 0, 0],
-  );
   const row = (label: string, values: readonly (string | number)[], kind: 'header' | 'stat' | 'total', stripe = false) => {
     const highlighted = kind !== 'stat';
     const color = kind === 'header' ? c.courtInk : c.ink;
@@ -50,28 +39,23 @@ export function StatsTable({ name, stats }: { name: string; stats: PlayerStats }
   return <Card style={{ gap: 14 }}>
     <View style={{ gap: 8 }}>
       <ReportCardHeading title={name} icon="court" />
-      <T small muted>Points won: {stats.pointsWon} · Aces: {stats.aces} · Double faults: {stats.doubleFaults}</T>
+      <T small muted>{countRows([stats]).map(({ label, values }) => `${label}: ${values[0]}`).join(' · ')}</T>
     </View>
     <View style={[tableFrame, { borderColor: c.line }]}>
-      {row('Stroke', strokeColumns, 'header')}
-      {strokes.filter(stroke => stroke !== 'unknown' || Object.values(stats.byStroke.unknown).some(Boolean)).map((stroke, i) => {
-        const { winners, unforcedErrors, forcedErrors } = stats.byStroke[stroke];
-        return row(strokeNames[stroke], [winners, unforcedErrors, forcedErrors], 'stat', i % 2 === 1);
-      })}
-      {row('Total', totals, 'total')}
+      {row('Stroke', strokeMetrics.map(metric => metric.fullLabel), 'header')}
+      {strokeRows([stats]).map(({ stroke, label, values }, i) =>
+        row(label, strokeValues(values[0]!), stroke === 'total' ? 'total' : 'stat', i % 2 === 1))}
     </View>
     <View style={{ gap: 10, padding: 12, borderRadius: 12, backgroundColor: c.bg }}>
       <T small bold>Serve and return</T>
-      {serveMetrics.map(({ label, count, total }) => {
-        const observed = stats[total];
-        const rate = observed ? Math.round((stats[count] / observed) * 100) : 0;
+      {rateRows([stats]).map(({ label, values: [rate] }) => {
         return <View key={label} style={{ gap: 5 }}>
           <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 8 }}>
             <T small>{label}</T>
-            <T small bold={observed > 0} muted={observed === 0} style={{ fontVariant: ['tabular-nums'] }}>{observed ? `${stats[count]}/${observed} · ${rate}%` : 'Not recorded'}</T>
+            <T small bold={!!rate} muted={!rate} style={{ fontVariant: ['tabular-nums'] }}>{rate ? `${rate.count}/${rate.total} · ${rate.percent}%` : 'Not recorded'}</T>
           </View>
-          {observed > 0 && <View style={{ height: 5, borderRadius: 3, backgroundColor: c.line, overflow: 'hidden' }} accessibilityElementsHidden>
-            <View style={{ width: `${rate}%` as DimensionValue, height: '100%', borderRadius: 3, backgroundColor: c.accent }} />
+          {rate && <View style={{ height: 5, borderRadius: 3, backgroundColor: c.line, overflow: 'hidden' }} accessibilityElementsHidden>
+            <View style={{ width: `${rate.percent}%` as DimensionValue, height: '100%', borderRadius: 3, backgroundColor: c.accent }} />
           </View>}
         </View>;
       })}

@@ -30,6 +30,18 @@ The application check runs the actual Expo interface and SQLite web worker. It c
 
 `npm run test:tablet` runs the tablet and resizable-window browser checks against the same preview. It is separate from native rotation, keyboard, sharing, and document-picker checks on iPad and Android tablets.
 
+Run `npm run test:reports` with Poppler's `pdftotext` on the path to compare real PDF downloads with the app. It imports a synthetic match in a fresh browser profile. The test checks the rounding of 23/40, missing observations, serve outcomes, notes and invalid score entry.
+
+## Saved records and exports
+
+Before importing a backup, the app validates every action including undone ones, then replays the effective scoring history. Errors identify the match and action by position in the original file, starting at 1. A rejected import leaves the library unchanged.
+
+A failed write can be retried with the same action ID and expected revision. If another save has changed the match, reload the latest record and discard the stale form. An error updating the display after a successful save requires only a refresh.
+
+CSV exports keep the original column order. `Points before` contains raw point counts for analysis, such as `2-0`. The appended `Tennis score before` column shows the same score as `30–0`. Both use the tracked player first.
+
+## Other tests
+
 The older tests in `tests/prototype` apply to their corresponding inline prototype versions, rather than the native application.
 
 `tests/app/android-smoke.py` installs an APK only on an explicitly selected emulator. It tests native SQLite, offline cold start, recovery of an unfinished point, persistent notes, and PDF sharing. Its reset flag is restricted to the dedicated temporary `tennis-tracker-test` AVD.

@@ -14,20 +14,37 @@ export type MatchEvent = { readonly id: string; readonly recordedAt?: string } &
   | { readonly type: 'undo'; readonly targetId: string }
 );
 
+// Keep live editing messages short. Backup validation can also identify the
+// original action number, even after undo has changed the replay order.
+export class ReplayError extends Error {
+  readonly event: MatchEvent;
+  constructor(event: MatchEvent, cause: unknown) {
+    super(cause instanceof Error ? cause.message : 'Invalid match action.', { cause });
+    this.event = event;
+  }
+}
+
+function forEachAction(events: readonly MatchEvent[], visit: (event: MatchEvent, index: number) => void) {
+  events.forEach((event, index) => {
+    try { visit(event, index); }
+    catch (error) { throw new ReplayError(event, error); }
+  });
+}
+
 function activeEvents(events: readonly MatchEvent[]): readonly MatchEvent[] {
   const ids = new Set<string>();
   const active: MatchEvent[] = [];
-  for (const event of events) {
+  forEachAction(events, event => {
     if (!event.id.trim() || ids.has(event.id)) throw new Error('Match event IDs must be nonempty and unique.');
     if (event.recordedAt !== undefined && (typeof event.recordedAt !== 'string' || !Number.isFinite(Date.parse(event.recordedAt)))) {
       throw new Error('Invalid match event timestamp.');
     }
     ids.add(event.id);
     if (event.type === 'undo') {
-      if (active.at(-1)?.id !== event.targetId) throw new Error('Undo must target the latest active action.');
+      if (!active.length || active.at(-1)?.id !== event.targetId) throw new Error('Undo must target the latest active action.');
       active.pop();
     } else active.push(event);
-  }
+  });
   return active;
 }
 
@@ -67,8 +84,7 @@ export function replayMatch(format: MatchFormat, firstServer: Side, events: read
   const livePoints: { id: string; input: PointInput; index: number }[] = [];
   const pointsById = new Map<string, (typeof livePoints)[number]>();
   let lastCorrectionIndex = -1;
-  for (let i = 0; i < active.length; i++) {
-    const event = active[i]!;
+  forEachAction(active, (event, i) => {
     if (event.type === 'point') {
       const point = { id: event.id, input: event.input, index: i };
       livePoints.push(point);
@@ -98,12 +114,12 @@ export function replayMatch(format: MatchFormat, firstServer: Side, events: read
       livePoints.pop();
       pointsById.delete(target.id);
     }
-  }
-  for (const event of active) {
+  });
+  forEachAction(active, event => {
     const previousStatus = score.status;
     if (event.type === 'point') {
       const entry = pointsById.get(event.id);
-      if (!entry) continue;
+      if (!entry) return;
       const { input } = entry;
       if (score.status === 'completed') throw new Error(`The match would end before point ${points.length + 1}. Check the later points first.`);
       const recorded = recordPoint(score, input);
@@ -117,13 +133,13 @@ export function replayMatch(format: MatchFormat, firstServer: Side, events: read
     } else if (event.type === 'lifecycle') score = changeLifecycle(score, event.action);
     else if (event.type !== 'edit-point' && event.type !== 'delete-point') throw new Error('Unexpected match event.');
 
-    if (startedAt === undefined || score.status === previousStatus) continue;
+    if (startedAt === undefined || score.status === previousStatus) return;
     const changedAtMs = event.recordedAt === undefined ? NaN : Date.parse(event.recordedAt);
     timingComplete = timingComplete && Number.isFinite(changedAtMs) && changedAtMs >= lastChangeMs;
     if (timingComplete && previousStatus === 'suspended') pausedMs += changedAtMs - lastChangeMs;
     lastChangeMs = changedAtMs;
     if (score.status !== 'in-progress' && score.status !== 'suspended') endedAt = event.recordedAt ?? null;
-  }
+  });
   const hasDuration = timingComplete && endedAt !== null;
   const timing = startedAt === undefined ? null : {
     startedAt, endedAt,

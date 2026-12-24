@@ -23,7 +23,8 @@
     "build:ios:simulator": "npm run eas -- build --platform ios --profile simulator",
     "build:ios:testflight": "npm run eas -- build --platform ios --profile production",
     "submit:ios:testflight": "npm run eas -- submit --platform ios --profile production",
-    "check": "npm run typecheck && npm test"
+    "check": "npm run typecheck && npm test",
+    "test:reports": "node tests/app/reportParity.cjs"
   },
   "dependencies": {
     "@expo/metro-runtime": "~58.0.17",

@@ -11,7 +11,10 @@ import type { LifecycleAction, ScoreCorrection, Side } from '../domain/scoring.t
 import { encodeBackup } from '../storage/backup.ts';
 import { recoveryFile } from '../storage/library.ts';
 import type { ReadIssue } from '../storage/library.ts';
-import type { ImportPreview, MatchRepository } from '../storage/repository.ts';
+import { saveChange } from './matchSave.ts';
+import type { SaveResult } from './matchSave.ts';
+import { MatchConflictError } from '../storage/repository.ts';
+import type { ImportPreview } from '../storage/repository.ts';
 import { groupMatches, matchEventKey } from '../storage/matchGroups.ts';
 import type { MatchGroup } from '../storage/matchGroups.ts';
 import type { Backup, MatchDraft, MatchRecord, PlayerProfile, RecordingMode, UnstartedMatchRecord } from '../storage/model.ts';
@@ -20,7 +23,7 @@ import type { PlayerPerformanceReport } from '../reports/playerPerformance.ts';
 import type { MatchPDFVariant } from '../reports/pdf.ts';
 import { pointSavedSummary } from '../reports/pointSaved.ts';
 import type { PointSavedSummary } from '../reports/pointSaved.ts';
-import type { NotebookDependencies, PreparedPDF } from './ports.ts';
+import type { NotebookDependencies, NotebookRepository, PreparedPDF } from './ports.ts';
 import { appendMatchEvent, backDraftService, canRecordMatch, changeDraftObservations, correctionForServerOrder, createMatch, persistentServerOrder, preparePointInput, selectPointDetail as changePointDetail, selectStrokeInput, serviceEndingInput, skipDraftService, toggleDraftServer, undoMatch } from './matchCommands.ts';
 import type { MatchDetailsValues, SetupValues } from './matchCommands.ts';
 
@@ -48,10 +51,11 @@ type Panel =
   | null;
 
 export function useNotebook(dependencies: NotebookDependencies) {
-  const repository = useRef<MatchRepository | null>(null);
+  const repository = useRef<NotebookRepository | null>(null);
   const current = useRef<MatchRecord | null>(null);
   const saving = useRef(false);
-  const retry = useRef<(() => Promise<unknown>) | null>(null);
+  const [failure, setFailure] = useState<{ message: string; reload?: boolean; retry?: () => Promise<SaveResult> } | null>(null);
+  const setError = (message: string) => setFailure(message ? { message } : null);
   // Views can react to a successful entry save without participating in it.
   const [entrySavedVersion, setEntrySavedVersion] = useState(0);
   const notifyEntrySaved = () => setEntrySavedVersion(version => version + 1);
@@ -64,7 +68,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
   const [panel, setPanel] = useState<Panel>(null);
   const [guideOpen, setGuideOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(''); const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState('');
   const [savedPoint, setSavedPoint] = useState<{ id: string; matchId: string; summary: PointSavedSummary } | null>(null);
   const dismissSavedPoint = useCallback((id: string) => {
     setSavedPoint(previous => previous?.id === id ? null : previous);
@@ -89,31 +93,43 @@ export function useNotebook(dependencies: NotebookDependencies) {
       if (active && active.firstServer !== null && canRecordMatch(replayMatch(active.format, active.firstServer, active.events).score.status)) {
         current.current = active; setRecord(active); setTab('record'); setScreen('match');
       } else { setCurrent(null); setScreen('home'); }
-    } catch (e) { setError(e instanceof Error ? e.message : 'Could not open saved records.'); setScreen('home'); }
+    } catch (e) { setFailure({ message: e instanceof Error ? e.message : 'Could not open saved records.', reload: true }); setScreen('home'); }
   }, [dependencies]);
   useEffect(() => { void load(); }, [load]);
 
-  const external = async (operation: () => Promise<void>) => {
+  const external = async (operation: () => Promise<void>, reloading = false) => {
     if (saving.current) return;
     setSavedPoint(null);
-    saving.current = true; setBusy(true); setError(''); retry.current = null;
+    saving.current = true; setBusy(true); setError('');
     try { await operation(); }
-    catch (e) { setError(e instanceof Error ? e.message : 'The operation could not be completed.'); }
+    catch (e) {
+      setFailure({ message: e instanceof Error ? e.message : 'The operation could not be completed.',
+        reload: reloading || e instanceof MatchConflictError });
+    }
     finally { saving.current = false; setBusy(false); }
   };
-  const mutate = async (transform: (previous: MatchRecord) => MatchRecord, done?: (saved: MatchRecord) => void): Promise<boolean> => {
-    if (saving.current || !current.current || !repository.current) return false;
+  const runSave = async (operation: () => Promise<SaveResult>) => {
+    if (saving.current) return false;
     setSavedPoint(null);
-    saving.current = true; setBusy(true); setError('');
-    const previous = current.current;
+    saving.current = true; setBusy(true); setError(''); setNotice('');
     try {
-      const candidate = { ...transform(previous), updatedAt: dependencies.now() };
-      const saved = await repository.current.saveMatch(candidate, previous.revision);
-      setCurrent(saved); updateList(saved); retry.current = null; done?.(saved); return true;
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save the entry.');
-      retry.current = () => mutate(transform, done); return false;
+      const result = await operation();
+      if (result.kind === 'saved') {
+        if (result.warning) setFailure({ message: result.warning, reload: true });
+        return true;
+      }
+      if (result.kind === 'write-failed') setFailure({ message: result.message, reload: true, retry: result.retry });
+      else setFailure({ message: result.message, reload: result.kind === 'conflict' });
+      return false;
     } finally { saving.current = false; setBusy(false); }
+  };
+  const mutate = (transform: (previous: MatchRecord) => MatchRecord, done?: (saved: MatchRecord) => void) => {
+    const previous = current.current, repo = repository.current;
+    if (!previous || !repo) return Promise.resolve(false);
+    return runSave(() => saveChange(repo, previous,
+      match => ({ ...transform(match), updatedAt: dependencies.now() }),
+      saved => { setCurrent(saved); updateList(saved); done?.(saved); },
+    ));
   };
   const addEvent = (event: MatchEvent, done?: (saved: MatchRecord) => void, clearDraft = false) =>
     mutate(m => appendMatchEvent(m, event, clearDraft), done);
@@ -182,7 +198,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
     }
     if (screen === 'home') setCurrent(null);
     setPanel(panel?.kind === 'rename-player' || panel?.kind === 'delete-player' || panel?.kind === 'backup-parts' ? { kind: 'settings' } : null);
-    setError(''); retry.current = null;
+    setError('');
   };
   const handleBack = () => {
     if (saving.current) return true;
@@ -330,15 +346,21 @@ export function useNotebook(dependencies: NotebookDependencies) {
   };
 
   const reloadSavedRecords = () => external(async () => {
-    if (current.current) {
-      const saved = await repository.current!.getMatch(current.current.id);
-      if (!saved) throw new Error('This match is no longer available. Return to Matches to refresh the library.');
-      setCurrent(saved);
-      updateList(saved);
-    } else if (repository.current) await refreshPlayerRecords();
-    else await load();
-  });
-  const retrySave = () => retry.current?.();
+    if (!repository.current) { await load(); return; }
+    const activeId = current.current?.id;
+    await refreshPlayerRecords();
+    // Dismiss stale editors only after the new data is available.
+    setPanel(null);
+    setGuideOpen(false);
+    if (activeId && !current.current) {
+      setScreen('home');
+      setNotice('This match is no longer available. The match list has been refreshed.');
+    } else {
+      if (screen === 'home') setCurrent(null);
+      setNotice('Saved records reloaded.');
+    }
+  }, true);
+  const retrySave = () => failure?.retry && runSave(failure.retry);
   const showMatchDetails = (match: MatchRecord) => { setCurrent(match); setPanel({ kind: 'match-details' }); };
   const saveMatchDetails = ({ opponent, ...details }: MatchDetailsValues) => mutate(m => {
     const eventId = matchEventKey(m) ?? (details.group ? `event:${dependencies.createId()}` : undefined);
@@ -407,10 +429,10 @@ export function useNotebook(dependencies: NotebookDependencies) {
   };
 
   return {
-    screen, players, matches, issues, record, panel, guideOpen, busy, error, notice, savedPoint, entrySavedVersion,
+    screen, players, matches, issues, record, panel, guideOpen, busy, error: failure?.message ?? '', notice, savedPoint, entrySavedVersion,
     filter, setupEvent, reportPlayerId, reportEventKey, projection, canRecord, tab,
     pointServer, endingDraft, strokeMenuOpen, allowServeStroke, selectedEntry, groups, events, reportEvent,
-    available: repository.current !== null, canRetrySave: retry.current !== null,
+    available: repository.current !== null, canRetrySave: !!failure?.retry, canReload: !!failure?.reload,
     setFilter, setReportPlayerId, setReportEventKey, setTab, setPanel, setGuideOpen, setError, setNotice, setSavedPoint,
     dismissSavedPoint, home, openMatch, closePanel, handleBack, togglePointServer,
     showSetup, showPlayerReport, saveSetup, startMatch, exportBackup, exportPart, exportRecovery, recheckLibrary, restore, renamePlayer, deletePlayer,

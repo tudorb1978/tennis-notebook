@@ -1,3 +1,4 @@
+import { saveChange } from '../../src/application/matchSave.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
@@ -12,7 +13,7 @@ import { emptyDraft, parseBackup } from '../../src/storage/model.ts';
 import type { MatchRecord } from '../../src/storage/model.ts';
 import { presets } from '../../src/domain/presets.ts';
 import { appendEvent, replayMatch } from '../../src/domain/history.ts';
-import { reportCSV, reportHTML } from '../../src/reports/report.ts';
+import { reportCSV } from '../../src/reports/report.ts';
 import { playerPerformance } from '../../src/reports/playerPerformance.ts';
 
 function adapter(db: DatabaseSync): Database {
@@ -281,7 +282,6 @@ test('Renaming a player updates linked historical snapshots and preserves the ma
     assert.deepEqual((await repo.matches()).map(record => record.id), order);
     assert.equal(await repo.resumeId(), unrelated.id);
     const renamedMatch = (await repo.getMatch(match.id))!;
-    assert.ok(reportHTML(renamedMatch).includes('Theodore'));
     assert.ok(reportCSV(renamedMatch).includes('Theodore'));
     assert.equal(playerPerformance([renamedMatch], 'Theodore', 'All matches').pointCount, 1);
     const backup = parseBackup(await repo.backup());
@@ -441,7 +441,7 @@ test('Backup validation rejects impossible dates and inconsistent serve drafts',
   } finally { db.close(); }
 });
 
-test('Reports escape notes and keep spreadsheet formula inputs as text', () => {
+test('CSV preserves notes and raw points, formats tennis scores and treats formula inputs as text', () => {
   const match = fixture();
   match.matchNotes = 'Hit <targets> early.\nTry more depth.';
   match.players[1].name = '=1+1';
@@ -449,11 +449,13 @@ test('Reports escape notes and keep spreadsheet formula inputs as text', () => {
     { id: 'a', type: 'point', input: { type: 'winner-only', winner: 0 } },
     { id: 'b', type: 'point', input: { type: 'ending', actor: 0, ending: 'winner', stroke: 'forehand', observations: { ...emptyDraft().observations, notes: '<script>private</script>' } } },
   ];
-  const html = reportHTML(match); assert.ok(!html.includes('<script>private'));
-  assert.ok(html.includes('&lt;script&gt;private&lt;/script&gt;'));
-  assert.ok(html.includes('Hit &lt;targets&gt; early.\nTry more depth.'));
-  assert.ok(html.includes('Before point · Set 1 · Games 0–0 · Points 15–0'));
-  const csv = reportCSV(match); // Opponent is not the actor in this point, so test the winner name too.
+  match.events = [...match.events, { id: 'c', type: 'point', input: { type: 'winner-only', winner: 1 } }];
+  const csv = reportCSV(match);
+  const rows = csv.split('\r\n');
+  assert.ok(rows[0]!.endsWith('"Tennis score before"'));
+  assert.ok(rows[3]!.includes('"0-0","2-0"'));
+  assert.ok(rows[3]!.endsWith('"30–0"'));
+  assert.ok(csv.includes('<script>private</script>'));
   match.players[0].name = '=1+1';
   assert.ok(reportCSV(match).includes("'=1+1")); assert.ok(csv.includes('Forehand'));
 });
@@ -606,4 +608,101 @@ test('Backup limits cover record counts, oversized single matches, Unicode and m
   const oversized = { ...fixture(), matchNotes: 'a'.repeat(maxImportBytes) };
   assert.throws(() => planBackup([player], [oversized], 0), /single match/);
   assert.throws(() => parseBackup('🎾'.repeat(maxImportBytes / 4 + 1)), /40 MB/);
+});
+
+test('Restore rejects malformed actions even when undone, reports their location and writes nothing', async () => {
+  const { db, repo } = await memory();
+  try {
+    const existing = await repo.createMatch(fixture('kept'), player);
+    const baseline = await repo.library();
+    const correction = { games: [3, 0], points: [0, 0], nextServer: 1 };
+    const badActions = [
+      { type: 'lifecycle', action: { type: 'pause' } },
+      { type: 'lifecycle', action: { type: 'retire', player: 2 } },
+      ...[[3], [0, 1, 2], null, '00', [0, -1], [0, 1.5], [0, Number.MAX_SAFE_INTEGER + 1]].flatMap(pair =>
+        ['games', 'points'].map(key => ({ type: 'correction', correction: { ...correction, [key]: pair }, reason: 'Private' }))),
+      { type: 'correction', correction, reason: 42 },
+      { type: 'point', input: { type: 'winner-only', winner: 2 } },
+      { type: 'point', input: { type: 'ace', actor: 1, observations: { notes: 'Private' } } },
+      { type: 'edit-point', targetId: 'a', input: { type: 'ending', actor: 0, ending: 'winner', stroke: 'Private' } },
+      { type: 'edit-point', targetId: 'a', input: { type: 'winner-only', winner: 1 }, inferredServers: [{ id: 'z', server: 3 }] },
+      { type: 'delete-point', targetId: 1 }, { type: 'unexpected' },
+    ];
+    for (const action of badActions) {
+      for (const undone of [false, true]) {
+        const events = [{ type: 'point', id: 'a', input: { type: 'winner-only', winner: 0 } }, { id: 'b', ...action },
+          ...(undone ? [{ type: 'undo', id: 'c', targetId: 'b' }] : [])];
+        const json = JSON.stringify({ schemaVersion: 1, application: 'tennis-tracker', exportedAt: player.createdAt,
+          players: [player, { ...player, id: 'new' }], matches: [fixture('valid'), { ...fixture('bad'), events }] });
+        for (const operation of [repo.previewImport.bind(repo), repo.importNew.bind(repo)]) {
+          await assert.rejects(operation(json), (error: Error) => {
+            assert.match(error.message, /Match 2.*Action 2/);
+            assert.doesNotMatch(error.message, /Private|Alex|Jamie/);
+            return true;
+          });
+        }
+      }
+    }
+    assert.deepEqual(await repo.library(), baseline);
+    assert.equal(await repo.resumeId(), existing.id);
+  } finally { db.close(); }
+});
+
+test('Replay errors refer to the original backup position after an undo', () => {
+  const events = [
+    { type: 'point', id: 'a', input: { type: 'winner-only', winner: 0 } },
+    { type: 'undo', id: 'b', targetId: 'a' },
+    { type: 'lifecycle', id: 'c', action: { type: 'resume' } },
+  ];
+  const json = JSON.stringify({ schemaVersion: 1, application: 'tennis-tracker', exportedAt: player.createdAt,
+    players: [player], matches: [{ ...fixture(), events }] });
+  assert.throws(() => parseBackup(json), /Match 1.*Action 3.*suspended/);
+});
+
+test('A failed SQLite write retries the same prepared action once, even if notification then fails', async () => {
+  const { db, repo } = await memory();
+  try {
+    const match = await repo.createMatch(fixture(), player);
+    db.exec("CREATE TRIGGER fail_write BEFORE UPDATE ON matches BEGIN SELECT RAISE(ABORT, 'interrupted'); END");
+    let preparations = 0, notifications = 0;
+    const result = await saveChange(repo, match, previous => {
+      preparations++;
+      return { ...previous, events: [{ type: 'point', id: 'point-' + preparations, input: { type: 'winner-only', winner: 1 } }] };
+    }, () => { notifications++; throw new Error('Notification failure'); });
+    assert.equal(result.kind, 'write-failed');
+    assert.equal((await repo.getMatch(match.id))!.events.length, 0);
+    assert.equal(notifications, 0);
+    db.exec('DROP TRIGGER fail_write');
+    const retried = await result.retry();
+    assert.equal(retried.kind, 'saved');
+    assert.match(retried.warning!, /Changes saved/);
+    assert.equal('retry' in retried, false);
+    assert.equal(preparations, 1);
+    assert.equal(notifications, 1);
+    assert.deepEqual((await repo.getMatch(match.id))!.events.map(e => e.id), ['point-1']);
+    assert.equal((await result.retry()).kind, 'conflict');
+    assert.equal((await repo.getMatch(match.id))!.revision, match.revision + 1);
+  } finally { db.close(); }
+});
+
+test('Invalid data, newer revisions and deleted matches cannot trigger a blind retry', async () => {
+  const { db, repo } = await memory();
+  try {
+    const first = await repo.createMatch(fixture(), player);
+    let notified = false;
+    const notify = () => { notified = true; };
+    const rejected = await saveChange(repo, first, () => { throw new Error('Check the score'); }, notify);
+    assert.deepEqual(rejected, { kind: 'invalid', message: 'Check the score' });
+    const invalid = await saveChange(repo, first, old => ({ ...old, date: '2026-02-30' }), notify);
+    assert.equal(invalid.kind, 'invalid');
+    const newer = await repo.saveMatch({ ...first, matchNotes: 'More recent' }, first.revision);
+    const stale = await saveChange(repo, first, old => ({ ...old, matchNotes: 'Obsolete' }), notify);
+    assert.equal(stale.kind, 'conflict');
+    assert.equal('retry' in stale, false);
+    assert.deepEqual(await repo.getMatch(first.id), newer);
+    await repo.deleteMatch(newer.id, newer.revision);
+    assert.equal((await saveChange(repo, newer, old => old, notify)).kind, 'conflict');
+    assert.equal(await repo.getMatch(first.id), null);
+    assert.equal(notified, false);
+  } finally { db.close(); }
 });

@@ -223,7 +223,15 @@ export type LifecycleAction =
   | { readonly type: 'retire'; readonly player: Side }
   | { readonly type: 'abandon' };
 
+export function validateLifecycle(action: LifecycleAction) {
+  if (!action || !['resume', 'suspend', 'retire', 'abandon'].includes(action.type)) {
+    throw new Error('Unknown match status change.');
+  }
+  if (action.type === 'retire') assertSide(action.player);
+}
+
 export function changeLifecycle(score: MatchScore, action: LifecycleAction): MatchScore {
+  validateLifecycle(action);
   if (action.type === 'resume') {
     if (score.status !== 'suspended') throw new Error('Only suspended matches can resume.');
     return { ...score, status: 'in-progress' };
@@ -234,10 +242,10 @@ export function changeLifecycle(score: MatchScore, action: LifecycleAction): Mat
     return { ...score, status: 'suspended' };
   }
   if (action.type === 'retire') {
-    assertSide(action.player);
     return { ...score, status: 'retired', winner: other(action.player) };
   }
-  return { ...score, status: 'abandoned', winner: null };
+  if (action.type === 'abandon') return { ...score, status: 'abandoned', winner: null };
+  throw new Error('Unknown match status change.');
 }
 
 export interface ScoreCorrection {
@@ -246,12 +254,20 @@ export interface ScoreCorrection {
   readonly nextServer: Side;
 }
 
+export function validateCorrection(correction: ScoreCorrection) {
+  assertSide(correction?.nextServer);
+  for (const pair of [correction.games, correction.points]) {
+    if (!Array.isArray(pair) || pair.length !== 2 || pair.some(n => !Number.isSafeInteger(n) || n < 0)) {
+      throw new Error('Games and points each need two nonnegative integers.');
+    }
+  }
+}
+
 /** Correct the active set or match tie-break. Completed stage results stay intact. */
 export function correctCurrentStage(score: MatchScore, correction: ScoreCorrection): MatchScore {
   if (!score.current || !['in-progress', 'suspended'].includes(score.status)) throw new Error('Only an active match stage can be corrected.');
-  assertSide(correction.nextServer);
+  validateCorrection(correction);
   const { games, points, nextServer } = correction;
-  if ([...games, ...points].some(n => !Number.isSafeInteger(n) || n < 0)) throw new Error('Scores must be nonnegative integers.');
   const rules = score.format.stages[score.current.index]!;
   let phase: CurrentStage['phase'];
   if (rules.kind === 'match-tie-break') {

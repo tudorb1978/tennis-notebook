@@ -1,12 +1,12 @@
 import { PDFDocument, rgb } from 'pdf-lib';
 import type { PDFPage } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
-import { strokes } from '../domain/points.ts';
+import { countRows, formattedRates, strokeMetrics, strokeRows, strokeValues } from './metrics.ts';
 import type { PlayerStats } from '../domain/points.ts';
 import { pointNoteSummary } from './pointNotes.ts';
 import { buildPointByPoint } from './pointByPoint.ts';
 import type { PointByPointStage } from './pointByPoint.ts';
-import { pressurePointExplanation, pressurePointGroups, replayMatchForReport, resultParts, strokeNames, timingLabels } from './report.ts';
+import { pressurePointExplanation, pressurePointGroups, replayMatchForReport, resultParts, timingLabels } from './report.ts';
 import type { ResultPart } from './report.ts';
 import { performanceCountLabels } from './playerPerformance.ts';
 import type { PlayerPerformanceReport } from './playerPerformance.ts';
@@ -34,17 +34,6 @@ interface ReportWriter {
   matchNotes: (notes: string) => void;
   notesSummary: (summary: ReturnType<typeof pointNoteSummary>) => void;
   pointTable: (stage: PointByPointStage, intro: readonly TextBlock[]) => void;
-}
-
-function observedRate(inPlay: number, observed: number) {
-  return observed ? `${Math.round(inPlay / observed * 100)}% (${inPlay}/${observed})` : 'Not recorded';
-}
-
-function strokeTotals(player: PlayerStats) {
-  return strokes.reduce<[number, number, number]>(([winners, unforced, forced], stroke) => {
-    const counts = player.byStroke[stroke];
-    return [winners + counts.winners, unforced + counts.unforcedErrors, forced + counts.forcedErrors];
-  }, [0, 0, 0]);
 }
 
 /** Generate on-device without a WebView, remote service, or system print renderer. */
@@ -231,19 +220,15 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
   }
   function playerTable(name: string, player: PlayerStats) {
     const title = layout([name, 'heading', 7]);
-    const totals = layout([`Points won ${player.pointsWon}  ·  Aces ${player.aces}  ·  Double faults ${player.doubleFaults}`, 'subheading', 2]);
-    const serving = layout([`First serves in ${observedRate(player.firstServesIn, player.firstServesObserved)} · Second serves in ${observedRate(player.secondServesIn, player.secondServesObserved)} · Returns in ${observedRate(player.returnsIn, player.returnsObserved)}`, 'caption', 16]);
+    const totals = layout([countRows([player]).map(row => `${row.label} ${row.values[0]}`).join('  ·  '), 'subheading', 2]);
+    const serving = layout([formattedRates([player], 'Not recorded').map(row => `${row.label} ${row.values[0]}`).join(' · '), 'caption', 16]);
     const numericWidth = (contentWidth - 173) / 3;
     const widths = [173, numericWidth, numericWidth, numericWidth];
-    const rows = [tableRow(['Stroke', 'Winners', 'Unforced errors', 'Forced errors'], widths, 'header')];
-    const totalsByType = [0, 0, 0];
-    for (const [index, stroke] of strokes.entries()) {
-      const stats = player.byStroke[stroke];
-      const values = [stats.winners, stats.unforcedErrors, stats.forcedErrors];
-      values.forEach((n, i) => { totalsByType[i] = totalsByType[i]! + n; });
-      rows.push(tableRow([strokeNames[stroke], ...values], widths, index % 2 === 0 ? 'plain' : 'stripe'));
+    const rows = [tableRow(['Stroke', ...strokeMetrics.map(metric => metric.fullLabel)], widths, 'header')];
+    for (const [index, row] of strokeRows([player]).entries()) {
+      const style = row.stroke === 'total' ? 'total' : index % 2 === 0 ? 'plain' : 'stripe';
+      rows.push(tableRow([row.label, ...strokeValues(row.values[0]!)], widths, style));
     }
-    rows.push(tableRow(['Total', ...totalsByType], widths, 'total'));
     ensure(rows.reduce((space, row) => space + row.height, title.height + 8 + totals.height + serving.height - serving.gap));
     draw(title);
     const playerColumns = [null, 0, 0, 0];
@@ -290,26 +275,13 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
     y -= 13;
   }
   function statsTable(title: string, names: readonly [string, string], stats: readonly [PlayerStats, PlayerStats]) {
-    const rows: (string | number)[][] = [
-      ['Points won', ...stats.map(player => player.pointsWon)],
-      ['Aces', ...stats.map(player => player.aces)],
-      ['Double faults', ...stats.map(player => player.doubleFaults)],
-      ['First serves in', ...stats.map(player => observedRate(player.firstServesIn, player.firstServesObserved))],
-      ['Second serves in', ...stats.map(player => observedRate(player.secondServesIn, player.secondServesObserved))],
-      ['Returns in', ...stats.map(player => observedRate(player.returnsIn, player.returnsObserved))],
-    ];
-    comparisonTable(title, 'Metric', names, rows);
+    const rows = [...countRows(stats), ...formattedRates(stats, 'Not recorded')];
+    comparisonTable(title, 'Metric', names, rows.map(row => [row.label, ...row.values]));
   }
   function strokeTable(names: readonly [string, string], stats: readonly [PlayerStats, PlayerStats], title = 'Shot breakdown') {
-    const rows = strokes.filter(stroke => stats.some(player =>
-      Object.values(player.byStroke[stroke]).some(Boolean))).map(stroke => [
-      strokeNames[stroke], ...stats.flatMap(player => {
-        const { winners, unforcedErrors, forcedErrors } = player.byStroke[stroke];
-        return [winners, unforcedErrors, forcedErrors];
-      }),
-    ]);
-    rows.push(['Total', ...stats.flatMap(strokeTotals)]);
-    groupedTable(title, 'Stroke', names, ['Winners', 'Unforced\nerrors', 'Forced\nerrors'], rows, { total: true });
+    const rows = strokeRows(stats).map(row => [row.label, ...row.values.flatMap(strokeValues)]);
+    const labels = strokeMetrics.map(metric => metric.fullLabel.replace(' ', '\n'));
+    groupedTable(title, 'Stroke', names, labels, rows, { total: true });
   }
   function pressurePoints(names: readonly string[], stats: readonly PlayerStats[]) {
     const data = pressurePointGroups(stats);

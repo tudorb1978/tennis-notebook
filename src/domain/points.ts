@@ -58,41 +58,54 @@ export interface RecordedPoint {
   readonly observations?: PointObservations;
 }
 
+export function validateObservations(obs: PointObservations) {
+  if (!obs || typeof obs !== 'object' || Array.isArray(obs)) throw new Error('Invalid point observations.');
+  if (!['in', 'fault', 'unknown'].includes(obs.firstServe) || !['in', 'fault', 'unknown'].includes(obs.secondServe)) throw new Error('Invalid serve observation.');
+  if (!['forehand', 'backhand', 'other', 'unknown'].includes(obs.returnStroke) || !['in', 'error', 'unknown'].includes(obs.returnResult)) throw new Error('Invalid return observation.');
+  if (obs.firstServe === 'in' && obs.secondServe !== 'unknown') throw new Error('A first serve in cannot also have a second serve.');
+  if (obs.secondServe !== 'unknown' && obs.firstServe !== 'fault') throw new Error('Record the first-serve fault before the second serve.');
+  if (obs.callBy !== null && obs.callBy !== 0 && obs.callBy !== 1 && !['official', 'unknown'].includes(obs.callBy)) throw new Error('Invalid call attribution.');
+  if (typeof obs.notes !== 'string' || obs.notes.length > 2000) throw new Error('Notes must contain at most 2000 characters.');
+  if ([obs.longRally, obs.questionableCall, obs.disputed].some(v => typeof v !== 'boolean')) throw new Error('Invalid point tags.');
+  validatePointNoteOptions(obs.rallyLength, obs.questionableCallsBy, obs.playerNotes, obs.callIncorrect);
+}
+
+export function validatePointShape(input: PointInput) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Missing point details.');
+  if (input.actualServer !== undefined && input.actualServer !== 0 && input.actualServer !== 1) throw new Error('Invalid server for this point.');
+  if (input.type === 'winner-only') {
+    if (input.winner !== 0 && input.winner !== 1) throw new Error('Invalid point winner.');
+    return;
+  }
+  if (input.actor !== 0 && input.actor !== 1) throw new Error('Invalid ending player.');
+  if (input.type === 'ending') {
+    if (!['winner', 'unforced-error', 'forced-error'].includes(input.ending)) throw new Error('Invalid point ending.');
+    if (!strokes.includes(input.stroke)) throw new Error('Choose a stroke or explicitly record that it was not seen.');
+  } else if (input.type !== 'ace' && input.type !== 'double-fault') throw new Error('Invalid service outcome.');
+}
+
 export function recordPoint(score: MatchScore, input: PointInput): { score: MatchScore; point: RecordedPoint } {
   if (score.status !== 'in-progress' || !score.current) throw new Error('The match is not in progress.');
-  const server = input.actualServer === undefined ? score.current.server : input.actualServer;
-  if (server !== 0 && server !== 1) throw new Error('Invalid server for this point.');
+  validatePointShape(input);
+  const server = input.actualServer ?? score.current.server;
   const winner = pointWinner(input);
   let point: Omit<RecordedPoint, 'context' | 'servedOutOfTurn' | 'stakes'>;
   if (input.type === 'winner-only') {
     point = { server, winner, actor: null, ending: 'unknown', stroke: null };
+  } else if (input.type === 'ending') {
+    if (input.stroke === 'serve' && input.actor !== server) throw new Error('Only the server can play a serve.');
+    point = { server, actor: input.actor, ending: input.ending, stroke: input.stroke, winner };
   } else {
-    if (input.actor !== 0 && input.actor !== 1) throw new Error('Invalid ending player.');
-    if (input.type === 'ending') {
-      if (!['winner', 'unforced-error', 'forced-error'].includes(input.ending)) throw new Error('Invalid point ending.');
-      if (!strokes.includes(input.stroke)) throw new Error('Choose a stroke or explicitly record that it was not seen.');
-      if (input.stroke === 'serve' && input.actor !== server) throw new Error('Only the server can play a serve.');
-      point = { server, actor: input.actor, ending: input.ending, stroke: input.stroke, winner };
-    } else {
-      if (!['ace', 'double-fault'].includes(input.type)) throw new Error('Invalid service outcome.');
-      if (input.actor !== server) throw new Error('A service outcome must belong to the current server.');
-      point = { server, actor: input.actor, ending: input.type, stroke: 'serve', winner };
-    }
+    if (input.actor !== server) throw new Error('A service outcome must belong to the current server.');
+    point = { server, actor: input.actor, ending: input.type, stroke: 'serve', winner };
   }
   if (input.observations || input.type === 'double-fault') {
     let obs = { ...(input.observations ?? emptyObservations()) };
     if (input.type === 'double-fault') obs = doubleFaultObservations(obs);
     if (input.type === 'ace' && obs.firstServe === 'fault') obs.secondServe = 'in';
-    if (!['in', 'fault', 'unknown'].includes(obs.firstServe) || !['in', 'fault', 'unknown'].includes(obs.secondServe)) throw new Error('Invalid serve observation.');
-    if (!['forehand', 'backhand', 'other', 'unknown'].includes(obs.returnStroke) || !['in', 'error', 'unknown'].includes(obs.returnResult)) throw new Error('Invalid return observation.');
-    if (obs.firstServe === 'in' && obs.secondServe !== 'unknown') throw new Error('A first serve in cannot also have a second serve.');
-    if (obs.secondServe !== 'unknown' && obs.firstServe !== 'fault') throw new Error('Record the first-serve fault before the second serve.');
+    validateObservations(obs);
     if (input.type === 'ace' && (obs.returnStroke !== 'unknown' || obs.returnResult !== 'unknown')) throw new Error('An ace cannot also have a recorded return.');
     if (input.type !== 'double-fault' && obs.secondServe === 'fault') throw new Error('Two service faults must be recorded as a double fault.');
-    if (obs.callBy !== null && obs.callBy !== 0 && obs.callBy !== 1 && !['official', 'unknown'].includes(obs.callBy)) throw new Error('Invalid call attribution.');
-    if (typeof obs.notes !== 'string' || obs.notes.length > 2000) throw new Error('Notes must contain at most 2000 characters.');
-    if ([obs.longRally, obs.questionableCall, obs.disputed].some(v => typeof v !== 'boolean')) throw new Error('Invalid point tags.');
-    validatePointNoteOptions(obs.rallyLength, obs.questionableCallsBy, obs.playerNotes, obs.callIncorrect);
     point = { ...point, observations: obs };
   }
   return { score: awardPoint(score, point.winner), point: {

@@ -1,12 +1,11 @@
+import { validateHistory } from './validateHistory.ts';
 import { checkBackupSize, maxRecordsPerPart, utf8Size } from './backup.ts';
 import type { BackupPartInfo } from './backup.ts';
-import { replayMatch } from '../domain/history.ts';
 import type { MatchEvent } from '../domain/history.ts';
-import { emptyObservations } from '../domain/points.ts';
+import { emptyObservations, validateObservations } from '../domain/points.ts';
 import type { PointObservations } from '../domain/points.ts';
 import { validateFormat } from '../domain/scoring.ts';
 import type { MatchFormat, Side } from '../domain/scoring.ts';
-import { validatePointNoteOptions } from '../domain/pointNotes.ts';
 import { isMatchDate } from '../domain/matchDates.ts';
 import { serveEntrySteps } from '../domain/serveEntry.ts';
 import type { ServeEntryStep } from '../domain/serveEntry.ts';
@@ -93,22 +92,17 @@ export function validateMatch(value: unknown): asserts value is MatchRecord {
       throw new Error('Invalid pending stroke.');
     }
   }
-  const obs = value.draft.observations;
-  if (!['in', 'fault', 'unknown'].includes(obs.firstServe as string) || !['in', 'fault', 'unknown'].includes(obs.secondServe as string)) throw new Error('Invalid draft serve.');
-  if (obs.secondServe !== 'unknown' && obs.firstServe !== 'fault') throw new Error('Inconsistent draft serve observations.');
-  if (obs.secondServe === 'fault') throw new Error('A double fault must be recorded as a completed point.');
-  if (!['forehand', 'backhand', 'other', 'unknown'].includes(obs.returnStroke as string) || !['in', 'error', 'unknown'].includes(obs.returnResult as string)) throw new Error('Invalid draft return.');
-  if ([obs.longRally, obs.questionableCall, obs.disputed].some(v => typeof v !== 'boolean')) throw new Error('Invalid draft tags.');
-  validatePointNoteOptions(obs.rallyLength, obs.questionableCallsBy, obs.playerNotes, obs.callIncorrect);
-  if (![null, 0, 1, 'official', 'unknown'].includes(obs.callBy as null | number | string)) throw new Error('Invalid call attribution.');
-  text(obs.notes, 2000);
   const match = value as unknown as MatchRecord;
+  const obs = match.draft.observations;
+  if (obs.secondServe !== 'unknown' && obs.firstServe !== 'fault') throw new Error('Inconsistent draft serve observations.');
+  validateObservations(obs);
+  if (obs.secondServe === 'fault') throw new Error('A double fault must be recorded as a completed point.');
   if (match.firstServer === null) {
     if (match.timingStartedAt !== null || match.events.length !== 0) throw new Error('A match must be started before recording play.');
     validateFormat(match.format);
   } else {
     if (match.timingStartedAt !== undefined) timestamp(match.timingStartedAt);
-    replayMatch(match.format, match.firstServer, match.events);
+    validateHistory(match.format, match.firstServer, match.events);
   }
 }
 

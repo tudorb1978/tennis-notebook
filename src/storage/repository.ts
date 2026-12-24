@@ -16,6 +16,9 @@ export interface Database {
 }
 export interface ImportPreview { newPlayers: number; newMatches: number; identical: number; conflicts: number; part?: BackupPartInfo }
 
+export class MatchConflictError extends Error {}
+export class InvalidMatchError extends Error {}
+
 export class MatchRepository {
   private queue: Promise<unknown> = Promise.resolve();
   private readonly db: Database;
@@ -126,16 +129,20 @@ export class MatchRepository {
     return this.serial(() => this.writeMatch(record, expectedRevision));
   }
   private async writeMatch<T extends MatchRecord>(record: T, expectedRevision: number): Promise<T> {
-    const saved = { ...record, revision: expectedRevision + 1 }; validateMatch(saved);
+    const saved = { ...record, revision: expectedRevision + 1 };
+    try { validateMatch(saved); }
+    catch (error) {
+      throw new InvalidMatchError(error instanceof Error ? error.message : 'Invalid match data.');
+    }
     const result = await this.db.runAsync('UPDATE matches SET revision=?, updatedAt=?, payload=? WHERE id=? AND revision=?', saved.revision, saved.updatedAt, JSON.stringify(saved), saved.id, expectedRevision);
-    if (result.changes !== 1) throw new Error('This match changed elsewhere. Reopen it before making changes.');
+    if (result.changes !== 1) throw new MatchConflictError('This match changed elsewhere. Reload the latest version before saving.');
     return saved;
   }
   deleteMatch(id: string, expectedRevision: number): Promise<void> {
     return this.serial(() => this.db.withTransactionAsync(async () => {
       const deleted = await this.db.runAsync('DELETE FROM matches WHERE id = ? AND revision = ?', id, expectedRevision);
       if (deleted.changes === 0 && await this.db.getFirstAsync('SELECT id FROM matches WHERE id = ?', id)) {
-        throw new Error('This match changed elsewhere. Reload it before deleting.');
+        throw new MatchConflictError('This match changed elsewhere. Reload it before deleting.');
       }
       await this.db.runAsync("DELETE FROM preferences WHERE key = 'resumeMatch' AND value = ?", id);
     }));

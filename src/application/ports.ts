@@ -15,8 +15,12 @@ export interface NotebookFiles {
   sharePDF(pdf: PreparedPDF): Promise<void>;
 }
 
+export type NotebookRepository = Pick<MatchRepository,
+  'library' | 'resumeId' | 'setResumeId' | 'getMatch' | 'createMatch' | 'startMatch' | 'saveMatch' |
+  'deleteMatch' | 'renamePlayer' | 'deletePlayer' | 'backupParts' | 'previewImport' | 'importNew'>;
+
 export interface NotebookDependencies {
-  openRepository(): Promise<MatchRepository>;
+  openRepository(): Promise<NotebookRepository>;
   createId(): string;
   now(): string;
   files: NotebookFiles;

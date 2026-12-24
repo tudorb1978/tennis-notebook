@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
-import { localDate } from '../domain/matchDates.ts';
+import { isMatchDate, localDate } from '../domain/matchDates.ts';
 import { matchDetailsFrom, persistentServerOrder } from '../application/matchCommands.ts';
 import type { MatchDetails, MatchDetailsValues, SetupValues } from '../application/matchCommands.ts';
 import type { MatchGroup } from '../storage/matchGroups.ts';
 import type { PresetId } from '../domain/presets.ts';
-import { pointLabels } from '../domain/scoring.ts';
+import { correctCurrentStage, pointLabels } from '../domain/scoring.ts';
 import { effectiveServer } from '../domain/serviceOrder.ts';
 import type { MatchScore, ScoreCorrection, Side } from '../domain/scoring.ts';
 import { matchNotesMaxLength } from '../storage/model.ts';
@@ -20,6 +20,7 @@ const surfaces = ['Clay', 'Artificial clay', 'Grass', 'Artificial grass (astro t
 function MatchContextFields({ values, update }: { values: MatchDetails; update: (details: Partial<MatchDetails>) => void }) {
   return <>
     <Field label="Date (YYYY-MM-DD)" value={values.date} onChange={date => update({ date })} maxLength={10} />
+    {!isMatchDate(values.date.trim()) && <Notice error>Enter a valid date in YYYY-MM-DD format.</Notice>}
     <Field label="Round" value={values.round} onChange={round => update({ round })} />
     <Field label="Venue" value={values.venue} onChange={venue => update({ venue })} />
     <Choices label="Surface" value={values.surface} options={surfaces.map(v => ({ value: v, label: v }))} onChange={v => update({ surface: values.surface === v ? '' : v })} />
@@ -44,6 +45,7 @@ export function MatchDetailsForm({ record, busy, onSave, onDelete }: { record: M
   const save = () => {
     const name = opponent.trim();
     if (!name || name.length > 80) { setError('Enter an opponent’s name of up to 80 characters.'); return; }
+    if (!isMatchDate(values.date.trim())) return;
     setError('');
     onSave({ ...matchDetailsFrom(values), opponent: name });
   };
@@ -139,6 +141,13 @@ export function SetupForm({ players, event, preferredPlayerId, busy, onSave }: {
     surface: event?.latest.surface ?? '', courtSetting: event?.latest.courtSetting ?? '', conditions: event?.latest.conditions ?? '',
   }));
   const [extra, setExtra] = useState(Boolean(event));
+  const [attempted, setAttempted] = useState(false);
+  const missingName = (!values.playerId && !values.playerName.trim()) || !values.opponent.trim();
+  const save = () => {
+    setAttempted(true);
+    if (!isMatchDate(values.date.trim())) { setExtra(true); return; }
+    if (!missingName) onSave(values);
+  };
   const update = <K extends keyof SetupValues>(key: K, value: SetupValues[K]) => setValues(v => ({ ...v, [key]: value }));
 
   return <Stack>
@@ -154,6 +163,7 @@ export function SetupForm({ players, event, preferredPlayerId, busy, onSave }: {
       {players.length > 0 && <Choices label="Your player" value={values.playerId} options={[...players.map(p => ({ value: p.id, label: p.name })), { value: '', label: '+ New player' }]} onChange={v => update('playerId', v)} disabled={busy} />}
       {!values.playerId && <Field label="Your player’s name" testID="new-player-name" value={values.playerName} onChange={v => update('playerName', v)} maxLength={80} />}
       <Field label="Opponent’s name" testID="opponent-name" value={values.opponent} onChange={v => update('opponent', v)} maxLength={80} />
+      {attempted && missingName && <Notice error>Enter a name for each player.</Notice>}
     </Card>
     <Card style={{ gap: 8 }}>
       {!event && <Field label="Tournament or group" value={values.group} onChange={v => update('group', v)} placeholder="Optional" />}
@@ -186,7 +196,7 @@ export function SetupForm({ players, event, preferredPlayerId, busy, onSave }: {
           selected={values.mode === value} disabled={busy} onPress={() => update('mode', value)} />)}
       </View>
     </Card>
-    <Button primary testID="save-match" disabled={busy} onPress={() => onSave(values)}>{busy ? 'Saving…' : 'Save match'}</Button>
+    <Button primary testID="save-match" disabled={busy} onPress={save}>{busy ? 'Saving…' : 'Save match'}</Button>
   </Stack>;
 }
 
@@ -216,12 +226,46 @@ export function StartMatchForm({ record, busy, onStart }: { record: MatchRecord;
 }
 
 export function CorrectionForm({ record, score, busy, onSave }: { record: MatchRecord; score: MatchScore; busy: boolean; onSave: (correction: ScoreCorrection, reason: string) => void }) {
-  const current = score.current!; const rules = record.format.stages[current.index]!;
-  const [games, setGames] = useState<[string, string]>(current.games.map(String) as [string, string]);
-  const [points, setPoints] = useState<[string, string]>(current.phase === 'game' ? pointLabels(score).map(v => String(['0', '15', '30', '40', 'Ad'].indexOf(v))) as [string, string] : current.points.map(String) as [string, string]);
-  const [server, setServer] = useState(effectiveServer(current.server, persistentServerOrder(record, current.server), record.draft.actualServer)); const [reason, setReason] = useState('Scoreboard correction');
-  const tie = rules.kind === 'match-tie-break' || (rules.tieBreakAt !== null && Number(games[0]) === rules.tieBreakAt && Number(games[1]) === rules.tieBreakAt);
-  return <Stack><Heading>Correct the score</Heading><T muted>Set the active score and next server. Missing points will not create shot statistics.</T>{record.players.map((p, i) => <Card key={i}><T bold>{p.name}</T>{rules.kind === 'set' && <Field label={`${p.name} games`} value={games[i]!} numeric maxLength={3} onChange={value => { setGames(g => { const n: [string, string] = [...g]; n[i] = value; return n; }); setPoints(['0', '0']); }} />}{tie ? <Field label={`${p.name} points`} value={points[i]!} numeric maxLength={5} onChange={value => setPoints(pv => { const n: [string, string] = [...pv]; n[i] = value; return n; })} /> : <Choices label="Points" value={points[i]!} options={['0', '15', '30', '40', 'Ad'].map((label, j) => ({ value: String(j), label }))} onChange={value => setPoints(pv => { const n: [string, string] = [...pv]; n[i] = value; return n; })} />}</Card>)}<Choices<Side> label="Next server" value={server} options={record.players.map((p, i) => ({ value: i as Side, label: p.name }))} onChange={setServer} /><Field label="Reason" value={reason} onChange={setReason} /><Button primary disabled={busy} testID="apply-correction" onPress={() => onSave({ games: games.map(v => v.trim() ? Number(v) : NaN) as [number, number], points: points.map(v => v.trim() ? Number(v) : NaN) as [number, number], nextServer: server }, reason)}>Apply correction</Button></Stack>;
+  const current = score.current!;
+  const rules = record.format.stages[current.index]!;
+  const labels = ['0', '15', '30', '40', 'Ad'];
+  const [games, setGames] = useState(current.games.map(String));
+  const [points, setPoints] = useState(current.phase === 'game'
+    ? pointLabels(score).map(v => String(labels.indexOf(v))) : current.points.map(String));
+  const [server, setServer] = useState(effectiveServer(current.server, persistentServerOrder(record, current.server), record.draft.actualServer));
+  const [reason, setReason] = useState('Scoreboard correction');
+  const [error, setError] = useState('');
+  const tie = rules.kind === 'match-tie-break' || (rules.tieBreakAt !== null && games.every(n => Number(n) === rules.tieBreakAt));
+  const change = (values: string[], index: number, value: string) => {
+    setError('');
+    return values.map((v, i) => i === index ? value : v);
+  };
+  const save = () => {
+    const pair = (values: string[]) => values.map(v => /^\d+$/.test(v.trim()) ? Number(v) : NaN) as [number, number];
+    const correction = { games: pair(games), points: pair(points), nextServer: server };
+    if (!reason.trim()) { setError('Enter a reason for the correction.'); return; }
+    try { correctCurrentStage(score, correction); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Check both scores.'); return; }
+    setError('');
+    onSave(correction, reason.trim());
+  };
+  return <Stack>
+    <Heading>Correct the score</Heading>
+    <T muted>Set the active score and next server. Missing points will not create shot statistics.</T>
+    {record.players.map((p, i) => <Card key={i}>
+      <T bold>{p.name}</T>
+      {rules.kind === 'set' && <Field label={`${p.name} games`} value={games[i]!} numeric maxLength={3}
+        onChange={value => { setGames(change(games, i, value)); setPoints(['0', '0']); }} />}
+      {tie ? <Field label={`${p.name} points`} value={points[i]!} numeric maxLength={5}
+        onChange={value => setPoints(change(points, i, value))} />
+        : <Choices label="Points" value={points[i]!} options={labels.map((label, j) => ({ value: String(j), label }))}
+          onChange={value => setPoints(change(points, i, value))} />}
+    </Card>)}
+    <Choices<Side> label="Next server" value={server} options={record.players.map((p, i) => ({ value: i as Side, label: p.name }))} onChange={setServer} />
+    <Field label="Reason" value={reason} onChange={text => { setError(''); setReason(text); }} />
+    {error ? <Notice error>{error}</Notice> : null}
+    <Button primary disabled={busy} testID="apply-correction" onPress={save}>Apply correction</Button>
+  </Stack>;
 }
 
 export function FinishForm({ record, busy, onSave }: { record: MatchRecord; busy: boolean; onSave: (kind: 'retire' | 'abandon', player: Side) => void }) {
