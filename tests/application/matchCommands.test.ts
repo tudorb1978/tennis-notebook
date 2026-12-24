@@ -271,7 +271,25 @@ test('Detailed service outcomes retain first/second serve meaning without changi
   assert.equal(projection.points[0]?.observations?.secondServe, 'in');
   const quick: MatchRecord = { ...original, mode: 'endings' };
   assert.deepEqual(serviceEndingInput(quick, 'ace', 0).observations, emptyObservations());
-  assert.deepEqual(serviceEndingInput(secondServe, 'double-fault', 0).observations, secondServe.draft.observations);
+  assert.deepEqual(serviceEndingInput(secondServe, 'double-fault', 0).observations, { ...secondServe.draft.observations, secondServe: 'fault' });
   assert.deepEqual(original.draft, emptyDraft());
   assert.equal(secondServe.draft.observations.secondServe, 'unknown');
+});
+
+test('Going back to double fault replaces a stale second serve and return, including for a switched server', () => {
+  for (const server of [0, 1] as const) {
+    const start = { ...fixture(), serverOrderSwitched: server === 1 };
+    const observations = { ...emptyObservations(), firstServe: 'fault', secondServe: 'in',
+      returnResult: 'in', returnStroke: 'forehand', notes: 'Tough wind', disputed: true } as const;
+    const draft = backDraftService({ ...start, draft: { ...emptyDraft(), observations, serveStep: 'return-result' } });
+    const saved = savePoint(draft, serviceEndingInput(draft, 'double-fault', server), 'df');
+    const { points, stats } = replayMatch(saved.format, 0, saved.events);
+    assert.equal(points.length, 1);
+    assert.equal(points[0]!.winner, 1 - server);
+    assert.deepEqual(points[0]!.observations, { ...observations, secondServe: 'fault', returnResult: 'unknown', returnStroke: 'unknown' });
+    assert.equal(stats.players[server].doubleFaults, 1);
+    assert.equal(stats.players[server].byStroke.serve.unforcedErrors, 1);
+    assert.equal(stats.players[server].secondServesIn, 0);
+    assert.equal(draft.draft.observations.secondServe, 'in');
+  }
 });

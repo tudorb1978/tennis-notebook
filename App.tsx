@@ -4,6 +4,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { useKeepAwake } from 'expo-keep-awake';
 import { hasPointNotes } from './src/domain/pointNotes.ts';
+import { pointWinner } from './src/domain/points.ts';
 import type { PointObservations } from './src/domain/points.ts';
 import { other } from './src/domain/scoring.ts';
 import { serveEntryStep } from './src/domain/serveEntry.ts';
@@ -11,7 +12,8 @@ import { endingNames, pointEndingLabel, strokeNames } from './src/reports/report
 import { pointNoteLabels } from './src/reports/pointNotes.ts';
 import type { MatchPDFVariant } from './src/reports/pdf.ts';
 import { AppTheme, Button, Card, Content, Eyebrow, Heading, Notice, PlayerBadge, playerBadgeColors, Row, Stack, T, useLayout, useTheme } from './src/ui/kit.tsx';
-import { CorrectionForm, FinishForm, MatchDetailsForm, MatchNotesEditor, modeOptions, PointEditor, SetupForm, StartMatchForm } from './src/ui/forms.tsx';
+import { CorrectionForm, FinishForm, MatchDetailsForm, MatchNotesEditor, modeOptions, SetupForm, StartMatchForm } from './src/ui/forms.tsx';
+import { PointEditor } from './src/ui/PointEditor.tsx';
 import { PointNotesEditor } from './src/ui/ObservationForm.tsx';
 import { OutcomeGuide, OutcomeHelpButton } from './src/ui/OutcomeGuide.tsx';
 import { Scoreboard } from './src/ui/Scoreboard.tsx';
@@ -55,7 +57,7 @@ function Main() {
     setFilter, setReportPlayerId, setReportEventKey, setTab, setPanel, setGuideOpen, setError, setNotice, setSavedPoint,
     dismissSavedPoint, home, openMatch, closePanel, handleBack, togglePointServer,
     showSetup, showPlayerReport, saveSetup, startMatch, exportBackup, exportPart, exportRecovery, recheckLibrary, restore, renamePlayer, deletePlayer,
-    openPointPanel, openMatchNotes, saveSelectedPoint, selectPointDetail, stroke, saveServiceEnding,
+    openPointPanel, openMatchNotes, saveSelectedPoint, saveWithoutReturn, selectPointDetail, stroke, saveServiceEnding,
     saveDraft, skipServiceDetail, backServiceDetail, undo, pauseMatch, resumeMatch,
     reloadSavedRecords, retrySave, showMatchDetails, saveMatchDetails, deleteMatch, saveMatchNotes,
     changeRecordingMode, correctScore, finishMatch, deleteSelectedPoint, importBackup,
@@ -425,6 +427,13 @@ function Main() {
         >{label}</Button>)}
       </Stack>}
       {panel?.kind === 'correct' && record && projection && <CorrectionForm record={record} score={projection.score} busy={busy} onSave={(correction, reason) => void correctScore(correction, reason)} />}{panel?.kind === 'finish' && record && <FinishForm record={record} busy={busy} onSave={(kind, player) => void finishMatch(kind, player)} />}
+      {panel?.kind === 'return-conflict' && record && <Stack>
+        <Heading>Check the return</Heading>
+        <Notice>{panel.issue}</Notice>
+        <T>To record this point for {record.players[pointWinner(panel.input)].name}, clear the return result and stroke. The serve and notes will stay.</T>
+        <Button primary disabled={busy} onPress={() => void saveWithoutReturn()}>Clear return and save point</Button>
+        <Button disabled={busy} onPress={closePanel}>Go back and keep return</Button>
+      </Stack>}
       {panel?.kind === 'edit-point' && selectedEntry && record && <PointEditor
         record={record} input={selectedEntry.input} server={selectedEntry.point.server} busy={busy} onSave={saveSelectedPoint}
         onOutcomeHelp={() => setGuideOpen(true)}

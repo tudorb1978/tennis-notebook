@@ -1,0 +1,124 @@
+const path = require('node:path');
+const pw = process.env.PLAYWRIGHT_MODULE || 'playwright';
+const { chromium } = require(pw);
+const { expect } = require(pw + '/test');
+
+(async () => {
+  const browser = await chromium.launch({
+    headless: true, executablePath: process.env.CHROME_EXECUTABLE, args: ['--no-sandbox'],
+  });
+  const page = await browser.newPage({ viewport: { width: 360, height: 800 } });
+  const id = name => page.getByTestId(name);
+  const button = name => page.getByRole('button', { name, exact: true });
+  const tap = async target => {
+    await target.click();
+    await expect(page.getByText('Saving…', { exact: true })).toHaveCount(0);
+  };
+  const choice = (label, name) => page.getByText(label, { exact: true }).locator('..')
+    .getByRole('button', { name, exact: true });
+  const score = async (a, b) => {
+    await expect(page.locator('[data-testid^="score-0-"]').last()).toHaveText(a);
+    await expect(page.locator('[data-testid^="score-1-"]').last()).toHaveText(b);
+  };
+  const winnerOnly = async name => {
+    await tap(button('Edit point'));
+    await tap(choice('Recorded outcome', 'Point winner only'));
+    await expect(choice('Awarded point to', name)).toHaveAttribute('aria-pressed', 'true');
+    await tap(id('save-point-details'));
+    await expect(id('save-point-details')).toHaveCount(0);
+  };
+  const capture = name => page.screenshot({ path: path.join(process.env.TEST_OUTPUT || '/tmp', name + '.png') });
+  try {
+    await page.goto(process.env.APP_URL || 'http://localhost:8093', { waitUntil: 'domcontentloaded' });
+    await tap(id('new-match'));
+    await id('new-player-name').fill('Alex');
+    await id('opponent-name').fill('Jamie');
+    await tap(id('fast4-match-tiebreak'));
+    await tap(id('recording-depth-detailed'));
+    await tap(id('save-match'));
+    await tap(button('Alex vs Jamie, Not started'));
+    await tap(button('Start match'));
+    await tap(id('first-server-0'));
+    await tap(id('start-match'));
+
+    for (const step of ['first-fault', 'second-in', 'service-back', 'second-double-fault']) await tap(id(step));
+    await score('0', '15');
+    await winnerOnly('Jamie');
+    await score('0', '15');
+    await tap(id('undo'));
+    await tap(id('undo'));
+    await score('0', '0');
+    for (const step of ['first-in', 'return-result-error', 'return-stroke-backhand']) await tap(id(step));
+    await tap(button('Forced error'));
+    await score('15', '0');
+    await winnerOnly('Alex');
+    await score('15', '0');
+    await tap(button('Edit point'));
+    await expect(choice('Return result', 'Missed')).toHaveAttribute('aria-pressed', 'true');
+    await tap(button('Cancel'));
+    console.log('PASS Back to double fault and removing shot details keep the correct point winner');
+
+    for (const step of ['skip-service-detail', 'skip-service-detail', 'point-winner-0', 'shot-0-winner-forehand']) await tap(id(step));
+    await tap(button('Edit point'));
+    await tap(choice('Awarded point to', 'Jamie'));
+    await tap(choice('Ending', 'Forced error'));
+    await expect(choice('Stroke', 'Serve')).toHaveCount(0);
+    await tap(choice('Ending', 'Unforced error'));
+    await tap(choice('Stroke', 'Serve'));
+    await tap(id('save-point-details'));
+    await score('15', '15');
+    await expect(page.getByText('Double fault · Serve', { exact: true })).toBeVisible();
+    await tap(id('undo'));
+    await score('30', '0');
+    console.log('PASS Edited serve errors use the same stroke options and double fault outcome as live entry');
+
+    for (const step of ['first-in', 'return-result-error', 'recording-mode']) await tap(id(step));
+    await tap(button('Score'));
+    await tap(id('point-winner-1'));
+    await expect(button('Clear return and save point')).toBeVisible();
+    await capture('return-conflict');
+    await tap(button('Go back and keep return'));
+    await score('30', '0');
+    await tap(id('point-winner-1'));
+    await tap(button('Clear return and save point'));
+    await score('30', '15');
+    await tap(button('Edit point'));
+    await expect(choice('First serve', 'In')).toHaveAttribute('aria-pressed', 'true');
+    await expect(choice('Return result', 'Not sure')).toHaveAttribute('aria-pressed', 'true');
+    await tap(button('Cancel'));
+    await tap(id('undo'));
+    await score('30', '0');
+    console.log('PASS Changing modes keeps compatible serve facts and asks before clearing a missed return');
+
+    // Alex wins the first set 4–0. Jamie then wins the first point of set two.
+    for (let i = 2; i < 16; i++) await tap(id('point-winner-0'));
+    await tap(id('point-winner-1'));
+    await score('0', '15');
+    await tap(id('tab-history'));
+    await tap(button('Edit point').nth(1));
+    await tap(choice('Awarded point to', 'Jamie'));
+    await tap(id('save-point-details'));
+    await expect(page.getByText(/Point 17 moves from game 1 of set 2 to game 4 of set 1/)).toBeVisible();
+    await expect(page.getByText(/3–0 · Points 40–30/)).toBeVisible();
+    await capture('score-change');
+    await tap(button('Back to edit'));
+    await expect(choice('Awarded point to', 'Jamie')).toHaveAttribute('aria-pressed', 'true');
+    await tap(button('Cancel'));
+    await expect(page.getByText('Point 17 · Stage 2', { exact: true })).toBeVisible();
+    await tap(button('Edit point').nth(1));
+    await tap(choice('Awarded point to', 'Jamie'));
+    await tap(id('save-point-details'));
+    await tap(button('Confirm score change'));
+    await expect(page.getByText('Point 17 · Stage 1', { exact: true })).toBeVisible();
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await score('40', '30');
+    await tap(id('undo'));
+    await score('0', '15');
+    console.log('PASS Set-boundary edits preview, cancel, confirm, persist and undo correctly');
+  } catch (error) {
+    console.error((await page.locator('body').innerText()).slice(-1000));
+    throw error;
+  } finally {
+    await browser.close();
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });

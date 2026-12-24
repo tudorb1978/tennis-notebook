@@ -5,19 +5,14 @@ import { matchDetailsFrom, persistentServerOrder } from '../application/matchCom
 import type { MatchDetails, MatchDetailsValues, SetupValues } from '../application/matchCommands.ts';
 import type { MatchGroup } from '../storage/matchGroups.ts';
 import type { PresetId } from '../domain/presets.ts';
-import { emptyObservations, serveEndingIssue, serveWasIn, strokes } from '../domain/points.ts';
-import type { PointInput, Stroke } from '../domain/points.ts';
 import { pointLabels } from '../domain/scoring.ts';
 import { effectiveServer } from '../domain/serviceOrder.ts';
 import type { MatchScore, ScoreCorrection, Side } from '../domain/scoring.ts';
 import { matchNotesMaxLength } from '../storage/model.ts';
 import type { MatchRecord, PlayerProfile, RecordingMode } from '../storage/model.ts';
-import { endingNames, strokeNames } from '../reports/report.ts';
 import { Button, Card, Choices, Divider, Eyebrow, Field, Heading, Notice, playerBadgeColors, Row, Stack, T, useTheme } from './kit.tsx';
 import { CourtLines } from './CourtLines.tsx';
 import { Icon } from './Icon.tsx';
-import { ServeObservations } from './ObservationForm.tsx';
-import { OutcomeHelpButton } from './OutcomeGuide.tsx';
 
 export const modeOptions: { value: RecordingMode; label: string }[] = [{ value: 'score', label: 'Score' }, { value: 'endings', label: 'Score & last shot' }, { value: 'detailed', label: 'Score, serve & last shot' }];
 const surfaces = ['Clay', 'Artificial clay', 'Grass', 'Artificial grass (astro turf)', 'Acrylic', 'Tarmac', 'Carpet', 'Other'];
@@ -227,65 +222,6 @@ export function CorrectionForm({ record, score, busy, onSave }: { record: MatchR
   const [server, setServer] = useState(effectiveServer(current.server, persistentServerOrder(record, current.server), record.draft.actualServer)); const [reason, setReason] = useState('Scoreboard correction');
   const tie = rules.kind === 'match-tie-break' || (rules.tieBreakAt !== null && Number(games[0]) === rules.tieBreakAt && Number(games[1]) === rules.tieBreakAt);
   return <Stack><Heading>Correct the score</Heading><T muted>Set the active score and next server. Missing points will not create shot statistics.</T>{record.players.map((p, i) => <Card key={i}><T bold>{p.name}</T>{rules.kind === 'set' && <Field label={`${p.name} games`} value={games[i]!} numeric maxLength={3} onChange={value => { setGames(g => { const n: [string, string] = [...g]; n[i] = value; return n; }); setPoints(['0', '0']); }} />}{tie ? <Field label={`${p.name} points`} value={points[i]!} numeric maxLength={5} onChange={value => setPoints(pv => { const n: [string, string] = [...pv]; n[i] = value; return n; })} /> : <Choices label="Points" value={points[i]!} options={['0', '15', '30', '40', 'Ad'].map((label, j) => ({ value: String(j), label }))} onChange={value => setPoints(pv => { const n: [string, string] = [...pv]; n[i] = value; return n; })} />}</Card>)}<Choices<Side> label="Next server" value={server} options={record.players.map((p, i) => ({ value: i as Side, label: p.name }))} onChange={setServer} /><Field label="Reason" value={reason} onChange={setReason} /><Button primary disabled={busy} testID="apply-correction" onPress={() => onSave({ games: games.map(v => v.trim() ? Number(v) : NaN) as [number, number], points: points.map(v => v.trim() ? Number(v) : NaN) as [number, number], nextServer: server }, reason)}>Apply correction</Button></Stack>;
-}
-
-export function PointEditor({ record, input, server, busy, onSave, onOutcomeHelp }: { record: MatchRecord; input: PointInput; server: Side; busy: boolean; onSave: (input: PointInput) => void; onOutcomeHelp: () => void }) {
-  const [type, setType] = useState<PointInput['type']>(input.type);
-  const [actualServer, setActualServer] = useState(server);
-  const [actor, setActor] = useState<Side>(input.type === 'winner-only' ? input.winner : input.actor);
-  const [ending, setEnding] = useState<'winner' | 'unforced-error' | 'forced-error'>(input.type === 'ending' ? input.ending : 'winner');
-  const [stroke, setStroke] = useState<Stroke | ''>(input.type === 'ending' ? input.stroke : '');
-  const [observations, setObservations] = useState(input.observations ?? emptyObservations());
-  const [error, setError] = useState('');
-  const canPickServe = actor === actualServer && (ending === 'winner' || !serveWasIn(observations));
-  const save = () => {
-    if (type === 'ending' && !stroke) { setError('Choose the stroke, or explicitly choose Not sure.'); return; }
-    const next: PointInput = type === 'winner-only' ? { type, winner: actor, observations } : type === 'ending' ? { type, actor, ending, stroke: stroke as Stroke, observations } : { type, actor, observations };
-    const issue = serveEndingIssue(next);
-    if (issue) { setError(issue); return; }
-    onSave(input.actualServer === undefined && actualServer === server ? next : { ...next, actualServer });
-  };
-  const players = record.players.map((player, i) => ({ value: i as Side, label: player.name }));
-  return <Stack>
-    <View style={{ gap: 4 }}>
-      <Heading>Edit point</Heading>
-      <T small muted>Changes to the outcome can update the score.</T>
-    </View>
-    <Card>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <T bold>Outcome and stroke</T>
-        <OutcomeHelpButton onPress={onOutcomeHelp} disabled={busy} />
-      </Row>
-      <Choices label="Recorded outcome" value={type} options={[
-        { value: 'ending', label: 'Winner / error' }, { value: 'ace', label: 'Ace' },
-        { value: 'double-fault', label: 'Double fault' }, { value: 'winner-only', label: 'Point winner only' },
-      ]} onChange={setType} disabled={busy} />
-      <Choices<Side> label={type === 'winner-only' ? 'Awarded point to' : 'Player playing the final shot'}
-        value={actor} options={players} onChange={setActor} disabled={busy}
-      />
-      {type === 'ending' && <>
-        <Choices label="Ending" value={ending}
-          options={(['winner', 'unforced-error', 'forced-error'] as const).map(v => ({ value: v, label: endingNames[v] }))}
-          onChange={setEnding} disabled={busy}
-        />
-        <Choices<Stroke | ''> label="Stroke" value={stroke} options={strokes.filter(v => v !== 'serve' || canPickServe).map(v => ({ value: v, label: strokeNames[v] }))}
-          onChange={setStroke} disabled={busy}
-        />
-        {stroke === 'serve' && !canPickServe && <T small muted>Choose a different stroke or correct the serve details.</T>}
-      </>}
-      {(type === 'ace' || type === 'double-fault') && <T small muted>Stroke recorded as a serve.</T>}
-    </Card>
-    <Card>
-      <T bold>Serve and return</T>
-      <Choices<Side> label="Server for this point" value={actualServer} options={players} disabled={busy} onChange={side => {
-        setActualServer(side);
-        if (type === 'ace' || type === 'double-fault' || (type === 'ending' && stroke === 'serve')) setActor(side);
-      }} />
-      <ServeObservations value={observations} onChange={setObservations} />
-    </Card>
-    {error ? <Notice error>{error}</Notice> : null}
-    <Button primary testID="save-point-details" disabled={busy} onPress={save}>Save changes</Button>
-  </Stack>;
 }
 
 export function FinishForm({ record, busy, onSave }: { record: MatchRecord; busy: boolean; onSave: (kind: 'retire' | 'abandon', player: Side) => void }) {

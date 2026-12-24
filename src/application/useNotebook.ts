@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { replayMatch } from '../domain/history.ts';
-import type { MatchEvent } from '../domain/history.ts';
+import { previewEdit, replayMatch } from '../domain/history.ts';
+import type { EditImpact, MatchEvent } from '../domain/history.ts';
+import { canChooseServe, decidePoint } from '../domain/pointDecision.ts';
+import { clearReturn, pointWinner } from '../domain/points.ts';
 import type { PointInput, PointObservations, Stroke } from '../domain/points.ts';
 import { other } from '../domain/scoring.ts';
 import { effectiveServer } from '../domain/serviceOrder.ts';
@@ -26,6 +28,7 @@ type Screen = 'loading' | 'home' | 'setup' | 'match' | 'player-report';
 type Tab = 'record' | 'history' | 'report';
 type PointPanel = 'edit-point' | 'point-notes' | 'delete-point';
 type Panel =
+  | { kind: 'return-conflict'; input: PointInput; issue: string }
   | { kind: 'backup-parts'; parts: Backup[] }
   | { kind: 'correct' }
   | { kind: 'finish' }
@@ -118,14 +121,21 @@ export function useNotebook(dependencies: NotebookDependencies) {
   const addLifecycle = (action: LifecycleAction, done?: () => void, clearDraft = false) =>
     addEvent({ id: dependencies.createId(), type: 'lifecycle', action, recordedAt: dependencies.now() }, done, clearDraft);
   const savePoint = (input: PointInput) => {
-    if (!record) return;
+    if (!record || !projection || pointServer === undefined) return;
+    const decision = decidePoint(input, input.actualServer ?? pointServer);
+    if ('issue' in decision) {
+      if (decision.clearReturn) setPanel({ kind: 'return-conflict', input, issue: decision.issue });
+      else setError(decision.issue);
+      return;
+    }
     const event: MatchEvent = {
       id: dependencies.createId(),
       type: 'point',
       recordedAt: dependencies.now(),
-      input: preparePointInput(record, input),
+      input: preparePointInput(record, decision.input, projection.score),
     };
     return addEvent(event, saved => {
+      setPanel(null);
       if (saved.firstServer !== null) {
         const next = replayMatch(saved.format, saved.firstServer, saved.events);
         setSavedPoint({ id: event.id, matchId: saved.id,
@@ -134,6 +144,10 @@ export function useNotebook(dependencies: NotebookDependencies) {
       setNotice('');
       notifyEntrySaved();
     }, true);
+  };
+  const saveWithoutReturn = () => {
+    if (panel?.kind !== 'return-conflict' || !panel.input.observations) return;
+    return savePoint({ ...panel.input, observations: clearReturn(panel.input.observations) });
   };
   const saveDraft = (observations: PointObservations) => mutate(m => changeDraftObservations(m, observations), notifyEntrySaved);
   const skipServiceDetail = () => mutate(skipDraftService, notifyEntrySaved);
@@ -191,10 +205,8 @@ export function useNotebook(dependencies: NotebookDependencies) {
   const endingDraft = record?.draft.pending && !('winner' in record.draft.pending) ? record.draft.pending : null;
   const strokeMenuOpen = screen === 'match' && tab === 'record' && projection?.score.status === 'in-progress'
     && endingDraft !== null && panel === null && !guideOpen;
-  const serveUnrecorded = record?.draft.observations.firstServe === 'unknown' && record.draft.observations.secondServe === 'unknown'
-    && record.draft.observations.returnResult === 'unknown' && record.draft.observations.returnStroke === 'unknown';
-  const allowServeStroke = endingDraft !== null && endingDraft.actor === pointServer
-    && endingDraft.ending !== 'forced-error' && serveUnrecorded;
+  const allowServeStroke = !!record && !!endingDraft && pointServer !== undefined &&
+    canChooseServe(endingDraft.actor, endingDraft.ending, pointServer, record.draft.observations);
   const togglePointServer = () => {
     if (scheduledServer === undefined) return;
     void mutate(match => toggleDraftServer(match, scheduledServer));
@@ -293,12 +305,18 @@ export function useNotebook(dependencies: NotebookDependencies) {
     setError(''); setPanel({ kind, id });
   };
   const openMatchNotes = () => { setSavedPoint(null); setError(''); setPanel({ kind: 'match-notes' }); };
-  const saveSelectedPoint = (input: PointInput) => {
-    if (!selectedEntry || (!canRecord && panel?.kind !== 'point-notes')) return;
-    void addEvent({ id: dependencies.createId(), type: 'edit-point', targetId: selectedEntry.id, input }, () => {
+  const saveSelectedPoint = (input: PointInput, confirmed = false): EditImpact | null => {
+    if (!record || record.firstServer === null || !projection || !selectedEntry || (!canRecord && panel?.kind !== 'point-notes')) return null;
+    const event: MatchEvent = { id: dependencies.createId(), type: 'edit-point', targetId: selectedEntry.id, input };
+    if (!confirmed && pointWinner(input) !== selectedEntry.point.winner) {
+      const impact = previewEdit(projection, record.firstServer, record.events, event);
+      if (impact) return impact;
+    }
+    void addEvent(event, () => {
       setPanel(null);
       setNotice(panel?.kind === 'point-notes' ? 'Point notes saved.' : 'Point updated.');
     });
+    return null;
   };
   const selectPointDetail = (pending: MatchDraft['pending']) => mutate(m => changePointDetail(m, pending), notifyEntrySaved);
   const stroke = (value: Stroke) => {
@@ -396,7 +414,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
     setFilter, setReportPlayerId, setReportEventKey, setTab, setPanel, setGuideOpen, setError, setNotice, setSavedPoint,
     dismissSavedPoint, home, openMatch, closePanel, handleBack, togglePointServer,
     showSetup, showPlayerReport, saveSetup, startMatch, exportBackup, exportPart, exportRecovery, recheckLibrary, restore, renamePlayer, deletePlayer,
-    openPointPanel, openMatchNotes, saveSelectedPoint, selectPointDetail, stroke, saveServiceEnding,
+    openPointPanel, openMatchNotes, saveSelectedPoint, saveWithoutReturn, selectPointDetail, stroke, saveServiceEnding,
     saveDraft, skipServiceDetail, backServiceDetail, undo,
     pauseMatch: () => addLifecycle({ type: 'suspend' }), resumeMatch: () => addLifecycle({ type: 'resume' }),
     reloadSavedRecords, retrySave, showMatchDetails, saveMatchDetails, deleteMatch, saveMatchNotes,

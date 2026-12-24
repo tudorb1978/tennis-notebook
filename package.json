@@ -11,7 +11,7 @@
     "start": "expo start",
     "android": "expo run:android",
     "web": "expo start --web",
-    "test:app": "node tests/app/smoke.cjs",
+    "test:app": "node tests/app/smoke.cjs && node tests/app/pointEdits.cjs",
     "test:tablet": "node tests/app/tablet.cjs",
     "export:android": "expo export --platform android",
     "test": "node --test tests/domain/*.test.ts tests/storage/*.test.ts tests/application/*.test.ts tests/architecture/*.test.ts",

@@ -26,23 +26,24 @@ export function emptyObservations(): PointObservations {
   return { firstServe: 'unknown', secondServe: 'unknown', returnStroke: 'unknown', returnResult: 'unknown',
     longRally: false, questionableCall: false, disputed: false, callBy: null, notes: '' };
 }
+export function clearReturn(obs: PointObservations): PointObservations {
+  return { ...obs, returnResult: 'unknown', returnStroke: 'unknown' };
+}
+
+export function doubleFaultObservations(obs: PointObservations): PointObservations {
+  return { ...clearReturn(obs), firstServe: 'fault', secondServe: 'fault' };
+}
+
 export type PointInput = (
   | { readonly type: 'ending'; readonly actor: Side; readonly ending: 'winner' | 'unforced-error' | 'forced-error'; readonly stroke: Stroke }
   | { readonly type: 'ace' | 'double-fault'; readonly actor: Side }
   | { readonly type: 'winner-only'; readonly winner: Side }
 ) & { readonly observations?: PointObservations; readonly actualServer?: Side };
 
-export function serveWasIn(observations?: PointObservations): boolean {
-  return observations?.firstServe === 'in' || observations?.secondServe === 'in';
-}
-
-export function serveEndingIssue(input: PointInput): string | null {
-  if (!serveWasIn(input.observations)) return null;
-  if (input.type === 'double-fault') return 'A serve marked In cannot be a double fault. Correct the serve details first.';
-  if (input.type === 'ending' && input.stroke === 'serve' && input.ending !== 'winner') {
-    return 'A serve marked In cannot end the point as a serve error. Choose a different stroke or correct the serve details.';
-  }
-  return null;
+export function pointWinner(input: PointInput): Side {
+  if (input.type === 'winner-only') return input.winner;
+  if (input.type === 'ace' || (input.type === 'ending' && input.ending === 'winner')) return input.actor;
+  return other(input.actor);
 }
 
 export interface RecordedPoint {
@@ -61,27 +62,26 @@ export function recordPoint(score: MatchScore, input: PointInput): { score: Matc
   if (score.status !== 'in-progress' || !score.current) throw new Error('The match is not in progress.');
   const server = input.actualServer === undefined ? score.current.server : input.actualServer;
   if (server !== 0 && server !== 1) throw new Error('Invalid server for this point.');
+  const winner = pointWinner(input);
   let point: Omit<RecordedPoint, 'context' | 'servedOutOfTurn' | 'stakes'>;
   if (input.type === 'winner-only') {
-    point = { server, winner: input.winner, actor: null, ending: 'unknown', stroke: null };
+    point = { server, winner, actor: null, ending: 'unknown', stroke: null };
   } else {
     if (input.actor !== 0 && input.actor !== 1) throw new Error('Invalid ending player.');
     if (input.type === 'ending') {
       if (!['winner', 'unforced-error', 'forced-error'].includes(input.ending)) throw new Error('Invalid point ending.');
       if (!strokes.includes(input.stroke)) throw new Error('Choose a stroke or explicitly record that it was not seen.');
       if (input.stroke === 'serve' && input.actor !== server) throw new Error('Only the server can play a serve.');
-      point = { server, actor: input.actor, ending: input.ending, stroke: input.stroke,
-        winner: input.ending === 'winner' ? input.actor : other(input.actor) };
+      point = { server, actor: input.actor, ending: input.ending, stroke: input.stroke, winner };
     } else {
       if (!['ace', 'double-fault'].includes(input.type)) throw new Error('Invalid service outcome.');
       if (input.actor !== server) throw new Error('A service outcome must belong to the current server.');
-      point = { server, actor: input.actor, ending: input.type, stroke: 'serve',
-        winner: input.type === 'ace' ? input.actor : other(input.actor) };
+      point = { server, actor: input.actor, ending: input.type, stroke: 'serve', winner };
     }
   }
   if (input.observations || input.type === 'double-fault') {
     let obs = { ...(input.observations ?? emptyObservations()) };
-    if (input.type === 'double-fault') obs = { ...obs, firstServe: 'fault', secondServe: 'fault', returnResult: 'unknown', returnStroke: 'unknown' };
+    if (input.type === 'double-fault') obs = doubleFaultObservations(obs);
     if (input.type === 'ace' && obs.firstServe === 'fault') obs.secondServe = 'in';
     if (!['in', 'fault', 'unknown'].includes(obs.firstServe) || !['in', 'fault', 'unknown'].includes(obs.secondServe)) throw new Error('Invalid serve observation.');
     if (!['forehand', 'backhand', 'other', 'unknown'].includes(obs.returnStroke) || !['in', 'error', 'unknown'].includes(obs.returnResult)) throw new Error('Invalid return observation.');

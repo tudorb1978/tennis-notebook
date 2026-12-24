@@ -1,5 +1,7 @@
 import { appendEvent, replayMatch, undoLast } from '../domain/history.ts';
 import type { MatchEvent } from '../domain/history.ts';
+import { decidePoint } from '../domain/pointDecision.ts';
+import { clearReturn, doubleFaultObservations } from '../domain/points.ts';
 import type { PointInput, PointObservations, Stroke } from '../domain/points.ts';
 import { presets } from '../domain/presets.ts';
 import type { PresetId } from '../domain/presets.ts';
@@ -112,9 +114,9 @@ function preserveLegacyServerOrder(match: MatchRecord): MatchRecord {
 }
 
 /** Snapshot the server on each new point so later switches cannot rewrite its statistics. */
-export function preparePointInput(match: MatchRecord, input: PointInput): PointInput {
+export function preparePointInput(match: MatchRecord, input: PointInput, currentScore?: MatchScore): PointInput {
   if (match.firstServer === null) throw new Error('Start the match before recording play.');
-  const score = replayMatch(match.format, match.firstServer, match.events).score;
+  const score = currentScore ?? replayMatch(match.format, match.firstServer, match.events).score;
   if (score.status !== 'in-progress' || !score.current) throw new Error('The match is not in progress.');
   return { ...input, actualServer: input.actualServer ?? effectiveServer(score.current.server,
     persistentServerOrder(match, score.current.server), match.draft.actualServer) };
@@ -128,19 +130,21 @@ export function correctionForServerOrder(match: MatchRecord, correction: ScoreCo
 export function selectStrokeInput(match: MatchRecord, value: Stroke, allowServeStroke: boolean): PointInput | null {
   const pending = match.draft.pending;
   if (!pending || 'winner' in pending) return null;
-  if (value === 'serve') {
-    if (!allowServeStroke) return null;
-    return { type: pending.ending === 'winner' ? 'ace' : 'double-fault', actor: pending.actor, observations: match.draft.observations };
-  }
-  return { type: 'ending', actor: pending.actor, ending: pending.ending, stroke: value, observations: match.draft.observations };
+  const shot: PointInput = { type: 'ending', ...pending, stroke: value, observations: match.draft.observations };
+  if (value !== 'serve') return shot;
+  if (!allowServeStroke) return null;
+  const decision = decidePoint(shot, pending.actor);
+  return 'input' in decision ? decision.input : null;
 }
 
 export function serviceEndingInput(match: MatchRecord, type: 'ace' | 'double-fault', pointServer: Side): PointInput {
   const obs = match.draft.observations;
   const step = serveEntryStep(match.draft);
-  const observations: PointObservations = type === 'ace' && match.mode === 'detailed'
-    ? { ...obs, firstServe: step === 'second-serve' ? 'fault' : 'in', secondServe: step === 'second-serve' ? 'in' : 'unknown',
-      returnResult: 'unknown', returnStroke: 'unknown' }
-    : obs;
+  // Going Back leaves previous answers visible. An explicit serve ending
+  // replaces those answers, including a return entered on the abandoned path.
+  const observations: PointObservations = type === 'double-fault' ? doubleFaultObservations(obs)
+    : match.mode === 'detailed'
+      ? { ...clearReturn(obs), firstServe: step === 'second-serve' ? 'fault' : 'in', secondServe: step === 'second-serve' ? 'in' : 'unknown' }
+      : clearReturn(obs);
   return { type, actor: pointServer, observations };
 }

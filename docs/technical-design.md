@@ -57,6 +57,10 @@ Do not rebuild the whole application around a distributed event platform. The in
 
 A manual score correction establishes a score and service checkpoint. Later actions replay from it; unknown earlier points do not become invented statistics. Editing before a checkpoint requires reconciling that checkpoint. If a changed earlier winner invalidates later game boundaries or the end of the match, preview the conflict and require an explicit resolution.
 
+The point editor tracks the awarded winner separately from the last hitter. Selecting a winner or error derives the hitter from the award. Ace and double fault derive the award from the actual server. The same checks run on new points and edits. Old point data can still be replayed or annotated.
+
+When a winner changes, compare later points by ID. Show the affected point range and both scores before changing game, set, tie-break or service position. Ask for confirmation if the edit would finish the match. Reject an edit that would leave recorded points after the match ends. For older records without an explicit server, the edit stores the server inferred before the change so the original events and undo history stay intact.
+
 Keep participant and observer roles distinct. A point's awarded winner is authoritative for score calculation; a winner or error classification can suggest that winner during entry. A dispute or perceived bad call is an observation, not an automatic score adjustment.
 
 ## Statistics and export
