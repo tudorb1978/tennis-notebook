@@ -30,7 +30,9 @@ The most useful feedback is whether you can record a full match while keeping yo
 
 Open Settings in the home screen header and choose Back up all records to make a JSON backup, then save or share it to a location outside the app. The backup contains restorable profiles, match history, observations, and unfinished entry drafts.
 
-Restore backup in Settings previews new records, identical matches, and conflicts. It imports new records and preserves existing conflicting records. Copy a backup before uninstalling the app or moving phones.
+For a large library, save **every numbered file** from the same export. Use **Restore backup** in Settings once per file, in any order. Check the preview before importing. Tennis Notebook keeps existing records, skips identical matches and leaves conflicting versions unchanged. Verify the restored matches before removing the original app.
+
+If the home screen warns about unreadable records, open **Settings → Backup and restore**. Choose **Back up readable records** and **Save recovery file**. Keep both private. The records backup can be restored normally. The recovery file contains the original unreadable rows for manual repair. Keep the original installation until those records are recovered. If the app says a newer version is needed, update it and check again.
 
 PDF report and Export points CSV are available from a match's Report tab. Sharing opens the device's chooser; the app does not publish reports or send them automatically.
 

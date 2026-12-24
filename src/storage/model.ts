@@ -1,3 +1,5 @@
+import { checkBackupSize, maxRecordsPerPart, utf8Size } from './backup.ts';
+import type { BackupPartInfo } from './backup.ts';
 import { replayMatch } from '../domain/history.ts';
 import type { MatchEvent } from '../domain/history.ts';
 import { emptyObservations } from '../domain/points.ts';
@@ -41,7 +43,7 @@ export interface StartedMatchRecord extends MatchDetails { firstServer: Side; ti
 export interface UnstartedMatchRecord extends MatchDetails { firstServer: null; timingStartedAt: null }
 export type MatchRecord = StartedMatchRecord | UnstartedMatchRecord;
 export function emptyDraft(): MatchDraft { return { observations: emptyObservations(), pending: null, lets: 0 }; }
-export interface Backup { schemaVersion: 1; application: 'tennis-tracker'; exportedAt: string; players: PlayerProfile[]; matches: MatchRecord[] }
+export interface Backup { schemaVersion: 1; application: 'tennis-tracker'; part?: BackupPartInfo; exportedAt: string; players: PlayerProfile[]; matches: MatchRecord[] }
 
 function object(value: unknown): asserts value is Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Expected a record.');
@@ -111,17 +113,33 @@ export function validateMatch(value: unknown): asserts value is MatchRecord {
 }
 
 export function parseBackup(input: string): Backup {
-  if (input.length > 20_000_000) throw new Error('This backup is too large to import.');
+  checkBackupSize(utf8Size(input));
   try {
-    const value: unknown = JSON.parse(input); object(value);
+    let value: unknown;
+    try { value = JSON.parse(input); } catch { throw new Error('Incomplete or invalid JSON file.'); }
+    object(value);
+    if (value.application === 'tennis-notebook-recovery') {
+      throw new Error('This is a recovery file for manual repair. Choose a records backup instead.');
+    }
+    if (value.part !== undefined) {
+      object(value.part);
+      const { number, total, excluded } = value.part;
+      if (typeof number !== 'number' || typeof total !== 'number' || typeof excluded !== 'number' ||
+        ![number, total, excluded].every(Number.isSafeInteger) || number < 1 || number > total || excluded < 0) {
+        throw new Error('Invalid backup part information.');
+      }
+    }
     if (value.application !== 'tennis-tracker' || value.schemaVersion !== 1) throw new Error('Unsupported backup format.');
     timestamp(value.exportedAt);
-    if (!Array.isArray(value.players) || !Array.isArray(value.matches) || value.players.length > 10000 || value.matches.length > 10000) throw new Error('Invalid backup contents.');
+    if (!Array.isArray(value.players) || !Array.isArray(value.matches) || value.players.length > maxRecordsPerPart || value.matches.length > maxRecordsPerPart) throw new Error('Invalid backup contents.');
     const ids = new Set<string>();
     for (const player of value.players) { validatePlayer(player); if (ids.has(player.id)) throw new Error('Duplicate player ID.'); ids.add(player.id); }
     const matchIds = new Set<string>();
-    for (const match of value.matches) {
-      validateMatch(match);
+    for (const [index, match] of value.matches.entries()) {
+      try { validateMatch(match); }
+      catch (error) {
+        throw new Error(`Match ${index + 1} is invalid. ${error instanceof Error ? error.message : ''}`);
+      }
       if (matchIds.has(match.id)) throw new Error('Duplicate match ID.'); matchIds.add(match.id);
       if (!ids.has(match.players[0].id!)) throw new Error('A tracked player profile is missing from the backup.');
     }

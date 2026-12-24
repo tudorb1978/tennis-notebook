@@ -1,3 +1,7 @@
+import { encodeBackup, planBackup } from './backup.ts';
+import type { BackupPartInfo } from './backup.ts';
+import { decodeMatch, readLibrary } from './library.ts';
+import type { Library, MatchRow } from './library.ts';
 import { parseBackup, validateMatch, validatePlayer } from './model.ts';
 import type { Backup, MatchRecord, PlayerProfile, StartedMatchRecord, UnstartedMatchRecord } from './model.ts';
 import type { Side } from '../domain/scoring.ts';
@@ -10,7 +14,7 @@ export interface Database {
   getFirstAsync<T>(sql: string, ...params: SQLValue[]): Promise<T | null>;
   withTransactionAsync(task: () => Promise<void>): Promise<void>;
 }
-export interface ImportPreview { newPlayers: number; newMatches: number; identical: number; conflicts: number }
+export interface ImportPreview { newPlayers: number; newMatches: number; identical: number; conflicts: number; part?: BackupPartInfo }
 
 export class MatchRepository {
   private queue: Promise<unknown> = Promise.resolve();
@@ -42,8 +46,10 @@ export class MatchRepository {
       if (!player) throw new Error('This player no longer exists. Reopen Settings to refresh the list.');
       const renamed = { ...player, name: trimmedName };
       validatePlayer(renamed);
+      const library = await this.readRecords();
+      this.assertPlayerReadable(library, id);
       await this.db.runAsync('UPDATE players SET name = ? WHERE id = ?', renamed.name, id);
-      for (const match of await this.matches()) {
+      for (const match of library.matches) {
         if (!match.players.some(snapshot => snapshot.id === id && snapshot.name !== renamed.name)) continue;
         const players = match.players.map(snapshot => snapshot.id === id ? { ...snapshot, name: renamed.name } : snapshot) as MatchRecord['players'];
         await this.writeMatch({ ...match, players }, match.revision);
@@ -52,18 +58,37 @@ export class MatchRepository {
   }
   deletePlayer(id: string): Promise<void> {
     return this.serial(() => this.db.withTransactionAsync(async () => {
+      this.assertPlayerReadable(await this.readRecords(), id);
       await this.db.runAsync("DELETE FROM preferences WHERE key = 'resumeMatch' AND value IN (SELECT id FROM matches WHERE playerId = ?)", id);
       await this.db.runAsync('DELETE FROM matches WHERE playerId = ?', id);
       await this.db.runAsync('DELETE FROM players WHERE id = ?', id);
     }));
   }
+  private assertPlayerReadable(library: Library, id: string) {
+    if (library.issues.some(issue => (issue.kind === 'match' ? issue.row.playerId : issue.row.id) === id)) {
+      throw new Error('This player has unreadable records. Keep the profile until those records are recovered.');
+    }
+  }
+  private async readRecords(): Promise<Library> {
+    const players = await this.players();
+    const rows = await this.db.getAllAsync<MatchRow>('SELECT id, playerId, revision, updatedAt, payload FROM matches ORDER BY updatedAt DESC');
+    return readLibrary(players, rows);
+  }
+  library(): Promise<Library> {
+    return this.serial(async () => {
+      let library!: Library;
+      await this.db.withTransactionAsync(async () => { library = await this.readRecords(); });
+      return library;
+    });
+  }
   async matches(): Promise<MatchRecord[]> {
-    const rows = await this.db.getAllAsync<{ payload: string }>('SELECT payload FROM matches ORDER BY updatedAt DESC');
-    return rows.map(row => { const record: unknown = JSON.parse(row.payload); validateMatch(record); return record; });
+    return (await this.library()).matches;
   }
   async getMatch(id: string): Promise<MatchRecord | null> {
-    const row = await this.db.getFirstAsync<{ payload: string }>('SELECT payload FROM matches WHERE id = ?', id);
-    if (!row) return null; const record: unknown = JSON.parse(row.payload); validateMatch(record); return record;
+    const row = await this.db.getFirstAsync<MatchRow>('SELECT id, playerId, revision, updatedAt, payload FROM matches WHERE id = ?', id);
+    if (!row) return null;
+    try { return decodeMatch(row); }
+    catch { throw new Error('This match cannot be read. Check Backup and restore in Settings.'); }
   }
   async resumeId(): Promise<string | null> { return (await this.db.getFirstAsync<{ value: string | null }>("SELECT value FROM preferences WHERE key = 'resumeMatch'"))?.value ?? null; }
   private async writeResumeId(id: string | null): Promise<void> {
@@ -115,26 +140,33 @@ export class MatchRepository {
       await this.db.runAsync("DELETE FROM preferences WHERE key = 'resumeMatch' AND value = ?", id);
     }));
   }
+  async backupParts() {
+    const { players, matches, issues } = await this.library();
+    return { parts: planBackup(players, matches, issues.length), issues };
+  }
   async backup(): Promise<string> {
-    return this.serial(async () => {
-      let backup: Backup | undefined;
-      await this.db.withTransactionAsync(async () => {
-        backup = { schemaVersion: 1, application: 'tennis-tracker', exportedAt: new Date().toISOString(), players: await this.players(), matches: await this.matches() };
-      });
-      return JSON.stringify(backup, null, 2);
-    });
+    const { parts, issues } = await this.backupParts();
+    if (issues.length) throw new Error('Some records are unreadable. Export readable records and recovery data separately.');
+    if (parts.length !== 1) throw new Error('Save all numbered backup parts.');
+    return encodeBackup(parts[0]!);
   }
   private async planImport(backup: Backup): Promise<{ players: PlayerProfile[]; matches: MatchRecord[]; preview: ImportPreview }> {
-    const currentPlayers = new Map((await this.players()).map(p => [p.id, p]));
-    const currentMatches = new Map((await this.matches()).map(m => [m.id, m]));
+    const current = await this.readRecords();
+    const currentPlayers = new Map(current.players.map(p => [p.id, p]));
+    const currentMatches = new Map(current.matches.map(m => [m.id, m]));
+    // Unreadable rows still own their IDs. Never overwrite them on restore.
+    const blockedPlayers = new Set(current.issues.filter(i => i.kind === 'player').map(i => i.row.id));
+    const blockedMatches = new Set(current.issues.filter(i => i.kind === 'match').map(i => i.row.id));
     const conflicts = new Set<string>(); const players: PlayerProfile[] = []; const matches: MatchRecord[] = [];
     let identical = 0; let conflictCount = 0;
     for (const player of backup.players) {
+      if (blockedPlayers.has(player.id)) { conflicts.add(player.id); conflictCount++; continue; }
       const existing = currentPlayers.get(player.id);
       if (!existing) players.push(player);
       else if (existing.name !== player.name || existing.createdAt !== player.createdAt) { conflicts.add(player.id); conflictCount++; }
     }
     for (const match of backup.matches) {
+      if (blockedMatches.has(match.id)) { conflictCount++; continue; }
       const existing = currentMatches.get(match.id);
       if (existing) {
         if (JSON.stringify({ ...existing, revision: 0 }) === JSON.stringify({ ...match, revision: 0 })) identical++;
@@ -142,9 +174,11 @@ export class MatchRepository {
       } else if (conflicts.has(match.players[0].id!)) conflictCount++;
       else matches.push(match);
     }
-    return { players, matches, preview: { newPlayers: players.length, newMatches: matches.length, identical, conflicts: conflictCount } };
+    return { players, matches, preview: { newPlayers: players.length, newMatches: matches.length, identical, conflicts: conflictCount, ...(backup.part ? { part: backup.part } : {}) } };
   }
-  async previewImport(text: string): Promise<ImportPreview> { return (await this.planImport(parseBackup(text))).preview; }
+  previewImport(text: string): Promise<ImportPreview> {
+    return this.serial(async () => (await this.planImport(parseBackup(text))).preview);
+  }
   importNew(text: string): Promise<ImportPreview> {
     return this.serial(async () => {
       const backup = parseBackup(text); let preview: ImportPreview | undefined;

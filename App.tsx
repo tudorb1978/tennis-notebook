@@ -20,6 +20,7 @@ import { ServeRecordingCard } from './src/ui/ServeRecordingCard.tsx';
 import { ServeReturnSummary } from './src/ui/ServeReturnSummary.tsx';
 import { MatchReport } from './src/ui/MatchReport.tsx';
 import { PlayerPerformance } from './src/ui/PlayerPerformance.tsx';
+import { BackupPartNotice, BackupParts, BackupSettings, issueCount } from './src/ui/BackupSettings.tsx';
 import { MatchLibrary } from './src/ui/MatchLibrary.tsx';
 import { DeletePlayerConfirmation, PlayerSettings, RenamePlayerForm } from './src/ui/PlayerSettings.tsx';
 import { PDFReady } from './src/ui/PDFReady.tsx';
@@ -47,13 +48,13 @@ function Main() {
   const modalScroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const scrollToTop = useCallback(() => mainScroll.current?.scrollTo({ y: 0, animated: false }), []);
   const {
-    screen, players, matches, record, panel, guideOpen, busy, error, notice, savedPoint, entrySavedVersion,
+    screen, players, matches, issues, record, panel, guideOpen, busy, error, notice, savedPoint, entrySavedVersion,
     filter, setupEvent, reportPlayerId, reportEventKey, projection, canRecord, tab,
     pointServer, endingDraft, strokeMenuOpen, allowServeStroke, selectedEntry, groups, events, reportEvent,
     available, canRetrySave,
     setFilter, setReportPlayerId, setReportEventKey, setTab, setPanel, setGuideOpen, setError, setNotice, setSavedPoint,
     dismissSavedPoint, home, openMatch, closePanel, handleBack, togglePointServer,
-    showSetup, showPlayerReport, saveSetup, startMatch, exportBackup, restore, renamePlayer, deletePlayer,
+    showSetup, showPlayerReport, saveSetup, startMatch, exportBackup, exportPart, exportRecovery, recheckLibrary, restore, renamePlayer, deletePlayer,
     openPointPanel, openMatchNotes, saveSelectedPoint, selectPointDetail, stroke, saveServiceEnding,
     saveDraft, skipServiceDetail, backServiceDetail, undo, pauseMatch, resumeMatch,
     reloadSavedRecords, retrySave, showMatchDetails, saveMatchDetails, deleteMatch, saveMatchNotes,
@@ -229,7 +230,7 @@ function Main() {
   }
   function homeContent() {
     return <MatchLibrary
-      groups={groups} players={players} filter={filter} busy={busy} available={available}
+      groups={groups} players={players} filter={filter} busy={busy} available={available} incomplete={issues.length > 0 || !available}
       onFilter={setFilter}
       onNewMatch={() => showSetup(null)}
       onAddToEvent={() => { setError(''); setPanel({ kind: 'pick-event-for-match' }); }}
@@ -278,6 +279,9 @@ function Main() {
         onLayout={() => { if (!panel && !guideOpen) revealFocusedInput(mainScroll); }}>
         <Content testID="app-content">
         {!panel && errorBlock}
+        {screen === 'home' && issues.length > 0 && <Notice error>
+          {issueCount(issues.length)} Open Settings for recovery options. Reports include only readable matches.
+        </Notice>}
         {screen === 'loading' ? <ActivityIndicator accessibilityLabel="Opening saved matches" color={c.accent} size="large" />
           : screen === 'home' ? homeContent()
           : screen === 'setup' ? <SetupForm players={players} event={setupEvent} preferredPlayerId={filter === 'all' ? null : filter} busy={busy} onSave={saveSetup} />
@@ -326,14 +330,15 @@ function Main() {
       {guideOpen && <ScrollView style={{ flexShrink: 1, minHeight: 0 }} contentContainerStyle={layout.dialogContent}><Content>
         <OutcomeGuide onClose={() => setGuideOpen(false)} />
       </Content></ScrollView>}
-      {!guideOpen && <Row style={{ paddingHorizontal: 12, justifyContent: 'flex-end', borderBottomWidth: 1, borderColor: c.line, backgroundColor: c.card }}><Button quiet compact icon="close" disabled={busy} onPress={closePanel}>{strokeMenuOpen ? 'Close' : panel?.kind === 'settings' || panel?.kind === 'pdf-ready' ? 'Done' : 'Cancel'}</Button></Row>}
+      {!guideOpen && <Row style={{ paddingHorizontal: 12, justifyContent: 'flex-end', borderBottomWidth: 1, borderColor: c.line, backgroundColor: c.card }}><Button quiet compact icon="close" disabled={busy} onPress={closePanel}>{strokeMenuOpen ? 'Close' : panel?.kind === 'backup-parts' ? 'Back' : panel?.kind === 'settings' || panel?.kind === 'pdf-ready' ? 'Done' : 'Cancel'}</Button></Row>}
       {panel?.kind === 'point-notes' && selectedEntry && record && !guideOpen ? <PointNotesEditor
         key={selectedEntry.id} input={selectedEntry.input} names={[record.players[0].name, record.players[1].name]}
         busy={busy} errorBlock={errorBlock} onSave={saveSelectedPoint}
       /> : <ScrollView ref={modalScroll} style={{ flexShrink: 1, minHeight: 0, ...(guideOpen ? { display: 'none' } : {}) }} key={selectedEntry ? `${panel?.kind}-${selectedEntry.id}` : panel?.kind ?? (strokeMenuOpen ? 'more-strokes' : 'closed')} keyboardShouldPersistTaps="handled" contentContainerStyle={layout.dialogContent}
         onKeyboardDidShow={() => { if (!guideOpen) revealFocusedInput(modalScroll); }}
         onLayout={() => { if (!guideOpen) revealFocusedInput(modalScroll); }}><Content>
-      {panel?.kind === 'pdf-ready' || panel?.kind === 'export-match-pdf' ? error ? <Notice error>{error}</Notice> : null : errorBlock}
+      {panel && ['pdf-ready', 'export-match-pdf', 'settings', 'backup-parts', 'import'].includes(panel.kind)
+        ? error ? <Notice error>{error}</Notice> : null : errorBlock}
       {strokeMenuOpen && endingDraft && record && <MoreShotOptions
         name={record.players[endingDraft.actor].name} side={endingDraft.actor} ending={endingDraft.ending}
         busy={busy} allowServe={allowServeStroke} onStroke={value => void stroke(value)}
@@ -345,13 +350,10 @@ function Main() {
           onRename={player => { setError(''); setNotice(''); setPanel({ kind: 'rename-player', player }); }}
           onDelete={player => { setError(''); setNotice(''); setPanel({ kind: 'delete-player', player }); }}
         />
-        <Card>
-          <Row><Icon name="settings" color={c.accent} /><T bold>Backup and restore</T></Row>
-          <T small muted>Save a copy of your records before moving phones or uninstalling.</T>
-          <Button icon="download" disabled={busy} onPress={() => void exportBackup()}>Back up all records</Button>
-          <Button icon="upload" disabled={busy} onPress={() => void restore()}>Restore backup</Button>
-        </Card>
+        <BackupSettings issues={issues} busy={busy} onBackup={exportBackup} onRecovery={exportRecovery}
+          onRestore={restore} onRetry={recheckLibrary} />
       </Stack>}
+      {panel?.kind === 'backup-parts' && <BackupParts parts={panel.parts} busy={busy} onSave={exportPart} />}
       {panel?.kind === 'rename-player' && <RenamePlayerForm player={panel.player} busy={busy}
         onCancel={closePanel} onSave={name => void renamePlayer(panel.player, name)} />}
       {panel?.kind === 'delete-player' && <DeletePlayerConfirmation player={panel.player} matches={matches} busy={busy}
@@ -434,7 +436,16 @@ function Main() {
           <T small muted>Any serve details entered for the next point will also be cleared.</T>}
         <Button destructive icon="trash" disabled={busy} onPress={() => void deleteSelectedPoint()}>Delete point</Button>
       </Stack>}
-      {panel?.kind === 'import' && <Stack><Heading>Restore backup</Heading><T>{panel.preview.newPlayers} new players and {panel.preview.newMatches} new matches.</T><Notice>{panel.preview.identical} identical matches will be skipped. {panel.preview.conflicts} conflicts will be left unchanged.</Notice><T small muted>Existing records will not be overwritten.</T><Button primary disabled={busy || (panel.preview.newMatches === 0 && panel.preview.newPlayers === 0)} onPress={() => void importBackup()}>Import new records</Button></Stack>}</Content></ScrollView>}</View></KeyboardAvoidingView></SafeAreaView></Modal>
+      {panel?.kind === 'import' && <Stack>
+        <Heading>Restore backup</Heading>
+        {panel.preview.part && <BackupPartNotice part={panel.preview.part} />}
+        <T>{panel.preview.newPlayers} new players and {panel.preview.newMatches} new matches.</T>
+        <Notice>{panel.preview.identical} identical matches will be skipped. {panel.preview.conflicts} conflicts will be left unchanged.</Notice>
+        <T small muted>Existing records will not be overwritten.</T>
+        <Button primary disabled={busy || (panel.preview.newMatches === 0 && panel.preview.newPlayers === 0)}
+          onPress={importBackup}>Import new records</Button>
+      </Stack>}
+      </Content></ScrollView>}</View></KeyboardAvoidingView></SafeAreaView></Modal>
   </SafeAreaView>;
 }
 

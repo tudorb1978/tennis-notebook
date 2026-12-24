@@ -42,7 +42,15 @@ PDF reports are generated locally with pdf-lib and an embedded DejaVu Sans font,
 
 `src/domain` is independent of UI and database libraries. `src/storage` stores versioned JSON match documents and their complete event history in SQLite, alongside tracked-player profiles and a resume pointer. Match saves compare revisions so stale writes cannot overwrite newer records. Creation and bulk import use transactions.
 
-Each match has a complete scoring-rules snapshot and participant name snapshots. Outcome corrections do not invent observations. Statistics rebuild from effective points after edits and undo. The database schema and JSON backup format both have explicit versions; a newer unknown schema is rejected rather than reset.
+Each match has a complete scoring-rules snapshot and participant name snapshots. Outcome corrections do not invent observations. Statistics rebuild from effective points after edits and undo. The database schema and JSON backup format have explicit versions. An unknown database version stops loading and leaves the database intact.
+
+### Backup and recovery
+
+Keep the original SQLite filename and the `tennis-tracker` JSON marker for existing installations. Read each saved row independently and check its ID, player and revision against the index. A failed query must still fail the operation. A failed row stays in SQLite, reserves its ID on import and appears in the separate recovery export. Player deletion and renaming are blocked for affected profiles.
+
+The picker and parser use a 40 MB UTF-8 limit per file, including older indented backups. Compact exports target 16 MB per part and at most 10,000 profiles and 10,000 matches per file. Each file includes the profiles required by its matches. A single match can exceed the target if its file still fits the import limit. A larger match stops the export with a warning.
+
+Version 1 backups may carry a `part` object with a one-based file number, total file count and number of excluded rows. The app shows this information before import. Recovery files use a separate `tennis-notebook-recovery` marker and require manual repair. All exports can contain private player names and observations.
 
 ## Public release work
 

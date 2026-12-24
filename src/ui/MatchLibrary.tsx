@@ -23,12 +23,13 @@ const welcomeFeatures = [
   { icon: 'report', title: 'Share a report', detail: 'Send a match PDF to your coach.' },
 ] as const;
 
-export function MatchLibrary({ groups, players, filter, busy, available, onFilter, onNewMatch, onAddToEvent, onPerformance, onOpenMatch }: {
+export function MatchLibrary({ groups, players, filter, busy, available, incomplete, onFilter, onNewMatch, onAddToEvent, onPerformance, onOpenMatch }: {
   groups: readonly MatchGroup[];
   players: readonly PlayerProfile[];
   filter: string;
   busy: boolean;
   available: boolean;
+  incomplete: boolean;
   onFilter: (playerId: string) => void;
   onNewMatch: () => void;
   onAddToEvent: () => void;
@@ -40,13 +41,14 @@ export function MatchLibrary({ groups, players, filter, busy, available, onFilte
   const { fontScale } = useWindowDimensions();
   const wide = width >= 540 && fontScale <= 1.2;
   const grid = width >= 800 && fontScale <= 1.3;
-  const empty = groups.length === 0;
+  const empty = !incomplete && groups.length === 0;
   const visibleGroups = groups.map(group => ({
     group, matches: group.matches.filter(match => filter === 'all' || match.players[0].id === filter),
   })).filter(group => group.matches.length > 0);
   const hasEvents = groups.some(group => group.named);
   const selectedPlayer = players.find(player => player.id === filter);
-  const emptyMessage = selectedPlayer ? `No matches recorded yet for ${selectedPlayer.name}` : 'No matches recorded yet';
+  const emptyMessage = incomplete ? 'No readable matches for this selection'
+    : selectedPlayer ? `No matches recorded yet for ${selectedPlayer.name}` : 'No matches recorded yet';
 
   return <Stack>
     <View style={{

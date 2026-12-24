@@ -4,6 +4,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { encodeBackup, planBackup, utf8Size, maxImportBytes, maxRecordsPerPart } from '../../src/storage/backup.ts';
+import { recoveryFile } from '../../src/storage/library.ts';
 import { MatchRepository } from '../../src/storage/repository.ts';
 import type { Database, SQLValue } from '../../src/storage/repository.ts';
 import { emptyDraft, parseBackup } from '../../src/storage/model.ts';
@@ -454,4 +456,154 @@ test('Reports escape notes and keep spreadsheet formula inputs as text', () => {
   const csv = reportCSV(match); // Opponent is not the actor in this point, so test the winner name too.
   match.players[0].name = '=1+1';
   assert.ok(reportCSV(match).includes("'=1+1")); assert.ok(csv.includes('Forehand'));
+});
+
+test('A season of detailed matches restores from compact and older indented backups', async () => {
+  const source = await memory();
+  const target = await memory();
+  try {
+    const events = Array.from({ length: 120 }, (_, index) => {
+      const game = Math.floor(index / 4);
+      const actualServer = game % 2 as 0 | 1;
+      // Ten games per set, 6–4, 4–6, 6–4.
+      const actor = game % 10 < 8 ? actualServer : Math.floor(game / 10) % 2 as 0 | 1;
+      return {
+        id: String(index).padStart(36, '0'), type: 'point', recordedAt: player.createdAt,
+        input: { type: 'ending', actor, actualServer, ending: 'winner', stroke: 'forehand',
+          observations: { ...emptyDraft().observations, firstServe: 'in', returnResult: 'in', returnStroke: 'backhand' } },
+      } as const;
+    });
+    for (let i = 0; i < 250; i++) {
+      await source.repo.createMatch({
+        ...fixture('season-' + i), mode: 'detailed', format: presets['normal-best-of-three'], events,
+        matchNotes: 'Ștefan 🎾', serverOrderSwitched: true,
+      }, i === 0 ? player : null);
+    }
+    const text = await source.repo.backup();
+    const legacy = JSON.stringify(JSON.parse(text), null, 2);
+    assert.ok(Buffer.byteLength(legacy) > 20_000_000);
+    assert.ok(Buffer.byteLength(text) < 16_000_000);
+    assert.equal(parseBackup(legacy).matches.length, 250);
+    assert.equal((await target.repo.importNew(text)).newMatches, 250);
+    const restored = await target.repo.getMatch('season-249');
+    assert.deepEqual(restored, await source.repo.getMatch('season-249'));
+    assert.equal(replayMatch(restored!.format, 0, restored!.events).score.winner, 0);
+
+    source.db.prepare("UPDATE matches SET payload = ? WHERE id = 'season-249'").run('broken');
+    const reopened = new MatchRepository(adapter(source.db));
+    await reopened.initialize();
+    assert.equal(await reopened.resumeId(), 'season-249');
+    const { parts, issues } = await reopened.backupParts();
+    assert.equal(issues.length, 1);
+    assert.equal(issues[0]!.row.id, 'season-249');
+    assert.equal(parseBackup(encodeBackup(parts[0]!)).matches.length, 249);
+  } finally { source.db.close(); target.db.close(); }
+});
+
+test('A damaged active match leaves the rest of the library available for recovery', async () => {
+  const { db, repo } = await memory();
+  try {
+    const good = await repo.createMatch(fixture('ok'), player);
+    const bad = await repo.createMatch(fixture('bad'), null);
+    db.prepare("UPDATE matches SET payload = ? WHERE id = 'bad'").run('{broken');
+    assert.equal(await repo.resumeId(), 'bad');
+    assert.deepEqual(await repo.matches(), [good]);
+    await assert.rejects(repo.backup(), /unreadable/);
+    const { parts, issues } = await repo.backupParts();
+    const text = encodeBackup(parts[0]!);
+    const partial = parseBackup(text);
+    assert.deepEqual(partial.matches, [good]);
+    assert.deepEqual((await repo.previewImport(text)).part, { number: 1, total: 1, excluded: 1 });
+    const recovery = recoveryFile(issues, player.createdAt);
+    assert.equal(JSON.parse(recovery).issues[0].row.payload, '{broken');
+    await assert.rejects(repo.importNew(recovery), /manual repair/);
+    await assert.rejects(repo.renamePlayer(player.id, 'Renamed'), /unreadable/);
+    await assert.rejects(repo.deletePlayer(player.id), /unreadable/);
+    assert.deepEqual((await repo.players()).map(row => ({ ...row })), [player]);
+    const incoming = JSON.stringify({ ...partial, matches: [bad, fixture('other')] });
+    const preview = await repo.previewImport(incoming);
+    assert.equal(preview.newMatches, 1);
+    assert.equal(preview.conflicts, 1);
+    assert.deepEqual(await repo.importNew(incoming), preview);
+    assert.deepEqual((await repo.library()).issues, issues);
+    assert.equal(await repo.resumeId(), 'bad');
+    db.prepare("UPDATE matches SET payload = ? WHERE id = 'bad'").run(JSON.stringify(bad));
+    const repaired = await repo.library();
+    assert.deepEqual(repaired.issues, []);
+    assert.equal(repaired.matches.length, 3);
+  } finally { db.close(); }
+});
+
+test('Future versions, inconsistent indexes and unreadable profiles stay separate from valid backups', async () => {
+  const { db, repo } = await memory();
+  try {
+    await repo.createMatch(fixture('newer'), player);
+    await repo.createMatch(fixture('changed'), null);
+    const other = { ...player, id: 'p2' };
+    const match = fixture('missing');
+    match.players[0].id = other.id;
+    await repo.createMatch(match, other);
+    db.exec(`
+      UPDATE matches SET payload = '{"schemaVersion":2}' WHERE id = 'newer';
+      UPDATE matches SET revision = 4 WHERE id = 'changed';
+      UPDATE players SET name = '' WHERE id = 'p2';
+    `);
+    const { parts, issues } = await repo.backupParts();
+    assert.deepEqual(Object.fromEntries(issues.map(i => [i.row.id, i.reason])),
+      { newer: 'newer', changed: 'invalid', p2: 'invalid', missing: 'profile' });
+    const saved = parseBackup(encodeBackup(parts[0]!));
+    assert.deepEqual(saved.players, [player]);
+    assert.deepEqual(saved.matches, []);
+    assert.equal(saved.part!.excluded, 4);
+    const conflict = await repo.importNew(JSON.stringify({ ...saved, players: [other], matches: [{ ...match, id: 'another' }] }));
+    assert.equal(conflict.conflicts, 2);
+    assert.equal(conflict.newMatches, 0);
+    assert.deepEqual((await repo.library()).issues, issues);
+    db.exec('DROP TABLE matches');
+    await assert.rejects(repo.library(), /no such table/);
+    await assert.rejects(repo.backupParts(), /no such table/);
+  } finally { db.close(); }
+});
+
+test('Numbered files restore independently and in reverse order, preserving profiles, drafts and notes', async () => {
+  const target = await memory();
+  try {
+    const sample = fixture();
+    sample.revision = 1;
+    sample.serverOrderSwitched = true;
+    sample.mode = 'detailed';
+    sample.draft.serveStep = 'second-serve';
+    sample.draft.observations = { ...sample.draft.observations, firstServe: 'fault', notes: 'Ștefan 🎾' };
+    sample.matchNotes = '風'.repeat(4000);
+    const matches = Array.from({ length: 1300 }, (_, i) => ({ ...sample, id: 'match-' + i }));
+    const unused = { ...player, id: 'unused' };
+    const parts = planBackup([player, unused], matches, 0);
+    assert.equal(parts.length, 2);
+    for (const part of parts.reverse()) {
+      const text = encodeBackup(part);
+      assert.equal(utf8Size(text), Buffer.byteLength(text));
+      assert.ok(Buffer.byteLength(text) <= 16_000_000);
+      const parsed = parseBackup(text);
+      assert.ok(parsed.players.some(p => p.id === player.id));
+      const result = await target.repo.importNew(text);
+      assert.equal(result.newMatches, part.matches.length);
+      assert.equal((await target.repo.importNew(text)).identical, part.matches.length);
+      assert.deepEqual(await target.repo.getMatch(part.matches[0]!.id), part.matches[0]);
+    }
+    const saved = await target.repo.library();
+    assert.deepEqual(saved.issues, []);
+    assert.equal(saved.matches.length, matches.length);
+    assert.deepEqual(new Set(saved.players.map(p => p.id)), new Set([player.id, unused.id]));
+  } finally { target.db.close(); }
+});
+
+test('Backup limits cover record counts, oversized single matches, Unicode and malformed part numbers', () => {
+  const players = Array.from({ length: maxRecordsPerPart + 1 }, (_, i) => ({ ...player, id: 'p' + i }));
+  const parts = planBackup(players, [], 0);
+  assert.deepEqual(parts.map(p => parseBackup(encodeBackup(p)).players.length), [maxRecordsPerPart, 1]);
+  const invalid = { ...parts[0], part: { number: 3, total: 2, excluded: 0 } };
+  assert.throws(() => parseBackup(JSON.stringify(invalid)), /part information/);
+  const oversized = { ...fixture(), matchNotes: 'a'.repeat(maxImportBytes) };
+  assert.throws(() => planBackup([player], [oversized], 0), /single match/);
+  assert.throws(() => parseBackup('🎾'.repeat(maxImportBytes / 4 + 1)), /40 MB/);
 });

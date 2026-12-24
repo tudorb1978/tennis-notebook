@@ -953,6 +953,8 @@ const output=process.env.TEST_OUTPUT||'/tmp';
         await expect(page.getByText(matchNotes,{exact:true})).toBeVisible();
       }
       if(fixture.firstServer!==null)await page.getByTestId('back-to-matches').click();
+      // Returning home saves the cleared resume pointer asynchronously in SQLite.
+      await expect(button('Settings')).toBeVisible();
       await page.reload({waitUntil:'domcontentloaded'});
       const status=fixture.firstServer===null?'Not started':fixture.id==='opponent-edit-completed'?'Completed':'In progress';
       await expect(page.getByRole('button',{name:new RegExp(`^Alex vs ${newName}, ${status}`)})).toBeVisible();
@@ -1031,6 +1033,22 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     const servicePoints=switchedMatch.events.filter(event=>event.type==='point');
     assert.deepEqual(servicePoints.map(event=>event.input.actualServer),[1,1,1,1,0,1,0,0,1,1,0,0,0,1,1]);
     console.log('PASS Service order persists across points, games, sets, tie-breaks, pause and reload; corrections, colours, pressure and serve statistics use the actual server until manually restored');
+    const previewFile=async contents=>{
+      const chooser=page.waitForEvent('filechooser');
+      await button('Restore backup').click();
+      await (await chooser).setFiles({name:'test.json',mimeType:'application/json',buffer:Buffer.from(contents)});
+    };
+    await button('Settings').click();
+    await previewFile('{broken');
+    await expect(page.getByText(/Incomplete or invalid JSON/)).toBeVisible();
+    await previewFile(JSON.stringify({application:'tennis-notebook-recovery',issues:[]}));
+    await expect(page.getByText(/recovery file for manual repair/)).toBeVisible();
+    await previewFile(JSON.stringify({...switchedBackup,part:{number:2,total:3,excluded:1}}));
+    await expect(page.getByText(/Part 2 of 3/)).toBeVisible();
+    await expect(page.getByText(/Partial backup.*1 record could not be read/)).toBeVisible();
+    await expect(button('Import new records')).toBeDisabled();
+    await button('Cancel').click();
+    console.log('PASS Restore distinguishes broken files, manual recovery files and partial numbered backups');
     assert.deepEqual(errors,[]);console.log('PASS Restore into an empty installation, duplicate import, narrow layout, and no runtime errors');
   }catch(error){console.error((await page.locator('body').innerText()).slice(-6000));await page.screenshot({path:path.join(output,'tennis-app-failure.png'),fullPage:true});throw error;}
   finally{await browser.close();}

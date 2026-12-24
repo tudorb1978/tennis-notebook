@@ -7,6 +7,7 @@ import { randomUUID } from 'expo-crypto';
 import { createMatchPDF, createPlayerPerformancePDF } from './pdf.ts';
 import type { MatchPDFVariant, ReportAssets } from './pdf.ts';
 import type { PlayerPerformanceReport } from './playerPerformance.ts';
+import { checkBackupSize } from '../storage/backup.ts';
 import type { MatchRecord } from '../storage/model.ts';
 
 import type { PreparedPDF } from '../application/ports.ts';
@@ -27,9 +28,11 @@ export async function pickBackup(): Promise<string | null> {
   const result = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true, multiple: false });
   if (result.canceled) return null;
   const asset = result.assets[0]; if (!asset) return null;
-  if ((asset.size ?? 0) > 20_000_000) throw new Error('This backup is too large to import.');
+  checkBackupSize(asset.size ?? asset.file?.size ?? 0);
   if (Platform.OS === 'web' && asset.file) return asset.file.text();
-  return new File(asset.uri).text();
+  const file = new File(asset.uri);
+  checkBackupSize(file.size);
+  return file.text();
 }
 async function loadReportAsset(moduleId: number): Promise<Uint8Array> {
   let asset = Asset.fromModule(moduleId);

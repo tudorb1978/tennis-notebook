@@ -6,10 +6,13 @@ import { other } from '../domain/scoring.ts';
 import { effectiveServer } from '../domain/serviceOrder.ts';
 import { serveEntryStep } from '../domain/serveEntry.ts';
 import type { LifecycleAction, ScoreCorrection, Side } from '../domain/scoring.ts';
+import { encodeBackup } from '../storage/backup.ts';
+import { recoveryFile } from '../storage/library.ts';
+import type { ReadIssue } from '../storage/library.ts';
 import type { ImportPreview, MatchRepository } from '../storage/repository.ts';
 import { groupMatches, matchEventKey } from '../storage/matchGroups.ts';
 import type { MatchGroup } from '../storage/matchGroups.ts';
-import type { MatchDraft, MatchRecord, PlayerProfile, RecordingMode, UnstartedMatchRecord } from '../storage/model.ts';
+import type { Backup, MatchDraft, MatchRecord, PlayerProfile, RecordingMode, UnstartedMatchRecord } from '../storage/model.ts';
 import { reportCSV } from '../reports/report.ts';
 import type { PlayerPerformanceReport } from '../reports/playerPerformance.ts';
 import type { MatchPDFVariant } from '../reports/pdf.ts';
@@ -22,7 +25,24 @@ import type { MatchDetailsValues, SetupValues } from './matchCommands.ts';
 type Screen = 'loading' | 'home' | 'setup' | 'match' | 'player-report';
 type Tab = 'record' | 'history' | 'report';
 type PointPanel = 'edit-point' | 'point-notes' | 'delete-point';
-type Panel = { kind: 'correct' } | { kind: 'finish' } | { kind: 'recording-mode' } | { kind: 'match-details' } | { kind: 'match-notes' } | { kind: 'export-match-pdf' } | { kind: 'pdf-ready'; pdf: PreparedPDF; title: string; description: string } | { kind: 'pick-event-for-match' } | { kind: 'pick-event-for-report' } | { kind: 'open-paused-match'; match: MatchRecord } | { kind: 'open-unstarted-match' | 'start-match'; match: UnstartedMatchRecord } | { kind: 'settings' } | { kind: 'rename-player' | 'delete-player'; player: PlayerProfile } | { kind: PointPanel; id: string } | { kind: 'import'; text: string; preview: ImportPreview } | null;
+type Panel =
+  | { kind: 'backup-parts'; parts: Backup[] }
+  | { kind: 'correct' }
+  | { kind: 'finish' }
+  | { kind: 'recording-mode' }
+  | { kind: 'match-details' }
+  | { kind: 'match-notes' }
+  | { kind: 'export-match-pdf' }
+  | { kind: 'pdf-ready'; pdf: PreparedPDF; title: string; description: string }
+  | { kind: 'pick-event-for-match' }
+  | { kind: 'pick-event-for-report' }
+  | { kind: 'open-paused-match'; match: MatchRecord }
+  | { kind: 'open-unstarted-match' | 'start-match'; match: UnstartedMatchRecord }
+  | { kind: 'settings' }
+  | { kind: 'rename-player' | 'delete-player'; player: PlayerProfile }
+  | { kind: PointPanel; id: string }
+  | { kind: 'import'; text: string; preview: ImportPreview }
+  | null;
 
 export function useNotebook(dependencies: NotebookDependencies) {
   const repository = useRef<MatchRepository | null>(null);
@@ -35,6 +55,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
   const [screen, setScreen] = useState<Screen>('loading');
   const [players, setPlayers] = useState<PlayerProfile[]>([]);
   const [matches, setMatches] = useState<MatchRecord[]>([]);
+  const [issues, setIssues] = useState<ReadIssue[]>([]);
   const [record, setRecord] = useState<MatchRecord | null>(null);
   const [selectedTab, setTab] = useState<Tab>('record');
   const [panel, setPanel] = useState<Panel>(null);
@@ -55,13 +76,16 @@ export function useNotebook(dependencies: NotebookDependencies) {
   const load = useCallback(async () => {
     setError('');
     try {
-      const repo = await dependencies.openRepository(); repository.current = repo;
-      const [savedPlayers, savedMatches, resumeId] = await Promise.all([repo.players(), repo.matches(), repo.resumeId()]);
-      setPlayers(savedPlayers); setMatches(savedMatches);
-      const active = savedMatches.find(m => m.id === resumeId);
+      const repo = await dependencies.openRepository();
+      const [library, resumeId] = await Promise.all([repo.library(), repo.resumeId()]);
+      repository.current = repo;
+      setPlayers(library.players);
+      setMatches(library.matches);
+      setIssues(library.issues);
+      const active = library.matches.find(m => m.id === resumeId);
       if (active && active.firstServer !== null && canRecordMatch(replayMatch(active.format, active.firstServer, active.events).score.status)) {
         current.current = active; setRecord(active); setTab('record'); setScreen('match');
-      } else setScreen('home');
+      } else { setCurrent(null); setScreen('home'); }
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not open saved records.'); setScreen('home'); }
   }, [dependencies]);
   useEffect(() => { void load(); }, [load]);
@@ -143,7 +167,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
       return;
     }
     if (screen === 'home') setCurrent(null);
-    setPanel(panel?.kind === 'rename-player' || panel?.kind === 'delete-player' ? { kind: 'settings' } : null);
+    setPanel(panel?.kind === 'rename-player' || panel?.kind === 'delete-player' || panel?.kind === 'backup-parts' ? { kind: 'settings' } : null);
     setError(''); retry.current = null;
   };
   const handleBack = () => {
@@ -193,7 +217,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
   const saveSetup = (values: SetupValues) => external(async () => {
     const { match: next, newPlayer } = createMatch(values, players, setupEvent, { id: dependencies.createId, now: dependencies.now });
     const saved = await repository.current!.createMatch(next, newPlayer);
-    if (newPlayer) setPlayers(await repository.current!.players());
+    if (newPlayer) setPlayers(previous => [...previous, newPlayer].sort((a, b) => a.name.localeCompare(b.name)));
     updateList(saved); setScreen('home'); setNotice('Match saved. Open it when you’re ready to start.');
   });
   const startMatch = (match: UnstartedMatchRecord, firstServer: Side) => external(async () => {
@@ -201,15 +225,43 @@ export function useNotebook(dependencies: NotebookDependencies) {
     updateList(saved); setCurrent(saved); setPanel(null); setTab('record'); setScreen('match');
     setNotice('Ready for the first point.');
   });
+  const sharePart = (part: Backup) => {
+    const prefix = part.part?.excluded ? 'tennis-readable' : 'tennis-backup';
+    const suffix = part.part && part.part.total > 1 ? `-part-${part.part.number}-of-${part.part.total}` : '';
+    const stamp = part.exportedAt.replace(/[:.]/g, '-');
+    return dependencies.files.shareText(`${prefix}-${stamp}${suffix}.json`, encodeBackup(part), 'application/json');
+  };
   const exportBackup = () => external(async () => {
-    const data = await repository.current!.backup();
-    await dependencies.files.shareText(`tennis-backup-${dependencies.now().slice(0, 10)}.json`, data, 'application/json');
-    setPanel(null);
-    setNotice('Backup prepared. Keep a copy outside this app.');
+    const plan = await repository.current!.backupParts();
+    setIssues(plan.issues);
+    setNotice('');
+    if (plan.issues.length && !issues.length) {
+      setNotice('Some records could not be read. Review the warning before saving a partial backup.');
+      return;
+    }
+    if (plan.parts.length > 1) {
+      setPanel({ kind: 'backup-parts', parts: plan.parts });
+      return;
+    }
+    await sharePart(plan.parts[0]!);
+    if (!plan.issues.length) setPanel(null);
+    setNotice(plan.issues.length ? 'Readable records prepared. Keep the recovery file separately.'
+      : 'Backup prepared. Keep a copy outside this app.');
   });
-  const restore = () => external(async () => { const text = await dependencies.files.pickBackup(); if (text) setPanel({ kind: 'import', text, preview: await repository.current!.previewImport(text) }); });
+  const exportPart = (part: Backup) => external(() => sharePart(part));
+  const exportRecovery = () => external(async () => {
+    const now = dependencies.now();
+    await dependencies.files.shareText(`tennis-recovery-${now.replace(/[:.]/g, '-')}.json`,
+      recoveryFile(issues, now), 'application/json');
+    setNotice('Recovery file prepared. Keep it private and save a backup of the readable records too.');
+  });
+  const restore = () => external(async () => {
+    const text = await dependencies.files.pickBackup();
+    if (text !== null) setPanel({ kind: 'import', text, preview: await repository.current!.previewImport(text) });
+  });
   const refreshPlayerRecords = async () => {
-    const [nextPlayers, nextMatches] = await Promise.all([repository.current!.players(), repository.current!.matches()]);
+    const { players: nextPlayers, matches: nextMatches, issues: unreadable } = await repository.current!.library();
+    setIssues(unreadable);
     const nextGroups = groupMatches(nextMatches);
     setPlayers(nextPlayers); setMatches(nextMatches);
     setFilter(id => id === 'all' || nextPlayers.some(player => player.id === id) ? id : 'all');
@@ -218,6 +270,11 @@ export function useNotebook(dependencies: NotebookDependencies) {
     setSetupEvent(event => event ? nextGroups.find(group => group.key === event.key) ?? null : null);
     if (current.current) setCurrent(nextMatches.find(match => match.id === current.current?.id) ?? null);
   };
+  const recheckLibrary = () => external(async () => {
+    setNotice('');
+    await refreshPlayerRecords();
+    setNotice('Finished checking saved records.');
+  });
   const renamePlayer = (player: PlayerProfile, name: string) => external(async () => {
     await repository.current!.renamePlayer(player.id, name);
     await refreshPlayerRecords();
@@ -257,9 +314,11 @@ export function useNotebook(dependencies: NotebookDependencies) {
   const reloadSavedRecords = () => external(async () => {
     if (current.current) {
       const saved = await repository.current!.getMatch(current.current.id);
-      if (saved) { setCurrent(saved); updateList(saved); }
-    } else await load();
-    setError(''); retry.current = null;
+      if (!saved) throw new Error('This match is no longer available. Return to Matches to refresh the library.');
+      setCurrent(saved);
+      updateList(saved);
+    } else if (repository.current) await refreshPlayerRecords();
+    else await load();
   });
   const retrySave = () => retry.current?.();
   const showMatchDetails = (match: MatchRecord) => { setCurrent(match); setPanel({ kind: 'match-details' }); };
@@ -299,7 +358,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
     const text = panel.text;
     return external(async () => {
       const result = await repository.current!.importNew(text);
-      setPlayers(await repository.current!.players()); setMatches(await repository.current!.matches());
+      await refreshPlayerRecords();
       setPanel(null); setScreen('home'); setNotice(`Restored ${result.newMatches} matches. Existing records were kept.`);
     });
   };
@@ -330,13 +389,13 @@ export function useNotebook(dependencies: NotebookDependencies) {
   };
 
   return {
-    screen, players, matches, record, panel, guideOpen, busy, error, notice, savedPoint, entrySavedVersion,
+    screen, players, matches, issues, record, panel, guideOpen, busy, error, notice, savedPoint, entrySavedVersion,
     filter, setupEvent, reportPlayerId, reportEventKey, projection, canRecord, tab,
     pointServer, endingDraft, strokeMenuOpen, allowServeStroke, selectedEntry, groups, events, reportEvent,
     available: repository.current !== null, canRetrySave: retry.current !== null,
     setFilter, setReportPlayerId, setReportEventKey, setTab, setPanel, setGuideOpen, setError, setNotice, setSavedPoint,
     dismissSavedPoint, home, openMatch, closePanel, handleBack, togglePointServer,
-    showSetup, showPlayerReport, saveSetup, startMatch, exportBackup, restore, renamePlayer, deletePlayer,
+    showSetup, showPlayerReport, saveSetup, startMatch, exportBackup, exportPart, exportRecovery, recheckLibrary, restore, renamePlayer, deletePlayer,
     openPointPanel, openMatchNotes, saveSelectedPoint, selectPointDetail, stroke, saveServiceEnding,
     saveDraft, skipServiceDetail, backServiceDetail, undo,
     pauseMatch: () => addLifecycle({ type: 'suspend' }), resumeMatch: () => addLifecycle({ type: 'resume' }),
