@@ -25,6 +25,11 @@ test('Point-by-point reports preserve point order, stage scores and the recorded
   ];
   const stages = buildPointByPoint(replayMatch(format, 0, events), names);
 
+  assert.deepEqual(stages.map(stage => stage.rows[0]), [
+    { id: 'first-score', scoreBefore: '0–0 · 0–0', scoreAfter: '3–3 · TB 6–5', reason: 'Recording started late' },
+    { id: 'second-score', scoreBefore: '0–0 · 0–0', scoreAfter: '2–3 · 30–40', reason: 'Missed games' },
+    { id: 'third-score', scoreBefore: '0–0', scoreAfter: '9–8', reason: 'Missed points' },
+  ]);
   assert.deepEqual(stages.map(({ title, score, setTieBreak, status, points }) => [title, score, setTieBreak, status, points[0]?.number]), [
     ['Set 1', '4–3', '[5]', 'completed', 1],
     ['Set 2', '2–4', '', 'completed', 2],
@@ -61,6 +66,31 @@ test('A score-only correction can describe an unfinished stage without inventing
   assert.equal(stage?.score, '2–1 · Points 15–30');
   assert.equal(stage?.status, 'unfinished');
   assert.deepEqual(stage?.points, []);
+  assert.deepEqual(stage?.rows, [
+    { id: 'score', scoreBefore: '0–0 · 0–0', scoreAfter: '2–1 · 15–30', reason: 'Recording started late' },
+  ]);
   assert.equal(stage?.stats.coverage.points, 0);
   assert.deepEqual(buildPointByPoint(replayMatch(format, 0, []), names), []);
+});
+
+test('Consecutive and trailing adjustments keep their order, exclude undo and never count as points', () => {
+  const events: MatchEvent[] = [
+    { id: 'one', type: 'point', input: { type: 'winner-only', winner: 0 } },
+    { id: 'a', type: 'correction', reason: 'Different score on court', correction: { games: [2, 1], points: [3, 3], nextServer: 1 } },
+    { id: 'b', type: 'correction', reason: 'I made a mistake', correction: { games: [2, 1], points: [4, 3], nextServer: 1 } },
+    { id: 'two', type: 'point', input: { type: 'winner-only', winner: 1 } },
+    { id: 'c', type: 'correction', reason: 'Missed a game during the rain delay', correction: { games: [2, 2], points: [0, 0], nextServer: 0 } },
+    { id: 'd', type: 'correction', reason: 'Other', correction: { games: [3, 2], points: [0, 0], nextServer: 1 } },
+    { id: 'undo', type: 'undo', targetId: 'd' },
+  ];
+  const [stage] = buildPointByPoint(replayMatch(presets['normal-best-of-three'], 0, events), names);
+  assert.deepEqual(stage?.rows.map(row => 'number' in row ? row.number : [row.scoreBefore, row.scoreAfter, row.reason]), [
+    1,
+    ['0–0 · 15–0', '2–1 · 40–40', 'Different score on court'],
+    ['2–1 · 40–40', '2–1 · Ad–40', 'I made a mistake'],
+    2,
+    ['2–1 · 40–40', '2–2 · 0–0', 'Missed a game during the rain delay'],
+  ]);
+  assert.equal(stage?.points.length, 2);
+  assert.deepEqual(stage?.stats.players.map(player => player.pointsWon), [1, 1]);
 });

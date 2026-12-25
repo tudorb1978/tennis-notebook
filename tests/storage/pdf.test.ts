@@ -30,6 +30,13 @@ test('Long point notes paginate into a valid report without a native print rende
   const pdf = await PDFDocument.load(await createMatchPDF(match, assets));
   assert.ok(pdf.getPageCount() > 2);
 });
+test('An adjustment without any recorded points can carry a multi-page reason', async () => {
+  const match = fixture();
+  match.events = [{ type: 'correction', id: 'adjust', reason: 'Score agreed after the break. '.repeat(300),
+    correction: { games: [2, 1], points: [0, 0], nextServer: 1 } }];
+  const pdf = await PDFDocument.load(await createMatchPDF(match, assets, 'point-by-point'));
+  assert.ok(pdf.getPageCount() > 1);
+});
 test('Multi-page match notes start below their heading without wasting a page', async () => {
   const match = fixture();
   match.matchNotes = Array(48).fill('Use more depth on the return.').join('\n');

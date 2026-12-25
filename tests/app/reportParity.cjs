@@ -21,6 +21,10 @@ function fixture() {
       : { type: 'ending', ending: 'winner', actor: i % 2, stroke: 'forehand' };
     return { id: 'point-' + i, type: 'point', input: { ...input, observations } };
   });
+  events.splice(3, 0, {
+    type: 'correction', id: 'adjust-score', reason: 'Dispute / referee decision',
+    correction: { games: [1, 1], points: [1, 0], nextServer: 0 },
+  });
   const match = {
     schemaVersion: 1, id: 'rate', revision: 1, createdAt: player.createdAt, updatedAt: player.createdAt,
     players: [{ id: player.id, name: player.name }, { id: null, name: 'Jamie' }],
@@ -66,8 +70,24 @@ function fixture() {
     await expect(page.getByLabel('Jamie, First serves in: not recorded', { exact: true })).toBeVisible();
     await expect(page.getByTestId('shot-serve-0-winners')).toHaveText('1');
     await expect(page.getByTestId('shot-serve-0-unforcedErrors')).toHaveText('1');
+    await page.getByTestId('match-report-points').click();
+    const adjustment = page.getByTestId('report-adjustment');
+    await expect(adjustment).toHaveCount(1);
+    await expect(adjustment).toContainText('0–0 · 30–15');
+    await expect(adjustment).toContainText('1–1 · 15–0');
+    await expect(adjustment).toContainText('Dispute / referee decision');
+    await expect(page.getByTestId('report-point-4')).toContainText('1–1 15–0');
+    await adjustment.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: path.join(output, 'score-adjustment.png') });
+    await button('PDF report').click();
+    const detailed = await pdf('points', button(/^Point-by-point\./));
     await button('PDF report').click();
     const combined = await pdf('combined', button(/^Combined report\./));
+    for (const text of [detailed, combined]) {
+      assert.equal(text.match(/Score adjustment/g)?.length, 1);
+      assert.match(text, /3 0-0 15-15 W .*Score adjustment · Before 0-0 · 30-15 → After 1-1 · 15-0 Reason · Dispute \/ referee decision 4 1-1 15-0 L/);
+    }
+    console.log('PASS Adjustments appear between the same points on screen and in both detailed PDFs');
     assert.equal(combined.match(/58% *\(23\/40\)/g)?.length, 2);
     assert.equal(combined.match(/Serve 1 1 0 0 0 0/g)?.length, 2);
     assert.equal(combined.match(/Total 20 1 0 19 0 0/g)?.length, 2);

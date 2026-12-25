@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import type { PointByPointEntry, PointByPointStage } from '../reports/pointByPoint.ts';
+import type { PointByPointEntry, PointByPointStage, ScoreAdjustmentEntry } from '../reports/pointByPoint.ts';
 import { Icon } from './Icon.tsx';
 import { Button, Card, Row, Stack, T, useTheme, useContentWidth } from './kit.tsx';
 
@@ -34,8 +34,8 @@ export function MatchReportPoints({ stages, names, renderStats, renderActions, i
   const stage = stages[selected] ?? stages[0];
   if (!stage) return <Card><T bold>Point by point</T><T small muted>No points recorded yet.</T></Card>;
 
-  const filteredPoints = filter === 'notable' ? stage.points.filter(isNotable) : stage.points;
   const total = stage.points.length;
+  const filteredRows = filter === 'notable' && total ? stage.points.filter(isNotable) : stage.rows;
   const showingStats = showStats && total > 0;
 
   return <Stack>
@@ -78,18 +78,41 @@ export function MatchReportPoints({ stages, names, renderStats, renderActions, i
       </Row>}
     </Card>
 
-    {!showingStats && (filteredPoints.length ? <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
-      <View style={{ backgroundColor: c.bg, paddingHorizontal: 12, paddingVertical: 8 }}>
+    {!showingStats && (filteredRows.length ? <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
+      {total > 0 && <View style={{ backgroundColor: c.bg, paddingHorizontal: 12, paddingVertical: 8 }}>
         <T small muted>W = {names[0]} won · L = {names[0]} lost</T>
-      </View>
-      {filteredPoints.slice(0, visibleCount).map(point => <ReportPoint key={point.number} point={point} trackedPlayer={names[0]} split={splitRows}
-        actions={isNotable(point) ? renderActions?.(point.number) : undefined} />)}
-      {visibleCount < filteredPoints.length && <View style={{ padding: 12 }}>
-        <Button icon="plus" onPress={() => setVisibleCount(visibleCount + pointsPerPage)}>Show more points</Button>
+      </View>}
+      {filteredRows.slice(0, visibleCount).map(row => 'reason' in row
+        ? <ReportAdjustment key={`adjustment-${row.id}`} adjustment={row} stacked={width / fontScale < 310} />
+        : <ReportPoint key={row.number} point={row} trackedPlayer={names[0]} split={splitRows}
+          actions={isNotable(row) ? renderActions?.(row.number) : undefined} />)}
+      {visibleCount < filteredRows.length && <View style={{ padding: 12 }}>
+        <Button icon="plus" onPress={() => setVisibleCount(visibleCount + pointsPerPage)}>Show more</Button>
       </View>}
     </Card> : <Card><T small muted>{total ? 'No notable points recorded for this stage.' : 'No points recorded for this stage.'}</T></Card>)}
     {total > 0 && renderStats(stage.stats, stage.title)}
   </Stack>;
+}
+
+function ReportAdjustment({ adjustment, stacked }: { adjustment: ScoreAdjustmentEntry; stacked: boolean }) {
+  const c = useTheme();
+  const score = (label: string, value: string) => <View style={{ flex: stacked ? undefined : 1 }}>
+    <T small muted>{label}</T>
+    <T bold style={{ fontVariant: ['tabular-nums'] }}>{value}</T>
+  </View>;
+  return <View testID="report-adjustment" style={{ backgroundColor: c.soft, padding: 12, gap: 6,
+    borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.line }}>
+    <Row style={{ gap: 6 }}>
+      <Icon name="edit" color={c.accent} size={16} />
+      <T small bold style={{ color: c.accent }}>Score adjustment</T>
+    </Row>
+    <View style={{ flexDirection: stacked ? 'column' : 'row', alignItems: stacked ? 'stretch' : 'center', gap: 6, maxWidth: 390 }}>
+      {score('Before', adjustment.scoreBefore)}
+      {!stacked && <Icon name="arrow" color={c.sub} size={18} />}
+      {score('After', adjustment.scoreAfter)}
+    </View>
+    <T small><Text style={{ fontWeight: '700' }}>Reason</Text> · {adjustment.reason}</T>
+  </View>;
 }
 
 function ReportPoint({ point, trackedPlayer, split, actions }: {

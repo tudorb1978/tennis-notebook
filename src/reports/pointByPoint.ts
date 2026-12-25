@@ -2,7 +2,7 @@ import type { MatchProjection } from '../domain/history.ts';
 import { summarisePoints } from '../domain/points.ts';
 import type { RecordedPoint } from '../domain/points.ts';
 import { stagePointLabels } from '../domain/scoring.ts';
-import type { Side } from '../domain/scoring.ts';
+import type { CurrentStage, Side } from '../domain/scoring.ts';
 import { pointNoteDetails } from './pointNotes.ts';
 import type { PointNoteDetail } from './pointNotes.ts';
 import { pointEndingLabel, pointScoreBefore, setTieBreakLabel, strokeNames } from './report.ts';
@@ -18,12 +18,22 @@ export interface PointByPointEntry {
   notes: string;
 }
 
+export interface ScoreAdjustmentEntry {
+  id: string;
+  scoreBefore: string;
+  scoreAfter: string;
+  reason: string;
+}
+
+type ReportRow = PointByPointEntry | ScoreAdjustmentEntry;
+
 export interface PointByPointStage {
   title: string;
   score: string;
   setTieBreak: string;
   status: 'completed' | 'in-progress' | 'paused' | 'unfinished';
   points: PointByPointEntry[];
+  rows: ReportRow[];
   stats: ReturnType<typeof summarisePoints>;
 }
 
@@ -59,20 +69,34 @@ function pointEntry(point: RecordedPoint, number: number, names: readonly [strin
   };
 }
 
+function adjustmentScore(stage: CurrentStage): string {
+  const points = stagePointLabels(stage).join('–');
+  if (stage.phase === 'match-tie-break') return points;
+  return `${stage.games.join('–')} · ${stage.phase === 'set-tie-break' ? 'TB ' : ''}${points}`;
+}
+
 export function buildPointByPoint(projection: MatchProjection, names: readonly [string, string]): PointByPointStage[] {
-  const { score, points } = projection;
+  const { score, points, scoreAdjustments } = projection;
   const buckets = score.format.stages.map(() => ({
     recorded: [] as RecordedPoint[],
-    entries: [] as PointByPointEntry[],
+    rows: [] as ReportRow[],
   }));
-  for (const [index, point] of points.entries()) {
+  // Include the gap after the final point and the one before the first.
+  let nextAdjustment = 0;
+  for (let index = 0; index <= points.length; index++) {
+    while (scoreAdjustments[nextAdjustment]?.afterPointCount === index) {
+      const { id, before, after, reason } = scoreAdjustments[nextAdjustment++]!;
+      buckets[before.index]!.rows.push({ id, scoreBefore: adjustmentScore(before), scoreAfter: adjustmentScore(after), reason });
+    }
+    const point = points[index];
+    if (!point) break;
     const stage = buckets[point.context.stage]!;
     stage.recorded.push(point);
-    stage.entries.push(pointEntry(point, index + 1, names));
+    stage.rows.push(pointEntry(point, index + 1, names));
   }
   const stageData = (index: number) => {
-    const { recorded, entries } = buckets[index]!;
-    return { points: entries, stats: summarisePoints(recorded) };
+    const { recorded, rows } = buckets[index]!;
+    return { rows, points: rows.filter(row => 'number' in row), stats: summarisePoints(recorded) };
   };
   const stages: PointByPointStage[] = score.completedStages.map((result, index) => ({
     title: result.kind === 'match-tie-break' ? 'Match tie-break' : `Set ${index + 1}`,
@@ -82,7 +106,7 @@ export function buildPointByPoint(projection: MatchProjection, names: readonly [
     ...stageData(index),
   }));
   const current = score.current;
-  if (current && (buckets[current.index]!.recorded.length || current.games.some(Boolean) || current.points.some(Boolean))) {
+  if (current && (buckets[current.index]!.rows.length || current.games.some(Boolean) || current.points.some(Boolean))) {
     const { index, phase, games, points } = current;
     const gameScore = points.some(Boolean) ? ` · ${phase === 'set-tie-break' ? 'Tie-break' : 'Points'} ${stagePointLabels(current).join('–')}` : '';
     stages.push({

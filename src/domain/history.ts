@@ -1,5 +1,5 @@
 import { changeLifecycle, correctCurrentStage, createScore, other } from './scoring.ts';
-import type { LifecycleAction, MatchFormat, MatchScore, ScoreCorrection, Side } from './scoring.ts';
+import type { CurrentStage, LifecycleAction, MatchFormat, MatchScore, ScoreCorrection, Side } from './scoring.ts';
 import { decidePoint, sameDecision } from './pointDecision.ts';
 import { pointWinner, recordPoint, summarisePoints } from './points.ts';
 import type { PointInput, RecordedPoint } from './points.ts';
@@ -57,11 +57,20 @@ export interface MatchTiming {
   readonly runningSinceMs: number | null;
 }
 
+export interface ScoreAdjustment {
+  readonly id: string;
+  readonly afterPointCount: number;
+  readonly before: CurrentStage;
+  readonly after: CurrentStage;
+  readonly reason: string;
+}
+
 export interface MatchProjection {
   readonly score: MatchScore;
   readonly points: readonly RecordedPoint[];
   readonly pointEntries: readonly { id: string; input: PointInput; point: RecordedPoint }[];
   readonly stats: ReturnType<typeof summarisePoints>;
+  readonly scoreAdjustments: readonly ScoreAdjustment[];
   readonly hasScoreCorrections: boolean;
   readonly canDeleteLastPoint: boolean;
   readonly lastActionId: string | null;
@@ -72,7 +81,7 @@ export function replayMatch(format: MatchFormat, firstServer: Side, events: read
   let score = createScore(format, firstServer);
   const points: RecordedPoint[] = [];
   const pointEntries: { id: string; input: PointInput; point: RecordedPoint }[] = [];
-  let hasScoreCorrections = false;
+  const scoreAdjustments: ScoreAdjustment[] = [];
   let endedAt: string | null = null;
   const startedAtMs = startedAt === undefined ? NaN : Date.parse(startedAt);
   let lastChangeMs = startedAtMs;
@@ -129,8 +138,11 @@ export function replayMatch(format: MatchFormat, firstServer: Side, events: read
       pointEntries.push({ id: event.id, input, point: recorded.point });
     } else if (event.type === 'correction') {
       if (!event.reason.trim()) throw new Error('A score adjustment needs a reason.');
+      // An adjustment stays in the same stage. Capture both scores here, even
+      // when no point was recorded between consecutive adjustments.
+      const before = score.current;
       score = correctCurrentStage(score, event.correction);
-      hasScoreCorrections = true;
+      scoreAdjustments.push({ id: event.id, afterPointCount: points.length, before: before!, after: score.current!, reason: event.reason });
     } else if (event.type === 'lifecycle') score = changeLifecycle(score, event.action);
     else if (event.type !== 'edit-point' && event.type !== 'delete-point') throw new Error('Unexpected match event.');
 
@@ -148,7 +160,7 @@ export function replayMatch(format: MatchFormat, firstServer: Side, events: read
     playingMs: timingComplete ? lastChangeMs - startedAtMs - pausedMs : null,
     runningSinceMs: timingComplete && score.status === 'in-progress' ? lastChangeMs : null,
   };
-  return { score, points, pointEntries, stats: summarisePoints(points), hasScoreCorrections,
+  return { score, points, pointEntries, stats: summarisePoints(points), scoreAdjustments, hasScoreCorrections: scoreAdjustments.length > 0,
     canDeleteLastPoint: (livePoints.at(-1)?.index ?? -1) > lastCorrectionIndex, lastActionId: active.at(-1)?.id ?? null, timing };
 }
 

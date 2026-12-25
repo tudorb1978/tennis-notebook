@@ -5,7 +5,7 @@ import { countRows, formattedRates, strokeMetrics, strokeRows, strokeValues } fr
 import type { PlayerStats } from '../domain/points.ts';
 import { pointNoteSummary } from './pointNotes.ts';
 import { buildPointByPoint } from './pointByPoint.ts';
-import type { PointByPointStage } from './pointByPoint.ts';
+import type { PointByPointEntry, PointByPointStage } from './pointByPoint.ts';
 import { pressurePointExplanation, pressurePointGroups, replayMatchForReport, resultParts, timingLabels } from './report.ts';
 import type { ResultPart } from './report.ts';
 import { performanceCountLabels } from './playerPerformance.ts';
@@ -316,12 +316,15 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
     const detailsWidth = contentWidth - numberWidth - scoreWidth - resultWidth;
     const header = tableRow(['No.', 'Score', 'W/L', `Point description · ${stage.title}`],
       [numberWidth, scoreWidth, resultWidth, detailsWidth], 'header', inset);
-    const drawHeader = () => drawTableRow(header, [null, null, null, null], [3]);
+    const headerHeight = stage.points.length ? header.height : 0;
+    const drawHeader = () => {
+      if (headerHeight) drawTableRow(header, [null, null, null, null], [3]);
+    };
     const introduction = intro.map(part => layout(part));
     const introHeight = introduction.reduce((sum, block) => sum + block.height, 0);
     const continuedLabel = layout(['Continued', 'caption']);
 
-    for (const [index, point] of stage.points.entries()) {
+    function pointContent(point: PointByPointEntry) {
       const won = point.winnerSide === 0;
       const color = won ? green : blue;
       const cells = [
@@ -329,7 +332,6 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
         layout([point.scoreBefore, 'tableTotal'], scoreWidth - 2 * inset),
         layout([won ? 'W' : 'L', 'pointResult'], resultWidth - 2 * inset),
       ].map(cell => ({ ...cell, color }));
-      const summaryHeight = Math.max(...cells.map(cell => cell.height));
       const details: TextBlock[] = [
         [`${point.ending} · ${point.serve}`, 'tableBody'],
       ];
@@ -339,17 +341,31 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
         if (labels.length) details.push([labels.join('  ·  '), tone === 'neutral' ? 'caption' : tone]);
       }
       if (point.notes) details.push([point.notes, 'body']);
-      const blocks = details.map(detail => layout(detail, detailsWidth - 2 * inset));
+      return { cells, details };
+    }
+
+    for (const [index, row] of stage.rows.entries()) {
+      const adjustment = 'reason' in row;
+      const { cells, details } = adjustment ? {
+        cells: [],
+        details: [
+          [`Score adjustment · Before ${row.scoreBefore} → After ${row.scoreAfter}`, 'tableTotal'],
+          [`Reason · ${row.reason}`, 'tableBody'],
+        ] as TextBlock[],
+      } : pointContent(row);
+      const textX = (adjustment ? left : descriptionX) + inset;
+      const summaryHeight = Math.max(0, ...cells.map(cell => cell.height));
+      const blocks = details.map(detail => layout(detail, (adjustment ? contentWidth : detailsWidth) - 2 * inset));
       const detailsHeight = blocks.reduce((sum, block) => sum + block.height, 0);
       const detailLines = blocks.flatMap(block => block.lines.map(text => ({ ...block, lines: [text], gap: 0, height: block.leading })));
       const rowHeight = Math.max(summaryHeight, detailsHeight) + 2 * verticalPadding;
       const headingHeight = index === 0 ? introHeight : 0;
-      const roomOnFreshPage = top - bottom - header.height - headingHeight;
+      const roomOnFreshPage = top - bottom - headerHeight - headingHeight;
       const openingLinesHeight = detailLines.slice(0, 3).reduce((sum, block) => sum + block.height, 0);
       const minimumHeight = Math.max(summaryHeight, openingLinesHeight) + 2 * verticalPadding;
       const requiredHeight = rowHeight <= roomOnFreshPage ? rowHeight : minimumHeight;
       let needsHeader = index === 0;
-      if (y - bottom - headingHeight - (needsHeader ? header.height : 0) < requiredHeight) {
+      if (y - bottom - headingHeight - (needsHeader ? headerHeight : 0) < requiredHeight) {
         newPage();
         needsHeader = true;
       }
@@ -372,8 +388,13 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
         const segmentHeight = Math.max(summaryHeight, textHeight) + 2 * verticalPadding;
         const rowBottom = rowTop - segmentHeight;
         const contentTop = rowTop - verticalPadding;
-        for (const divider of columns.slice(1)) {
-          page.drawLine({ start: { x: divider, y: rowTop }, end: { x: divider, y: rowBottom }, thickness: .6, color: line });
+        if (adjustment) {
+          page.drawRectangle({ x: left, y: rowBottom, width: contentWidth, height: segmentHeight, color: soft });
+          page.drawRectangle({ x: left, y: rowBottom, width: 2, height: segmentHeight, color: court });
+        } else {
+          for (const divider of columns.slice(1)) {
+            page.drawLine({ start: { x: divider, y: rowTop }, end: { x: divider, y: rowBottom }, thickness: .6, color: line });
+          }
         }
         for (const [column, cell] of cells.entries()) {
           const width = Math.max(...cell.lines.map(text => cell.font.widthOfTextAtSize(text, cell.size)));
@@ -381,8 +402,8 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
           draw(cell, (columns[column]! + columns[column + 1]! - width) / 2);
         }
         y = contentTop - Math.max(0, (summaryHeight - textHeight) / 2);
-        if (start > 0) draw(continuedLabel, descriptionX + inset);
-        detailLines.slice(start, end).forEach(block => draw(block, descriptionX + inset));
+        if (start > 0) draw(continuedLabel, textX);
+        detailLines.slice(start, end).forEach(block => draw(block, textX));
         y = rowBottom;
         rule(page, y);
         start = end;
@@ -450,19 +471,18 @@ export function createMatchPDF(record: MatchRecord, assets: ReportAssets, varian
       return;
     }
     for (const [index, stage] of stages.entries()) {
+      const count = stage.points.length === 1 ? '1 recorded point' : `${stage.points.length} recorded points`;
       const intro: TextBlock[] = [
         ...(index === 0 ? logIntro : []),
         [stage.title, 'heading', 4],
-        [stage.status === 'completed' ? `${stage.points.length} recorded points` : `${stage.points.length} recorded points · ${stage.status === 'in-progress' ? 'In progress' : stage.status === 'paused' ? 'Paused' : 'Unfinished'}`, 'caption', 7],
+        [stage.status === 'completed' ? count : `${count} · ${stage.status === 'in-progress' ? 'In progress' : stage.status === 'paused' ? 'Paused' : 'Unfinished'}`, 'caption', 7],
       ];
+      pointTable(stage, intro);
       if (stage.points.length) {
-        pointTable(stage, intro);
         statsTable(`${stage.title} stats`, names, stage.stats.players);
         if (stage.stats.coverage.endings > 0) {
           strokeTable(names, stage.stats.players, `${stage.title} shot breakdown`);
         }
-      } else {
-        group([...intro, ['No points were recorded for this stage.', 'body', 14]]);
       }
     }
   });
