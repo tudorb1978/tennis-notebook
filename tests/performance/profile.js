@@ -79,8 +79,9 @@ async function run(mount) {
     for (let i = 0; i < 8; i++) {
       await wait(80);
       start = clock();
-      await latest.addLet();
-      await settled(s => s.record.draft.lets === i + 1);
+      const winner = i % 2 === 0 ? 0 : null;
+      await latest.selectPointDetail(winner === null ? null : { winner });
+      await settled(s => (s.record.draft.pending?.winner ?? null) === winner);
     }
     await wait(1500);
     start = clock();

@@ -1,60 +1,70 @@
 import { View, useWindowDimensions } from 'react-native';
 import type { PointObservations } from '../domain/points.ts';
 import type { Side } from '../domain/scoring.ts';
-import { Button, Card, PlayerBadge, Row, T, playerBadgeColors, useTheme } from './kit.tsx';
+import { serveInObservations } from '../domain/serveEntry.ts';
+import type { ServiceEnding } from '../domain/serveEntry.ts';
+import { Button, Card, Divider, PlayerBadge, Row, T, playerBadgeColors, useTheme } from './kit.tsx';
 import { Icon } from './Icon.tsx';
 import type { IconName } from './Icon.tsx';
 
-const titles = { 'first-serve': 'First serve', 'second-serve': 'Second serve' };
-
-export function ServeRecordingCard({ step, names, server, observations, lets, busy, onStepBack, onSkip, onSkipToWinner, onObservations, onLet, onEnding }: {
-  step: keyof typeof titles;
+export function ServeRecordingCard({ step, names, server, observations, busy, onStepBack, onSkip, onSkipToWinner, onObservations, onEnding }: {
+  step: 'first-serve' | 'second-serve';
   names: readonly [string, string];
   server: Side;
   observations: PointObservations;
-  lets: number;
   busy: boolean;
   onStepBack: () => void;
   onSkip: () => void;
   onSkipToWinner: () => void;
   onObservations: (observations: PointObservations) => void;
-  onLet: () => void;
-  onEnding: (ending: 'ace' | 'double-fault') => void;
+  onEnding: (ending: ServiceEnding) => void;
 }) {
   const c = useTheme();
-  const { fontScale } = useWindowDimensions();
-  const first = step === 'first-serve';
+  const { fontScale, height } = useWindowDimensions();
+  const faultRecorded = step === 'second-serve';
   const { backgroundColor, borderColor, ink } = playerBadgeColors(c, server);
   const stacked = fontScale > 1.25;
-  const choice = (id: string, label: string, icon: IconName, onPress: () => void) =>
-    <Button key={id} label={label} compact testID={id} disabled={busy} onPress={onPress}
-      style={{ flex: stacked ? undefined : 1,
-        minWidth: 0, paddingHorizontal: 3, minHeight: stacked ? 56 : 78,
-        backgroundColor, borderColor, alignItems: 'center', flexDirection: stacked ? 'row' : 'column', gap: 5 }}>
-      <Icon name={icon} color={ink} size={23} />
-      <T bold style={{ color: ink, fontSize: 15, textAlign: 'center', lineHeight: 19, flexShrink: 1 }}>{label}</T>
+  const compact = height < 800;
+  const choice = (id: string, label: string, title: string, icon: IconName, onPress: () => void) => {
+    const optional = id === 'first-fault';
+    const color = optional ? c.sub : ink;
+    return <Button label={label} compact testID={id} disabled={busy} onPress={onPress}
+      style={{ flex: stacked ? undefined : 1, minWidth: 0, paddingHorizontal: 2, minHeight: stacked ? 52 : compact ? 58 : 66,
+        backgroundColor: optional ? c.card : backgroundColor, borderColor: optional ? c.line : borderColor,
+        alignItems: 'center', flexDirection: stacked ? 'row' : 'column', gap: 4 }}>
+      <Icon name={icon} color={color} size={20} />
+      <T bold style={{ color, fontSize: 14, textAlign: 'center', lineHeight: 18, flexShrink: 1 }}>{title}</T>
     </Button>;
+  };
+  const choices = (attempt: 'first' | 'second') => {
+    const first = attempt === 'first';
+    const label = first ? 'First serve' : 'Second serve';
+    return <View style={{ flexDirection: stacked ? 'column' : 'row', gap: 7 }}>
+      {choice(attempt + '-in', label + ' in', 'In', 'check', () => onObservations(serveInObservations(observations, attempt)))}
+      {choice(attempt + '-ace', label + ' ace', 'Ace', 'bolt', () => onEnding(first ? 'first-ace' : 'second-ace'))}
+      {first
+        ? choice('first-fault', 'First serve fault', 'Fault', 'close', () =>
+          onObservations({ ...observations, firstServe: 'fault', secondServe: 'unknown' }))
+        : choice('second-double-fault', 'Double fault', 'Double fault', 'close', () => onEnding('double-fault'))}
+    </View>;
+  };
+  const heading = (title: string, showPlayer: boolean) => <Row style={{ columnGap: 8, rowGap: 3 }}>
+    <T bold style={{ fontSize: 18, lineHeight: 23, letterSpacing: -0.3 }}>{title}</T>
+    {showPlayer && <PlayerBadge side={server}>{names[server]}</PlayerBadge>}
+  </Row>;
   return <View testID={`service-step-${step}`}>
-    <Card style={{ padding: 13, paddingTop: 8, gap: 10 }}>
-      <Row style={{ flexWrap: 'nowrap', minHeight: 48 }}>
-        <View style={{ flex: 1, gap: 3 }}>
-          <Row style={{ columnGap: 7, rowGap: 3 }}>
-            <T bold style={{ fontSize: 20, lineHeight: 25, letterSpacing: -0.4 }}>{titles[step]}</T>
-            <PlayerBadge side={server}>{names[server]}</PlayerBadge>
-          </Row>
-          {step === 'second-serve' && <T small muted>First serve fault</T>}
-        </View>
-        {!first && <Button quiet compact icon="chevron-left" testID="service-back" disabled={busy} onPress={onStepBack}>Back</Button>}
-        <Button compact testID="service-let" style={{ paddingHorizontal: 10 }} disabled={busy} onPress={onLet}>
-          {lets ? `Let · ${lets}` : 'Let'}
-        </Button>
-      </Row>
-      <View testID="service-choices" style={{ flexDirection: stacked ? 'column' : 'row', gap: 7 }}>
-        {choice(first ? 'first-in' : 'second-in', 'In', 'check', () =>
-          onObservations({ ...observations, firstServe: first ? 'in' : 'fault', secondServe: first ? 'unknown' : 'in' }))}
-        {choice(first ? 'first-fault' : 'second-double-fault', first ? 'Fault' : 'Double fault', 'close', () =>
-          first ? onObservations({ ...observations, firstServe: 'fault' }) : onEnding('double-fault'))}
-        {choice('serve-ace', 'Ace', 'bolt', () => onEnding('ace'))}
+    <Card style={{ padding: 12, paddingTop: faultRecorded ? 1 : 12, gap: compact ? 8 : 11 }}>
+      <View testID="service-choices" style={{ gap: compact ? 7 : 9 }}>
+        {faultRecorded ? <Row style={{ justifyContent: 'space-between' }}>
+          <T small muted>First serve fault</T>
+          <Button quiet compact icon="chevron-left" testID="service-back" disabled={busy} onPress={onStepBack}>Back</Button>
+        </Row> : <>
+          {heading('First serve', true)}
+          {choices('first')}
+        </>}
+        <Divider />
+        {heading('Second serve', faultRecorded)}
+        {choices('second')}
       </View>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Button compact testID="skip-service-detail" style={{ flex: 1, backgroundColor: c.bg }} disabled={busy} onPress={onSkip}>

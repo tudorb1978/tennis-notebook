@@ -37,7 +37,7 @@ test('SQLite stores and recovers a pending stroke, serve draft, and point after 
   try {
     let repo = new MatchRepository(adapter(db)); await repo.initialize();
     let match = await repo.createMatch(fixture(), player);
-    match = await repo.saveMatch({ ...match, draft: { observations: { ...match.draft.observations, firstServe: 'fault', secondServe: 'in' }, pending: { actor: 1, ending: 'unforced-error' }, lets: 1, serveStep: 'point-ending' } }, match.revision);
+    match = await repo.saveMatch({ ...match, draft: { observations: { ...match.draft.observations, firstServe: 'fault', secondServe: 'in' }, pending: { actor: 1, ending: 'unforced-error' }, serveStep: 'point-ending' } }, match.revision);
     db.close(); db = new DatabaseSync(path); repo = new MatchRepository(adapter(db)); await repo.initialize();
     const restored = (await repo.getMatch(match.id))!;
     assert(restored.firstServer !== null);

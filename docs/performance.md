@@ -4,7 +4,7 @@
 
 The comparison uses Phase 3 (`fdc1e15`) and Phase 4 on a separate Android 16 emulator with two virtual CPUs, 2 GB RAM and software graphics. It runs a release bundle with Hermes, the app’s React Native views and the Expo SQLite adapter. No real players or match records are involved.
 
-Each process runs libraries of 10, 100 and 250 matches in that order. Every match starts with 150 points. Players alternate forehand winners through deuce, so all eight new points can be recorded without finishing the set. Eight let-count changes then exercise the draft write path. This isolates the recording cost from time spent choosing a shot.
+Each process runs libraries of 10, 100 and 250 matches in that order. Every match starts with 150 points. Players alternate forehand winners through deuce, so all eight new points can be recorded without finishing the set. Eight draft changes then exercise the draft write path. The current benchmark alternates selecting and clearing a provisional winner. This isolates the recording cost from time spent choosing a shot.
 
 - Opening measures mounting the app through loading the resumable match. Database seeding, process startup and installation are excluded.
 - Point and draft times run from the controller action to SQLite write acknowledgement. They exclude physical touch dispatch and the saved-point animation.

@@ -1,3 +1,4 @@
+import { clearReturn } from './points.ts';
 import type { PointInput, PointObservations } from './points.ts';
 import { other } from './scoring.ts';
 import type { Side } from './scoring.ts';
@@ -26,17 +27,26 @@ export function serveEntryStep(draft: EntryDraft): ServeEntryStep {
   return obs.firstServe === 'fault' ? 'second-serve' : 'first-serve';
 }
 
+export type ServiceEnding = 'first-ace' | 'second-ace' | 'double-fault';
+
+// A second serve implies a first fault, even when entered after the rally.
+export function serveInObservations(obs: PointObservations, attempt: 'first' | 'second'): PointObservations {
+  return { ...clearReturn(obs), firstServe: attempt === 'first' ? 'in' : 'fault',
+    secondServe: attempt === 'second' ? 'in' : 'unknown' };
+}
+
 // Back leaves answers visible. Replacing a serve clears the return details
 // that depended on the old serve.
 export function answerServeEntry(draft: EntryDraft, observations: PointObservations): EntryUpdate {
   switch (serveEntryStep(draft)) {
-    case 'first-serve': return {
-      observations: { ...observations, secondServe: 'unknown', returnResult: 'unknown', returnStroke: 'unknown' },
-      serveStep: observations.firstServe === 'fault' ? 'second-serve' : 'return-result',
-    };
-    case 'second-serve': return {
-      observations: { ...observations, returnResult: 'unknown', returnStroke: 'unknown' }, serveStep: 'return-result',
-    };
+    case 'first-serve':
+    case 'second-serve': {
+      const next = clearReturn(observations);
+      if (next.firstServe === 'fault' && next.secondServe !== 'in') {
+        return { observations: { ...next, secondServe: 'unknown' }, serveStep: 'second-serve' };
+      }
+      return { observations: next.firstServe === 'in' ? { ...next, secondServe: 'unknown' } : next, serveStep: 'return-result' };
+    }
     case 'return-result': return {
       observations: observations.returnResult === 'in' ? observations : { ...observations, returnStroke: 'unknown' },
       serveStep: 'point-ending',

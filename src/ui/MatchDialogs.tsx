@@ -47,7 +47,7 @@ export function MatchDialogs({ state }: { state: DialogState }) {
     {panel?.kind === 'delete-point' && selectedEntry && record && <Stack>
       <Heading>Delete the last point?</Heading>
       <T>{record.players[selectedEntry.point.winner].name} won this point. Deleting it removes its notes and recalculates the score and report.</T>
-      {(record.draft.observations.firstServe !== 'unknown' || record.draft.lets > 0 || record.draft.actualServer != null) &&
+      {(record.draft.observations.firstServe !== 'unknown' || record.draft.actualServer != null) &&
         <T small muted>Any serve details entered for the next point will also be cleared.</T>}
       <Button destructive icon="trash" disabled={busy} onPress={() => void deleteSelectedPoint()}>Delete point</Button>
     </Stack>}

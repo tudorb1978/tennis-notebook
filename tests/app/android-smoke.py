@@ -262,11 +262,10 @@ try:
     run('shell', 'input', 'keyevent', '4')
     wait_for(resource='first-fault')
     tap(resource='first-fault')
-    wait_for(resource='second-in')
+    wait_for(resource='service-back')
     assert locate(nodes(), resource='point-winner-0') is None, 'Winner is offered before the second serve'
     tap(resource='service-back')
     wait_for(resource='first-fault')
-    tap(resource='first-fault')
     tap(resource='second-in')
     wait_for(resource='return-in-forehand')
     assert locate(nodes(), resource='point-winner-0') is None, 'Winner is offered before the return result'

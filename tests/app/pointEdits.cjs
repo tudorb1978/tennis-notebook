@@ -63,15 +63,15 @@ const { expect } = require(pw + '/test');
     await expect(page.getByText('Unforced error · Forehand', { exact: true })).toBeVisible();
     await score('15', '0');
     await expect(id('point-number')).toHaveText('POINT 2');
-    await tap(id('service-let'));
-    await expect(id('service-let')).toContainText('1');
+    await tap(id('first-fault'));
+    await expect(id('service-step-second-serve')).toBeVisible();
     for (const tab of ['history', 'report']) {
       await tap(id('tab-' + tab));
       await expect(id('undo')).toHaveCount(0);
     }
     await tap(id('tab-record'));
     await tap(id('entry-back'));
-    await expect(id('service-let')).toHaveText('Let');
+    await expect(id('first-in')).toBeVisible();
     await score('15', '0');
     await tap(id('undo'));
     await score('0', '0');

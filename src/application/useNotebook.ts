@@ -7,7 +7,7 @@ import type { PointInput, PointObservations, Stroke } from '../domain/points.ts'
 import { other } from '../domain/scoring.ts';
 import { activeProjection, matchSummary } from '../storage/validateHistory.ts';
 import { missedReturnInput, serveEntryStep } from '../domain/serveEntry.ts';
-import type { ReturnError, ReturnStroke } from '../domain/serveEntry.ts';
+import type { ReturnError, ReturnStroke, ServiceEnding } from '../domain/serveEntry.ts';
 import type { LifecycleAction, ScoreCorrection, Side } from '../domain/scoring.ts';
 import { encodeBackup } from '../storage/backup.ts';
 import { recoveryFile } from '../storage/library.ts';
@@ -237,7 +237,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
   // During entry, Back walks the draft. Undo acts on the saved history and
   // would also clear the current draft, so never present both in that slot.
   const enteringPoint = Boolean(record?.draft.pending || (record?.mode === 'detailed'
-    && (record.draft.lets > 0 || serveEntryStep(record.draft) !== 'first-serve')));
+    && serveEntryStep(record.draft) !== 'first-serve'));
   const canStepBack = enteringPoint && screen === 'match' && tab === 'record' && projection?.score.status === 'in-progress';
   const showUndo = canRecord && !enteringPoint;
   const stepBack = () => {
@@ -372,7 +372,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
     const input = selectStrokeInput(record, value, allowServeStroke);
     if (input) return savePoint(input);
   };
-  const saveServiceEnding = (type: 'ace' | 'double-fault') => {
+  const saveServiceEnding = (type: ServiceEnding) => {
     if (pointServer === undefined || !record) return;
     return savePoint(serviceEndingInput(record, type, pointServer));
   };
@@ -448,9 +448,6 @@ export function useNotebook(dependencies: NotebookDependencies) {
   });
   const viewPDF = (pdf: PreparedPDF) => external(() => dependencies.files.viewPDF(pdf));
   const sharePDF = (pdf: PreparedPDF) => external(() => dependencies.files.sharePDF(pdf));
-  // Lets remind the recorder of replays during this serve. They do not count
-  // as serve attempts and reset when the point is completed.
-  const addLet = () => mutate(m => ({ ...m, draft: { ...m.draft, lets: m.draft.lets + 1 } }));
   const choosePointWinner = (winner: Side) => {
     if (!record) return;
     return record.mode === 'score' ? savePoint({ type: 'winner-only', winner, observations: record.draft.observations }) : selectPointDetail({ winner });
@@ -478,7 +475,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
     pauseMatch: () => addLifecycle({ type: 'suspend' }), resumeMatch: () => addLifecycle({ type: 'resume' }),
     reloadSavedRecords, retrySave, showMatchDetails, saveMatchDetails, deleteMatch, saveMatchNotes,
     changeRecordingMode, correctScore, finishMatch, deleteSelectedPoint, importBackup,
-    exportMatchPDF, exportPlayerPDF, exportMatchCSV, viewPDF, sharePDF, addLet, choosePointWinner, recordShot, recordUnknownEnding,
+    exportMatchPDF, exportPlayerPDF, exportMatchCSV, viewPDF, sharePDF, choosePointWinner, recordShot, recordUnknownEnding,
   };
 }
 

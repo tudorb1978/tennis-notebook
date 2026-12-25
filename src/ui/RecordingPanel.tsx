@@ -76,7 +76,7 @@ function PreviousPoint({ state }: { state: Pick<NotebookController, 'record' | '
 type RecordingState = Pick<NotebookController,
   'record' | 'projection' | 'busy' | 'canRecord' | 'pointServer' | 'openPointPanel' | 'resumeMatch' |
   'selectPointDetail' | 'recordShot' | 'recordMissedReturn' | 'recordUnknownEnding' | 'setGuideOpen' | 'stepBack' | 'skipToWinner' | 'revisitService' |
-  'saveDraft' | 'saveServiceEnding' | 'skipServiceDetail' | 'addLet' | 'choosePointWinner' |
+  'saveDraft' | 'saveServiceEnding' | 'skipServiceDetail' | 'choosePointWinner' |
   'openPanel'>;
 
 export function RecordingPanel({ state }: { state: RecordingState }) {
@@ -85,7 +85,7 @@ export function RecordingPanel({ state }: { state: RecordingState }) {
   const {
     record, projection, busy, canRecord, pointServer, resumeMatch, selectPointDetail,
     recordShot, recordUnknownEnding, setGuideOpen, stepBack, skipToWinner, revisitService, saveDraft, saveServiceEnding,
-    skipServiceDetail, addLet, choosePointWinner, openPanel
+    skipServiceDetail, choosePointWinner, openPanel
   } = state;
   if (!record || !projection || !canRecord) return null;
   const score = projection.score; const paused = score.status === 'suspended';
@@ -104,7 +104,7 @@ export function RecordingPanel({ state }: { state: RecordingState }) {
   const names = [record.players[0].name, record.players[1].name] as const;
   const showServe = detailed && (serviceStep === 'return-result' || serviceStep === 'point-ending');
   const serviceReference = showServe && pointServer !== undefined
-    ? <ServeReturnSummary observations={obs} names={names} server={pointServer} lets={record.draft.lets}
+    ? <ServeReturnSummary observations={obs} names={names} server={pointServer}
         busy={busy} showReturn={serviceStep === 'point-ending'} onChange={revisitService} />
     : null;
   const progress = <PointProgress number={projection.points.length + 1} mode={record.mode} step={serviceStep}
@@ -142,10 +142,9 @@ export function RecordingPanel({ state }: { state: RecordingState }) {
       onSkip={() => void skipServiceDetail()}
     /> : <ServeRecordingCard
       step={serviceStep} names={names} server={pointServer}
-      observations={obs} lets={record.draft.lets} busy={busy}
+      observations={obs} busy={busy}
       onObservations={saveDraft} onEnding={saveServiceEnding} onSkip={() => void skipServiceDetail()}
       onStepBack={stepBack} onSkipToWinner={skipToWinner}
-      onLet={() => void addLet()}
     />)}
     {!serviceQuestion && <Card style={{ padding: 14, gap: 12 }}>
       <Row style={{ justifyContent: 'space-between' }}>

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { emptyObservations, recordPoint, summarisePoints } from '../../src/domain/points.ts';
-import { answerServeEntry, missedReturnInput, previousServeEntryStep, serveEntryStep, skipServeEntry, skipToWinner } from '../../src/domain/serveEntry.ts';
+import { answerServeEntry, missedReturnInput, previousServeEntryStep, serveEntryStep, serveInObservations, skipServeEntry, skipToWinner } from '../../src/domain/serveEntry.ts';
 import { createScore } from '../../src/domain/scoring.ts';
 import { presets } from '../../src/domain/presets.ts';
 
@@ -20,6 +20,25 @@ test('Skipping the serve still asks about the return without inventing service s
   assert.equal(stats.players[0].firstServesObserved, 0);
   assert.equal(stats.players[0].secondServesObserved, 0);
   assert.equal(stats.players[1].returnsObserved, 1);
+});
+
+test('A direct second serve and a live fault followed by In produce identical observations and stats', () => {
+  const observations = { ...emptyObservations(), firstServe: 'in', returnResult: 'in',
+    returnStroke: 'forehand', notes: 'Keep me' } as const;
+  const draft = { observations, serveStep: 'first-serve' as const };
+  const direct = answerServeEntry(draft, serveInObservations(observations, 'second'));
+  const fault = answerServeEntry(draft, { ...observations, firstServe: 'fault' });
+  assert.deepEqual(direct, answerServeEntry(fault, serveInObservations(fault.observations, 'second')));
+  assert.equal(direct.serveStep, 'return-result');
+  assert.deepEqual(direct.observations, { ...emptyObservations(), firstServe: 'fault', secondServe: 'in', notes: 'Keep me' });
+  const { point } = recordPoint(createScore(presets['fast4-single'], 0), {
+    type: 'winner-only', winner: 1, observations: direct.observations,
+  });
+  const server = summarisePoints([point]).players[0];
+  assert.equal(server.firstServesObserved, 1);
+  assert.equal(server.firstServesIn, 0);
+  assert.equal(server.secondServesObserved, 1);
+  assert.equal(server.secondServesIn, 1);
 });
 
 test('Skipping second serve preserves the first fault and unknown return results bypass the stroke question', () => {

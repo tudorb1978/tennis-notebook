@@ -6,11 +6,10 @@ import { strokeNames } from '../reports/report.ts';
 import { Button, Divider, T, useTheme, playerBadgeColors } from './kit.tsx';
 import { Icon } from './Icon.tsx';
 
-export function ServeReturnSummary({ observations: obs, names, server, lets, showReturn, busy, onChange }: {
+export function ServeReturnSummary({ observations: obs, names, server, showReturn, busy, onChange }: {
   observations: PointObservations;
   names: readonly [string, string];
   server: Side;
-  lets: number;
   showReturn: boolean;
   busy: boolean;
   onChange: (step: 'first-serve' | 'return-result') => void;
@@ -36,7 +35,7 @@ export function ServeReturnSummary({ observations: obs, names, server, lets, sho
     </Button>;
   }
   return <View style={{ paddingHorizontal: 6, backgroundColor: '#e9efeb', borderRadius: 14 }}>
-    {row(server, 'Serve', lets > 0 ? serve + ' · ' + lets + (lets === 1 ? ' let' : ' lets') : serve)}
+    {row(server, 'Serve', serve)}
     {showReturn && <><Divider />{row(other(server), 'Return', result + stroke)}</>}
   </View>;
 }

@@ -30,7 +30,9 @@ Each section has a three-dot button for Overhead, Other and I'm not sure. The la
 
 Selecting a point winner or opening the More shot types menu leaves the score unchanged. Close or Android Back dismisses the menu without saving, retaining the winner selection. An unfinished selection survives an app restart. Change winner returns to the player choice and preserves any serve observations for the current point.
 
-In Score, serve & last shot mode, show one question at a time: first serve, second serve after a fault, then return result. **Forehand in**, **Backhand in** and **In, stroke unknown** each record a successful return and go straight to the point winner. **Not sure about the return** leaves the result and stroke unknown. Serve choices use the server's colour and return choices use the receiver's colour. Place the current question first. Below it, show compact rows for the recorded serve and return. Tap the pencil on a row to revisit that question. Replacing an answer clears any later choices that depend on it. Clear these references when the next point begins. A double fault or ace finishes the point immediately. A let keeps the current serve question open without recording a point.
+In Score, serve & last shot mode, show both serves on one card. Tap **In** or **Ace** in the appropriate row, or **Double fault**. Any second-serve choice also records a first fault. When recording live, optionally tap **Fault** in the first row to save the first fault and focus on the second serve. **Back** restores both rows. An ace or double fault finishes the point immediately.
+
+**In** opens the return choices. **Forehand in**, **Backhand in** and **In, stroke unknown** each record a successful return and go straight to the point winner. **Not sure about the return** leaves the result and stroke unknown. Serve choices use the server's colour and return choices use the receiver's colour. Place the current question first. Below it, show compact rows for the recorded serve and return. Tap the pencil on a row to revisit that question. Replacing an answer clears any later choices that depend on it. Clear these references when the next point begins.
 
 **Not sure** on either serve advances to the return result while keeping the unobserved serve unknown. **Skip to winner** skips both the serve and return questions. Both shortcuts preserve a first fault already entered. The return screen groups successful and missed returns in separate cards. Under **Missed return**, tap Forehand, Backhand or Unknown stroke in the Unforced error, Forced error or Not sure which error row. This single tap awards the point to the server and saves the chosen details. The last row counts a missed return without assigning a forced or unforced error. Back revisits the preceding question without saving a point; answering an earlier question again clears its dependent observations. Save the current question alongside observations so explicit unknown answers survive a restart.
 
@@ -51,10 +53,10 @@ The old stack of serve, return and winner cards could push the last shot choices
 | --- | ---: | --- |
 | Score | 1 | Tap the winning player. |
 | Score & last shot | 2 | Tap the winning player, then a common stroke in the correct row. |
-| Detailed, first serve ace | 1 | Tap Ace. |
-| Detailed, double fault | 2 | Tap Fault, then Double fault. |
-| Detailed, first serve in and missed return | 2 | Tap In, then the stroke in the appropriate missed return row. |
-| Detailed, first serve in and rally | 4 | Enter serve, return with stroke, point winner and common final stroke. |
+| Detailed, ace | 1 | Tap Ace in the first or second serve row. |
+| Detailed, double fault | 1 | Tap Double fault. |
+| Detailed, either serve in and missed return | 2 | Tap In, then the stroke in the appropriate missed return row. |
+| Detailed, either serve in and rally | 4 | Enter serve, return with stroke, point winner and common final stroke. |
 | Detailed, missed the start | 3 | Tap Skip to winner, then the player and a common final stroke. |
 
 Three practical questions for a courtside trial

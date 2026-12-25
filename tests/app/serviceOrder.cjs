@@ -31,7 +31,7 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     await serviceStatus('Alex',false);await persistentToggle.click();await serviceStatus('Jamie');
     for(const [index,score]of ['15','30','40','0'].entries()){
       await expect(page.getByTestId('first-in')).toHaveCSS('background-color','rgb(223, 235, 245)');
-      await page.getByTestId('serve-ace').click();await points('0',score);
+      await page.getByTestId('first-ace').click();await points('0',score);
       if(index===1){
         await button('Pause').click();await expect(button('Resume recording')).toBeVisible();
         await page.reload({waitUntil:'domcontentloaded'});await expect(button('Resume recording')).toBeVisible();await points('0','30');
@@ -44,7 +44,7 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     await correction([0,0],[0,0],'Jamie','Alex');await serviceStatus('Jamie');
     await correction([0,0],[0,3],'Alex','Jamie');await serviceStatus('Alex');
     await expect(page.getByTestId('point-stakes-1')).toHaveText('Jamie · Break point');
-    await page.getByTestId('serve-ace').click();await points('15','40');await serviceStatus('Alex');
+    await page.getByTestId('first-ace').click();await points('15','40');await serviceStatus('Alex');
     await page.getByTestId('tab-report').click();
     await expect(page.getByLabel('Jamie, Aces: 4',{exact:true})).toBeVisible();
     await expect(page.getByLabel('Alex, Aces: 1',{exact:true})).toBeVisible();

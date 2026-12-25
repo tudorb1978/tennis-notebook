@@ -112,7 +112,7 @@ test('The application keeps finished matches closed to undo while allowing suspe
 
 test('Serve draft commands preserve recovery data and explicitly skipped answers across navigation', () => {
   const original = fixture();
-  original.draft = { ...emptyDraft(), lets: 2, actualServer: 1, serveStep: 'first-serve',
+  original.draft = { ...emptyDraft(), actualServer: 1, serveStep: 'first-serve',
     observations: { ...emptyObservations(), notes: 'Keep this observation.' } };
   const answered = changeDraftObservations(original, { ...original.draft.observations, firstServe: 'fault' });
   assert.equal(answered.draft.serveStep, 'second-serve');
@@ -122,7 +122,6 @@ test('Serve draft commands preserve recovery data and explicitly skipped answers
   assert.equal(skipped.draft.observations.firstServe, 'fault');
   assert.equal(skipped.draft.observations.secondServe, 'unknown');
   assert.equal(skipped.draft.observations.notes, original.draft.observations.notes);
-  assert.equal(skipped.draft.lets, 2);
   assert.equal(skipped.draft.actualServer, 1);
   const previous = backDraftService(skipped);
   assert.equal(previous.draft.serveStep, 'second-serve');
@@ -140,7 +139,7 @@ test('A server switch persists across saved points and a game until it is explic
   const original = fixture();
   let match = toggleDraftServer(original, 0);
   for (let i = 0; i < 4; i++) {
-    match = savePoint(match, serviceEndingInput(match, 'ace', 1), `ace-${i}`);
+    match = savePoint(match, serviceEndingInput(match, 'first-ace', 1), `ace-${i}`);
     assert.equal(match.serverOrderSwitched, true);
     assert.deepEqual(match.draft, emptyDraft());
   }
@@ -151,7 +150,7 @@ test('A server switch persists across saved points and a game until it is explic
   assert.equal(effectiveServer(projection.score.current!.server, match.serverOrderSwitched), 0);
   assert.equal(projection.stats.players[1].aces, 4);
 
-  match = savePoint(match, serviceEndingInput(match, 'ace', 0), 'next-game-ace');
+  match = savePoint(match, serviceEndingInput(match, 'first-ace', 0), 'next-game-ace');
   projection = replayMatch(match.format, match.firstServer!, match.events);
   assert.equal(projection.points.at(-1)!.server, 0);
   assert.equal(projection.stats.players[0].aces, 1);
@@ -169,7 +168,7 @@ test('A persistent switch follows baseline service rotation through set and tie-
     id: 'first-set-score', type: 'correction', reason: 'Current score',
     correction: correctionForServerOrder(match, { games: [3, 0], points: [3, 0], nextServer: 0 }),
   });
-  match = savePoint(match, serviceEndingInput(match, 'ace', 0), 'first-set-ace');
+  match = savePoint(match, serviceEndingInput(match, 'first-ace', 0), 'first-set-ace');
   let projection = replayMatch(match.format, match.firstServer!, match.events);
   assert.equal(projection.score.current!.index, 1);
   assert.equal(projection.score.current!.server, 0);
@@ -200,7 +199,7 @@ test('A persistent switch follows baseline service rotation through set and tie-
 
 test('Undo, delete and edit retain the switch and historical service attribution', () => {
   let match = toggleDraftServer(fixture(), 0);
-  match = savePoint(match, serviceEndingInput(match, 'ace', 1), 'ace');
+  match = savePoint(match, serviceEndingInput(match, 'first-ace', 1), 'ace');
   match = savePoint(match, serviceEndingInput(match, 'double-fault', 1), 'double-fault');
   const undone = undoMatch(match, 'undo-double-fault');
   let projection = replayMatch(undone.format, undone.firstServer!, undone.events);
@@ -263,11 +262,12 @@ test('Stroke selection produces the same business input independently of screen 
 
 test('Detailed service outcomes retain first/second serve meaning without changing source drafts', () => {
   const original = fixture();
-  const firstAce = serviceEndingInput(original, 'ace', 0);
+  const firstAce = serviceEndingInput(original, 'first-ace', 0);
   assert.equal(firstAce.observations?.firstServe, 'in');
   assert.equal(firstAce.observations?.secondServe, 'unknown');
   const secondServe = changeDraftObservations(original, { ...emptyObservations(), firstServe: 'fault' });
-  const secondAce = serviceEndingInput(secondServe, 'ace', 0);
+  const secondAce = serviceEndingInput(secondServe, 'second-ace', 0);
+  assert.deepEqual(serviceEndingInput(original, 'second-ace', 0), secondAce);
   assert.equal(secondAce.observations?.firstServe, 'fault');
   assert.equal(secondAce.observations?.secondServe, 'in');
   const finished = appendMatchEvent(secondServe, { id: 'second-ace', type: 'point', input: secondAce }, true);
@@ -275,7 +275,7 @@ test('Detailed service outcomes retain first/second serve meaning without changi
   assert.equal(projection.points[0]?.ending, 'ace');
   assert.equal(projection.points[0]?.observations?.secondServe, 'in');
   const quick: MatchRecord = { ...original, mode: 'endings' };
-  assert.deepEqual(serviceEndingInput(quick, 'ace', 0).observations, emptyObservations());
+  assert.deepEqual(serviceEndingInput(quick, 'first-ace', 0).observations, emptyObservations());
   assert.deepEqual(serviceEndingInput(secondServe, 'double-fault', 0).observations, { ...secondServe.draft.observations, secondServe: 'fault' });
   assert.deepEqual(original.draft, emptyDraft());
   assert.equal(secondServe.draft.observations.secondServe, 'unknown');
@@ -303,7 +303,7 @@ test('The active calculation follows events, first server, format and starting t
   const recorded = appendMatchEvent(fixture(), point, true);
   assert(recorded.firstServer !== null);
   const result = activeProjection(recorded);
-  assert.equal(activeProjection({ ...recorded, draft: { ...emptyDraft(), lets: 3 } }), result);
+  assert.equal(activeProjection({ ...recorded, draft: { ...emptyDraft(), serveStep: 'return-result' } }), result);
   assert.equal(activeProjection({ ...recorded, players: [recorded.players[0], { id: null, name: 'Different' }] }), result);
   assert.equal(Object.isFrozen(recorded.events[0]), true);
   const timed = activeProjection({ ...recorded, timingStartedAt: '2026-10-01T13:00:00Z' });

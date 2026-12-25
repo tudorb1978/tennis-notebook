@@ -9,7 +9,8 @@ import type { PresetId } from '../domain/presets.ts';
 import { other } from '../domain/scoring.ts';
 import type { MatchScore, ScoreCorrection, Side } from '../domain/scoring.ts';
 import { effectiveServer } from '../domain/serviceOrder.ts';
-import { answerServeEntry, previousServeEntryStep, serveEntryStep, skipServeEntry, skipToWinner } from '../domain/serveEntry.ts';
+import { answerServeEntry, previousServeEntryStep, serveInObservations, skipServeEntry, skipToWinner } from '../domain/serveEntry.ts';
+import type { ServiceEnding } from '../domain/serveEntry.ts';
 import type { MatchGroup } from '../storage/matchGroups.ts';
 import { emptyDraft } from '../storage/model.ts';
 import type { MatchDraft, MatchRecord, PlayerProfile, RecordingMode, StartedMatchRecord, UnstartedMatchRecord } from '../storage/model.ts';
@@ -107,9 +108,6 @@ export function revisitDraftService(match: MatchRecord, serveStep: 'first-serve'
 }
 
 export function backDraftService(match: MatchRecord): MatchRecord {
-  if (serveEntryStep(match.draft) === 'first-serve' && match.draft.lets > 0) {
-    return { ...match, draft: { ...match.draft, lets: match.draft.lets - 1 } };
-  }
   return { ...match, draft: { ...match.draft, serveStep: previousServeEntryStep(match.draft), pending: null } };
 }
 
@@ -163,14 +161,14 @@ export function selectStrokeInput(match: MatchRecord, value: Stroke, allowServeS
   return 'input' in decision ? decision.input : null;
 }
 
-export function serviceEndingInput(match: MatchRecord, type: 'ace' | 'double-fault', pointServer: Side): PointInput {
+export function serviceEndingInput(match: MatchRecord, ending: ServiceEnding, pointServer: Side): PointInput {
   const obs = match.draft.observations;
-  const step = serveEntryStep(match.draft);
+  const type = ending === 'double-fault' ? 'double-fault' : 'ace';
   // Going Back leaves previous answers visible. An explicit serve ending
   // replaces those answers, including a return entered on the abandoned path.
   const observations: PointObservations = type === 'double-fault' ? doubleFaultObservations(obs)
     : match.mode === 'detailed'
-      ? { ...clearReturn(obs), firstServe: step === 'second-serve' ? 'fault' : 'in', secondServe: step === 'second-serve' ? 'in' : 'unknown' }
+      ? serveInObservations(obs, ending === 'second-ace' ? 'second' : 'first')
       : clearReturn(obs);
   return { type, actor: pointServer, observations };
 }

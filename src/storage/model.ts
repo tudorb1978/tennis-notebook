@@ -15,7 +15,7 @@ export interface PlayerSnapshot { id: string | null; name: string }
 export type RecordingMode = 'score' | 'endings' | 'detailed';
 export const matchNotesMaxLength = 4000;
 export interface PendingEnding { actor: Side; ending: 'winner' | 'unforced-error' | 'forced-error' }
-export interface MatchDraft { observations: PointObservations; pending: PendingEnding | { winner: Side } | null; lets: number; actualServer?: Side | null; serveStep?: StoredServeEntryStep }
+export interface MatchDraft { observations: PointObservations; pending: PendingEnding | { winner: Side } | null; actualServer?: Side | null; serveStep?: StoredServeEntryStep }
 interface MatchDetails {
   schemaVersion: 1;
   id: string;
@@ -41,7 +41,7 @@ interface MatchDetails {
 export interface StartedMatchRecord extends MatchDetails { firstServer: Side; timingStartedAt?: string }
 export interface UnstartedMatchRecord extends MatchDetails { firstServer: null; timingStartedAt: null }
 export type MatchRecord = StartedMatchRecord | UnstartedMatchRecord;
-export function emptyDraft(): MatchDraft { return { observations: emptyObservations(), pending: null, lets: 0 }; }
+export function emptyDraft(): MatchDraft { return { observations: emptyObservations(), pending: null }; }
 export interface Backup { schemaVersion: 1; application: 'tennis-tracker'; part?: BackupPartInfo; exportedAt: string; players: PlayerProfile[]; matches: MatchRecord[] }
 
 function object(value: unknown): asserts value is Record<string, unknown> {
@@ -83,7 +83,6 @@ export function validateMatch(value: unknown, purpose: 'read' | 'active' = 'read
   if (value.draft.actualServer !== undefined && value.draft.actualServer !== null && value.draft.actualServer !== 0 && value.draft.actualServer !== 1) {
     throw new Error('Invalid server for the pending point.');
   }
-  if (!Number.isSafeInteger(value.draft.lets) || (value.draft.lets as number) < 0) throw new Error('Invalid draft.');
   if (value.draft.pending !== null) {
     object(value.draft.pending);
     if ('winner' in value.draft.pending) {
