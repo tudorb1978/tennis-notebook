@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { emptyObservations, recordPoint, summarisePoints } from '../../src/domain/points.ts';
-import { answerServeEntry, missedReturnInput, previousServeEntryStep, serveEntryStep, serveInObservations, skipServeEntry, skipToWinner } from '../../src/domain/serveEntry.ts';
+import { answerServeEntry, missedReturnInput, previousServeEntryStep, serveEntryStep, serveInObservations, skipServeEntry, skipToLastShot } from '../../src/domain/serveEntry.ts';
 import { createScore } from '../../src/domain/scoring.ts';
 import { presets } from '../../src/domain/presets.ts';
 
@@ -85,7 +85,7 @@ test('Legacy drafts resume conservatively and pending winner or shot choices ret
   assert.equal(serveEntryStep({ ...empty, pending: { actor: 1, ending: 'forced-error' } }), 'point-ending');
 });
 
-test('A successful return goes straight to the winner, even if only the result was seen', () => {
+test('A successful return goes straight to the last shot, even if only the result was seen', () => {
   const observations = { ...emptyObservations(), firstServe: 'in' } as const;
   for (const returnStroke of ['forehand', 'backhand', 'unknown'] as const) {
     const result = answerServeEntry({ observations }, { ...observations, returnResult: 'in', returnStroke });
@@ -135,9 +135,9 @@ test('Skipping the start clears abandoned answers but retains a known first faul
   const observations = { ...emptyObservations(), firstServe: 'fault', secondServe: 'in', returnResult: 'error',
     returnStroke: 'backhand', notes: 'Fast point' } as const;
   for (const step of ['first-serve', 'second-serve'] as const) {
-    const result = skipToWinner({ observations, serveStep: step });
+    const result = skipToLastShot({ observations, serveStep: step });
     assert.equal(result.serveStep, 'point-ending');
     assert.deepEqual(result.observations, { ...emptyObservations(), firstServe: step === 'first-serve' ? 'unknown' : 'fault', notes: 'Fast point' });
   }
-  assert.throws(() => skipToWinner({ observations, serveStep: 'return-stroke' }));
+  assert.throws(() => skipToLastShot({ observations, serveStep: 'return-stroke' }));
 });

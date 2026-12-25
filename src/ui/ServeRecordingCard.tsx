@@ -7,7 +7,7 @@ import { Button, Card, Divider, PlayerBadge, Row, T, playerBadgeColors, useTheme
 import { Icon } from './Icon.tsx';
 import type { IconName } from './Icon.tsx';
 
-export function ServeRecordingCard({ step, names, server, observations, busy, onStepBack, onSkip, onSkipToWinner, onObservations, onEnding }: {
+export function ServeRecordingCard({ step, names, server, observations, busy, onStepBack, onSkip, onSkipToLastShot, onObservations, onEnding }: {
   step: 'first-serve' | 'second-serve';
   names: readonly [string, string];
   server: Side;
@@ -15,7 +15,7 @@ export function ServeRecordingCard({ step, names, server, observations, busy, on
   busy: boolean;
   onStepBack: () => void;
   onSkip: () => void;
-  onSkipToWinner: () => void;
+  onSkipToLastShot: () => void;
   onObservations: (observations: PointObservations) => void;
   onEnding: (ending: ServiceEnding) => void;
 }) {
@@ -70,8 +70,8 @@ export function ServeRecordingCard({ step, names, server, observations, busy, on
         <Button compact testID="skip-service-detail" style={{ flex: 1, backgroundColor: c.bg }} disabled={busy} onPress={onSkip}>
           Not sure
         </Button>
-        <Button compact icon="arrow" testID="skip-to-winner" style={{ flex: 1 }} disabled={busy} onPress={onSkipToWinner}>
-          Skip to winner
+        <Button compact icon="arrow" testID="skip-to-last-shot" style={{ flex: 1 }} disabled={busy} onPress={onSkipToLastShot}>
+          Skip to last shot
         </Button>
       </View>
     </Card>

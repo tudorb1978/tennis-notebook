@@ -95,8 +95,8 @@ export function missedReturnInput(obs: PointObservations, server: Side, ending: 
 
 // Missing the entire start of the rally is common courtside. Apply the same
 // clearing rules as two skips, but persist the result in a single draft write.
-export function skipToWinner(draft: EntryDraft): EntryUpdate {
+export function skipToLastShot(draft: EntryDraft): EntryUpdate {
   const step = serveEntryStep(draft);
-  if (step !== 'first-serve' && step !== 'second-serve') throw new Error('Only skip to the winner from a serve.');
+  if (step !== 'first-serve' && step !== 'second-serve') throw new Error('Only skip to the last shot from a serve.');
   return skipServeEntry(skipServeEntry(draft));
 }

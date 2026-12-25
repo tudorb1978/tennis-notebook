@@ -8,6 +8,8 @@ const icons = {
   pause: require('../../assets/icons/pause.png'),
   flag: require('../../assets/icons/flag.png'),
   bolt: require('../../assets/icons/bolt.png'),
+  miss: require('../../assets/icons/miss.png'),
+  shield: require('../../assets/icons/shield.png'),
   more: require('../../assets/icons/more.png'),
   arrow: require('../../assets/icons/arrow.png'),
   award: require('../../assets/icons/award.png'),

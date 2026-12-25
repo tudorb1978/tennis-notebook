@@ -3,31 +3,38 @@ import { hasPointNotes } from '../domain/pointNotes.ts';
 import type { RecordingMode } from '../storage/model.ts';
 import type { ServeEntryStep } from '../domain/serveEntry.ts';
 import { other } from '../domain/scoring.ts';
+import type { Side } from '../domain/scoring.ts';
 import { serveEntryStep } from '../domain/serveEntry.ts';
 import { endingNames, strokeNames } from '../reports/report.ts';
-import { Button, Card, Heading, PlayerBadge, playerBadgeColors, Row, Stack, T, useLayout, useTheme } from './kit.tsx';
+import { Button, Card, Heading, playerBadgeColors, Row, Stack, T, useLayout, useTheme } from './kit.tsx';
 import { modeOptions } from './forms.tsx';
 import { ReturnRecordingCard } from './ReturnRecordingCard.tsx';
+import { OutcomeHelpButton } from './OutcomeGuide.tsx';
 import { LastShotCard } from './LastShotCard.tsx';
 import { ServeRecordingCard } from './ServeRecordingCard.tsx';
 import { ServeReturnSummary } from './ServeReturnSummary.tsx';
 import type { NotebookController } from '../application/useNotebook.ts';
 
-function PointProgress({ number, mode, step, pending }: {
-  number: number; mode: RecordingMode; step: ServeEntryStep; pending: boolean;
+function PointProgress({ number, mode, step, busy, onHelp, onBack }: {
+  number: number; mode: RecordingMode; step: ServeEntryStep; busy: boolean; onHelp: () => void; onBack: () => void;
 }) {
   const c = useTheme();
   const { width, fontScale } = useWindowDimensions();
   const detail = mode === 'detailed';
-  const stages = mode === 'score' ? ['Score'] : !detail ? ['Winner', 'Shot']
-    : ['Serve', 'Return', 'Winner', 'Shot'];
-  const current = pending ? stages.length - 1 : !detail ? 0 : step === 'point-ending' ? 2
-    : step === 'return-result' ? 1 : 0;
-  return <Row style={{ paddingHorizontal: 3, gap: 10 }}>
+  const stages = ['Serve', 'Return', 'Last shot'];
+  const current = step === 'return-result' ? 1 : 0;
+  const lastShot = mode === 'endings' || (detail && step === 'point-ending');
+  const wrap = lastShot && (width / fontScale < 315 || fontScale > 1.3);
+  return <Row style={{ paddingLeft: 3, gap: lastShot ? 5 : 10, flexWrap: wrap ? 'wrap' : 'nowrap',
+    marginTop: lastShot ? -8 : 0, marginBottom: lastShot ? -6 : 0 }}>
     <Text accessibilityLiveRegion="polite" testID="point-number" style={{ color: c.accent, fontSize: 12, lineHeight: 18, letterSpacing: 0.7, fontWeight: '700' }}>
       {`POINT ${number}`}
     </Text>
-    {mode !== 'score' && (width / fontScale < 315 ?
+    {lastShot ? <>
+      <T bold style={{ flexGrow: 1, flexBasis: wrap ? '65%' : 0, fontSize: 16, lineHeight: 20, marginLeft: 4 }}>Last shot of the rally</T>
+      <OutcomeHelpButton disabled={busy} onPress={onHelp} />
+      {detail && <Button quiet compact icon="chevron-left" testID="service-back" disabled={busy} onPress={onBack}>Back</Button>}
+    </> : detail && (width / fontScale < 315 ?
       <T small bold style={{ color: c.accent }}>{stages[current]}</T> :
       <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
       {stages.map((name, i) => <View key={name} style={{ flex: 1, alignItems: 'center', gap: 4 }}>
@@ -36,6 +43,35 @@ function PointProgress({ number, mode, step, pending }: {
       </View>)}
     </View>)}
   </Row>;
+}
+
+function WinnerButtons({ names, busy, scoreOnly, onWinner }: {
+  names: readonly [string, string]; busy: boolean; scoreOnly: boolean; onWinner: (winner: Side) => void;
+}) {
+  const c = useTheme();
+  const layout = useLayout();
+  const { width, fontScale } = useWindowDimensions();
+  const inline = width / fontScale >= 340;
+  const buttons = <View style={[layout.two, !scoreOnly && inline && { flex: 1, gap: 6 }]}>
+    {([0, 1] as const).map(side => {
+      const title = scoreOnly ? names[side] : names[side] + ' won';
+      const { backgroundColor, borderColor, ink } = playerBadgeColors(c, side);
+      return <Button key={side} testID={`point-winner-${side}`} label={scoreOnly ? title : title + ', outcome only'}
+        compact={!scoreOnly} style={[layout.cell, { backgroundColor, borderColor, minHeight: scoreOnly ? 108 : 48, paddingHorizontal: 6 }]}
+        disabled={busy} onPress={() => onWinner(side)}>
+        <T bold style={{ color: ink, fontSize: scoreOnly ? 18 : 14, lineHeight: scoreOnly ? 23 : 17, textAlign: 'center' }}>{title}</T>
+      </Button>;
+    })}
+  </View>;
+  if (scoreOnly) return <Card style={{ padding: 14 }}>
+    <T bold style={{ fontSize: 19 }}>Who won the point?</T>
+    {buttons}
+  </Card>;
+  return <View style={{ flexDirection: inline ? 'row' : 'column', alignItems: inline ? 'center' : 'stretch',
+    gap: 6, borderTopColor: '#abb9b4', borderTopWidth: 1, paddingTop: 7, marginTop: 1 }}>
+    <T small bold muted style={{ width: inline ? 96 : undefined, lineHeight: 17 }}>Not sure how it ended?</T>
+    {buttons}
+  </View>;
 }
 
 function PreviousPoint({ state }: { state: Pick<NotebookController, 'record' | 'projection' | 'busy' | 'openPointPanel'> }) {
@@ -75,21 +111,20 @@ function PreviousPoint({ state }: { state: Pick<NotebookController, 'record' | '
 
 type RecordingState = Pick<NotebookController,
   'record' | 'projection' | 'busy' | 'canRecord' | 'pointServer' | 'openPointPanel' | 'resumeMatch' |
-  'selectPointDetail' | 'recordShot' | 'recordMissedReturn' | 'recordUnknownEnding' | 'setGuideOpen' | 'stepBack' | 'skipToWinner' | 'revisitService' |
+  'selectPointDetail' | 'recordShot' | 'recordMissedReturn' | 'setGuideOpen' | 'stepBack' | 'skipToLastShot' | 'revisitService' |
   'saveDraft' | 'saveServiceEnding' | 'skipServiceDetail' | 'choosePointWinner' |
   'openPanel'>;
 
 export function RecordingPanel({ state }: { state: RecordingState }) {
   const c = useTheme();
-  const layout = useLayout();
   const {
     record, projection, busy, canRecord, pointServer, resumeMatch, selectPointDetail,
-    recordShot, recordUnknownEnding, setGuideOpen, stepBack, skipToWinner, revisitService, saveDraft, saveServiceEnding,
+    recordShot, setGuideOpen, stepBack, skipToLastShot, revisitService, saveDraft, saveServiceEnding,
     skipServiceDetail, choosePointWinner, openPanel
   } = state;
   if (!record || !projection || !canRecord) return null;
   const score = projection.score; const paused = score.status === 'suspended';
-  const obs = record.draft.observations; const pending = record.draft.pending;
+  const obs = record.draft.observations;
   const serviceStep = serveEntryStep(record.draft);
   if (paused) return <Stack>
     <Card>
@@ -107,34 +142,13 @@ export function RecordingPanel({ state }: { state: RecordingState }) {
     ? <ServeReturnSummary observations={obs} names={names} server={pointServer}
         busy={busy} showReturn={serviceStep === 'point-ending'} onChange={revisitService} />
     : null;
-  const progress = <PointProgress number={projection.points.length + 1} mode={record.mode} step={serviceStep}
-    pending={!!pending} />;
-  if (pending) {
-    const winner = 'winner' in pending ? pending.winner : pending.ending === 'winner' ? pending.actor : other(pending.actor);
-    return <View style={{ gap: 8 }}>
-      {progress}
-      <Card style={{ paddingHorizontal: 11, paddingVertical: 1, borderRadius: 14 }}>
-        <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <PlayerBadge side={winner}>{`${record.players[winner].name} won the point`}</PlayerBadge>
-          </View>
-          <Button quiet compact disabled={busy} onPress={() => void selectPointDetail(null)}>Change winner</Button>
-        </Row>
-      </Card>
-      <LastShotCard names={names} winner={winner} busy={busy}
-        onShot={(actor, ending, value) => void recordShot(actor, ending, value)}
-        onMore={(actor, ending) => void selectPointDetail({ actor, ending })}
-        onUnknown={() => void recordUnknownEnding(winner)}
-        onHelp={() => setGuideOpen(true)}
-      />
-      {serviceReference}
-    </View>;
-  }
-  const serviceQuestion = record.mode === 'detailed' && serviceStep !== 'point-ending';
-  const serviceBack = record.mode === 'detailed' ? <Button quiet compact icon="chevron-left" testID="service-back"
-    disabled={busy} onPress={stepBack}>Back</Button> : null;
-  return <View style={{ gap: 11 }}>
-    {progress}
+  const serviceQuestion = detailed && serviceStep !== 'point-ending';
+  const lastShot = !serviceQuestion && record.mode !== 'score';
+  return <View style={{ gap: lastShot ? 7 : 11 }}>
+    <PointProgress number={projection.points.length + 1} mode={record.mode} step={serviceStep}
+      busy={busy} onHelp={() => setGuideOpen(true)} onBack={stepBack} />
+    {lastShot && ([0, 1] as const).map(side => <LastShotCard key={side} name={names[side]} side={side}
+      busy={busy} onShot={recordShot} onMore={(actor, ending) => void selectPointDetail({ actor, ending })} />)}
     {serviceQuestion && pointServer !== undefined && (serviceStep === 'return-result' ? <ReturnRecordingCard
       receiver={other(pointServer)} name={names[other(pointServer)]} busy={busy}
       onHelp={() => setGuideOpen(true)} onBack={stepBack} onMiss={state.recordMissedReturn}
@@ -144,26 +158,9 @@ export function RecordingPanel({ state }: { state: RecordingState }) {
       step={serviceStep} names={names} server={pointServer}
       observations={obs} busy={busy}
       onObservations={saveDraft} onEnding={saveServiceEnding} onSkip={() => void skipServiceDetail()}
-      onStepBack={stepBack} onSkipToWinner={skipToWinner}
+      onStepBack={stepBack} onSkipToLastShot={skipToLastShot}
     />)}
-    {!serviceQuestion && <Card style={{ padding: 14, gap: 12 }}>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Row style={{ flex: 1, flexWrap: 'nowrap' }}>
-          <T bold style={{ fontSize: 19, flex: 1, minWidth: 0 }}>Who won the point?</T>
-        </Row>
-        {serviceBack}
-      </Row>
-      <View style={layout.two}>
-        {([0, 1] as const).map(side => {
-          const name = record.players[side].name;
-          const { backgroundColor, borderColor, ink } = playerBadgeColors(c, side);
-          return <Button
-            key={side} testID={`point-winner-${side}`} label={name} style={[layout.cell, { backgroundColor, borderColor, minHeight: record.mode === 'score' ? 108 : 78, paddingHorizontal: 6 }]} disabled={busy}
-            onPress={() => void choosePointWinner(side)}
-          ><T bold style={{ color: ink, fontSize: 18, textAlign: 'center' }}>{name}</T></Button>;
-        })}
-      </View>
-    </Card>}
+    {!serviceQuestion && <WinnerButtons names={names} busy={busy} scoreOnly={!lastShot} onWinner={choosePointWinner} />}
     {serviceReference}
     <PreviousPoint state={state} />
     <View style={{ marginTop: 5, borderTopWidth: 1, borderColor: c.line, paddingTop: 6 }}>

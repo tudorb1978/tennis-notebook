@@ -24,40 +24,42 @@ Allow the observer to change depth during a match. Previously unrecorded informa
 
 Keep the score, current server, and player names visible. Distinguish the official point outcome from the observer's description of the rally.
 
-In Score mode, one tap on a player's point button records the point. In Score & last shot mode, choose who won the point first. Keep that selection in a separate card with Change winner. Then tap Forehand, Backhand or Volley within the relevant winner, unforced-error or forced-error section to record the point in one tap. A backhand unforced error and a forehand unforced error must remain distinct in storage and reports.
+In Score mode, tap the player who won. In Score & last shot mode, find the player who hit the last shot. Tap Forehand or Backhand on the Winner, Unforced error or Forced error row. This saves the point and awards it to the hitter for a winner or to the other player for an error.
 
-Each section has a three-dot button for Overhead, Other and I'm not sure. The last choice preserves the selected ending but leaves the stroke unknown; Other identifies a stroke outside the listed categories. Serve is available only for the actual server's winner or unforced error when no serve or return observation has been entered, recording an ace or double fault respectively. The players appear in scoreboard order. A visually separated **I'm not sure how it ended** option records the selected point winner and leaves both ending and stroke unknown.
+The cards follow scoreboard order. Lime and blue identify players. The bolt, circled cross and shield identify a winner, unforced error and forced error respectively. Button colours reflect the result for the tracked player. A green winner, red unforced error and amber forced error appear on their card. The opponent's winner is coral, an unforced error is light green and a forced error is teal.
 
-Selecting a point winner or opening the More shot types menu leaves the score unchanged. Close or Android Back dismisses the menu without saving, retaining the winner selection. An unfinished selection survives an app restart. Change winner returns to the player choice and preserves any serve observations for the current point.
+Each row has a three-dot menu for Volley, Overhead, Other and I'm not sure. The last choice preserves the ending and leaves the stroke unknown. Other identifies a stroke outside the list. Serve is available for the server's winner or unforced error when no serve or return observation has been entered. It records an ace or double fault respectively. The menu survives a restart. Close or Android Back dismisses it without scoring or losing serve and return details.
+
+If only the point winner is known, tap the player's name under **Not sure how it ended?** to record the point with the ending and stroke unknown.
 
 In Score, serve & last shot mode, show both serves on one card. Tap **In** or **Ace** in the appropriate row, or **Double fault**. Any second-serve choice also records a first fault. When recording live, optionally tap **Fault** in the first row to save the first fault and focus on the second serve. **Back** restores both rows. An ace or double fault finishes the point immediately.
 
-**In** opens the return choices. **Forehand in**, **Backhand in** and **In, stroke unknown** each record a successful return and go straight to the point winner. **Not sure about the return** leaves the result and stroke unknown. Serve choices use the server's colour and return choices use the receiver's colour. Place the current question first. Below it, show compact rows for the recorded serve and return. Tap the pencil on a row to revisit that question. Replacing an answer clears any later choices that depend on it. Clear these references when the next point begins.
+**In** opens the return choices. **Forehand in**, **Backhand in** and **In, stroke unknown** each record a successful return and open the last shot cards. **Not sure about the return** leaves the result and stroke unknown. Serve choices use the server's colour and return choices use the receiver's colour. Place the current question first. Below it, show compact rows for the recorded serve and return. Tap the pencil on a row to revisit that question. Replacing an answer clears any later choices that depend on it. Clear these references when the next point begins.
 
-**Not sure** on either serve advances to the return result while keeping the unobserved serve unknown. **Skip to winner** skips both the serve and return questions. Both shortcuts preserve a first fault already entered. The return screen groups successful and missed returns in separate cards. Under **Missed return**, tap Forehand, Backhand or Unknown stroke in the Unforced error, Forced error or Not sure which error row. This single tap awards the point to the server and saves the chosen details. The last row counts a missed return without assigning a forced or unforced error. Back revisits the preceding question without saving a point; answering an earlier question again clears its dependent observations. Save the current question alongside observations so explicit unknown answers survive a restart.
+**Not sure** on either serve advances to the return result while keeping the unobserved serve unknown. **Skip to last shot** skips both the serve and return questions. Both shortcuts preserve a first fault already entered. The return screen groups successful and missed returns in separate cards. Under **Missed return**, tap Forehand, Backhand or Unknown stroke in the Unforced error, Forced error or Not sure which error row. This single tap awards the point to the server and saves the chosen details. The last row counts a missed return without assigning a forced or unforced error. Back revisits the preceding question without saving a point; answering an earlier question again clears its dependent observations. Save the current question alongside observations so explicit unknown answers survive a restart.
 
 Support both entering serve details as play happens and filling them in after the rally. Save partial observations so an interruption does not erase work. Keep the next point ready after completion and provide clear save feedback.
 
 ### Point examples
 
-- For an opponent's backhand unforced error, select the tracked player as the point winner, then tap Backhand in the opponent's unforced-error section.
+- For an opponent's backhand unforced error, tap Backhand in the opponent's unforced-error section.
 - Tracked player's second serve is in, then opponent hits a return winner: preserve the serve observation and the opponent's winning return.
 - Observer sees only the awarded outcome: record the point winner and leave stroke and cause unknown.
 - Observer disputes a line call: retain the awarded point, separately attach a disputed-call observation, and allow a note about who made the call.
 
 ### Design review for the evaluation branch
 
-The old stack of serve, return and winner cards could push the last shot choices below the fold. The current question now sits directly under the point number and progress strip. On a 390 × 844 screen with default text size, all three stroke rows and the unknown ending fit above the navigation bar. At larger text sizes the controls can wrap and scroll.
+The old stack of serve, return and winner cards could push the last shot choices below the fold. The current question now sits directly under the point number and progress strip. On a 390 × 844 screen with default text size, all six shot rows and both winner-only buttons fit above the navigation bar. At larger text sizes the controls can wrap and scroll.
 
 | Situation | Taps | What to try |
 | --- | ---: | --- |
 | Score | 1 | Tap the winning player. |
-| Score & last shot | 2 | Tap the winning player, then a common stroke in the correct row. |
+| Score & last shot | 1 | Tap Forehand or Backhand on the correct row for the hitter. |
 | Detailed, ace | 1 | Tap Ace in the first or second serve row. |
 | Detailed, double fault | 1 | Tap Double fault. |
 | Detailed, either serve in and missed return | 2 | Tap In, then the stroke in the appropriate missed return row. |
-| Detailed, either serve in and rally | 4 | Enter serve, return with stroke, point winner and common final stroke. |
-| Detailed, missed the start | 3 | Tap Skip to winner, then the player and a common final stroke. |
+| Detailed, either serve in and rally | 3 | Enter serve, return with stroke and a forehand or backhand ending. |
+| Detailed, missed the start | 2 | Tap Skip to last shot, then Forehand or Backhand on the appropriate row. |
 
 Three practical questions for a courtside trial
 

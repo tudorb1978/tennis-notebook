@@ -60,29 +60,36 @@ const output=process.env.TEST_OUTPUT||'/tmp';
   };
   const moreHeading=()=>page.getByRole('heading',{name:'More shot types',exact:true});
   const moreShots=async(actor,type)=>{await page.getByTestId(`more-shots-${actor}-${type}`).click();await expect(moreHeading()).toBeVisible();};
-  const openMore=async(actor,type)=>{await skipServiceDetails();await pickWinner(type==='winner'?actor:1-actor);await moreShots(actor,type);};
+  const openMore=async(actor,type)=>{await skipServiceDetails();await moreShots(actor,type);};
   const closeMore=async()=>{await button('Close').click();await expect(moreHeading()).toHaveCount(0);await idle();await noPointSaved();};
   const directShot=async(actor,type,shot)=>{await page.getByTestId(`shot-${actor}-${type}-${shot}`).click();await expect(moreHeading()).toHaveCount(0);await idle();};
   const rareShot=async(value)=>{await page.getByTestId(`stroke-${value}`).click();await expect(moreHeading()).toHaveCount(0);await idle();};
   const record=async(actor,type,shot)=>{
     await skipServiceDetails();
-    await pickWinner(type==='winner'?actor:1-actor);
-    if(['forehand','backhand','volley'].includes(shot))await directShot(actor,type,shot);
+    if(['forehand','backhand'].includes(shot))await directShot(actor,type,shot);
     else{await moreShots(actor,type);await rareShot(shot);}
   };
-  const shotChoices=async(winner)=>{
-    const sections=([0,1]).flatMap(side=>(side===winner?['winner']:['unforced-error','forced-error']).map(ending=>`ending-section-${side}-${ending}`));
+  const shotChoices=async()=>{
+    const outcomes=['winner','unforced-error','forced-error'];
+    const colours=[
+      ['rgb(188, 236, 201)','rgb(255, 217, 213)','rgb(255, 232, 186)'],
+      ['rgb(251, 224, 217)','rgb(221, 242, 211)','rgb(191, 235, 224)'],
+    ];
+    const sections=[0,1].flatMap(side=>outcomes.map(ending=>`ending-section-${side}-${ending}`));
     const displayed=page.locator('[data-testid^="ending-section-"]');
     await expect(displayed).toHaveCount(sections.length);
     for(let i=0;i<sections.length;i++)await expect(displayed.nth(i)).toHaveAttribute('data-testid',sections[i]);
-    for(const side of [0,1])for(const ending of ['winner','unforced-error','forced-error']){
-      const available=(side===winner)===(ending==='winner');
-      for(const shot of ['forehand','backhand','volley']){
+    for(const side of [0,1])for(const ending of outcomes){
+      const row=page.getByTestId(`ending-section-${side}-${ending}`);
+      await expect(row.getByRole('button')).toHaveCount(3);
+      for(const shot of ['forehand','backhand']){
         const option=page.getByTestId(`shot-${side}-${ending}-${shot}`);
-        if(available)await expect(option).toBeVisible();else await expect(option).toHaveCount(0);
+        await expect(option).toBeVisible();
+        await expect(option).toHaveCSS('background-color',colours[side][outcomes.indexOf(ending)]);
+        const box=await option.boundingBox();
+        assert.ok(box.width>=48&&box.height>=48);
       }
-      const more=page.getByTestId(`more-shots-${side}-${ending}`);
-      if(available)await expect(more).toBeVisible();else await expect(more).toHaveCount(0);
+      await expect(page.getByTestId(`more-shots-${side}-${ending}`)).toBeVisible();
     }
   };
   const reportSection=name=>page.getByTestId(`match-report-${name}`);
@@ -127,21 +134,26 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     const rallyEnding=page.getByText('Last shot of the rally',{exact:true});
     const entryTop=(await page.getByTestId('point-winner-0').boundingBox()).y;
     await noPointSaved();
-    await expect(rallyEnding).toHaveCount(0);
-    await pickWinner(0);await expect(rallyEnding).toBeVisible();
-    await noPointSaved();
-    await shotChoices(0);
-    for(const width of [390,320]){
-      await page.setViewportSize({width,height:915});await shotChoices(0);
+    await expect(rallyEnding).toBeVisible();
+    await expect(button('Alex won, outcome only')).toBeVisible();
+    await expect(button('Jamie won, outcome only')).toBeVisible();
+    await shotChoices();
+    for(const [width,height] of [[390,844],[360,800],[320,640]]){
+      await page.setViewportSize({width,height});await shotChoices();
+      if(width>=360){
+        const last=(await page.getByTestId(width>=390?'point-winner-1':'shot-1-forced-error-backhand').boundingBox());
+        assert.ok(last.y+last.height<=(await page.getByTestId('tab-record').boundingBox()).y);
+      }
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
       await page.screenshot({path:path.join(output,`tennis-last-shot-${width}.png`),fullPage:true});
     }
     await moreShots(0,'winner');await points('0','0');await noPointSaved();
     await expect(page.getByTestId('stroke-serve')).toBeVisible();
-    for(const shot of ['forehand','backhand','volley'])await expect(page.getByTestId(`stroke-${shot}`)).toHaveCount(0);
+    await expect(page.getByTestId('stroke-volley')).toBeVisible();
+    for(const shot of ['forehand','backhand'])await expect(page.getByTestId(`stroke-${shot}`)).toHaveCount(0);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
     await page.screenshot({path:path.join(output,'tennis-more-shots-320.png'),fullPage:true});
-    await closeMore();await expect(page.getByText('Alex won the point',{exact:true})).toBeVisible();await points('0','0');
+    await closeMore();await expect(rallyEnding).toBeVisible();await points('0','0');
     await page.setViewportSize({width:412,height:915});
     await button('Definitions').click();
     await expect(page.getByRole('heading',{name:'Outcome definitions',exact:true})).toBeVisible();
@@ -150,24 +162,22 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     await expect(page.getByText('The player reaches the ball, but it is too difficult to get back into play.',{exact:true})).toBeVisible();
     await button('Done').click();await points('0','0');
     await expect(button('Ace')).toHaveCount(0);await expect(button('Double fault')).toHaveCount(0);
-    await button('Change winner').click();await pickWinner(1);
-    await shotChoices(1);
+    await shotChoices();
     await expect(button('Double fault')).toHaveCount(0);await expect(button('Ace')).toHaveCount(0);
     await moreShots(0,'forced-error');await expect(page.getByTestId('stroke-serve')).toHaveCount(0);
     await closeMore();await points('0','0');
-    await button('Change winner').click();
     const otherServer=page.getByTestId('toggle-point-server');
     await expect(otherServer.locator('..').getByRole('button',{name:'Correct score',exact:true})).toBeVisible();
     await otherServer.click();await expect(page.getByText('Jamie serving · order switched',{exact:true})).toBeVisible();
     await otherServer.click();await expect(page.getByText('Alex serving',{exact:true})).toBeVisible();
     await otherServer.click();await expect(page.getByText('Jamie serving · order switched',{exact:true})).toBeVisible();
     await page.reload({waitUntil:'domcontentloaded'});await expect(page.getByText('Jamie serving · order switched',{exact:true})).toBeVisible();
-    await pickWinner(0);await expect(rallyEnding).toBeVisible();
-    await page.reload({waitUntil:'domcontentloaded'});await expect(page.getByText('Alex won the point',{exact:true})).toBeVisible();
+    await expect(rallyEnding).toBeVisible();
+    await page.reload({waitUntil:'domcontentloaded'});await expect(rallyEnding).toBeVisible();
     await moreShots(0,'winner');await points('0','0');await noPointSaved();
     await expect(page.getByTestId('stroke-serve')).toHaveCount(0);
     await page.reload({waitUntil:'domcontentloaded'});await expect(moreHeading()).toBeVisible();await points('0','0');await noPointSaved();
-    await closeMore();await expect(page.getByText('Alex won the point',{exact:true})).toBeVisible();
+    await closeMore();await expect(rallyEnding).toBeVisible();
     const initialMatchNotes='Settled after the first set.';
     const matchNotes=initialMatchNotes+'\nWork on the second serve under pressure.';
     const matchNotesField=page.getByRole('textbox',{name:'Notes about the match',exact:true});
@@ -284,9 +294,9 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     const shotLabels={forehand:'Forehand',backhand:'Backhand',volley:'Volley',other:'Other',unknown:'Not sure'};
     const previousSummary=winner=>page.getByText(`Previous point · ${winner===0?'Alex':'Jamie'}`,{exact:true}).locator('..');
     const undoTemporaryPoint=async()=>{await page.getByTestId('undo').click();await points('30','15');await noPointSaved();};
-    for(const [endingIndex,type] of ['winner','unforced-error','forced-error'].entries()){
-      for(const [shotIndex,shot] of ['forehand','backhand','volley'].entries()){
-        const actor=(endingIndex+shotIndex)%2,winner=type==='winner'?actor:1-actor;
+    for(const actor of [0,1])for(const type of ['winner','unforced-error','forced-error']){
+      for(const shot of ['forehand','backhand','volley']){
+        const winner=type==='winner'?actor:1-actor;
         await record(actor,type,shot);
         await points(winner===0?'40':'30',winner===0?'15':'30');
         await expect(previousSummary(winner).getByText(`${endingLabels[type]} · ${shotLabels[shot]}`,{exact:true})).toBeVisible();
@@ -298,7 +308,7 @@ const output=process.env.TEST_OUTPUT||'/tmp';
       await expect(previousSummary(0).getByText(`Winner · ${shotLabels[shot]}`,{exact:true})).toBeVisible();
       await undoTemporaryPoint();
     }
-    await pickWinner(0);await button("I'm not sure how it ended").click();await points('40','15');
+    await pickWinner(0);await points('40','15');
     await expect(previousSummary(0).getByText('Outcome only',{exact:true})).toBeVisible();
     await undoTemporaryPoint();
     for(const [type,winner,label] of [['winner',0,'Ace'],['unforced-error',1,'Double fault']]){
@@ -351,7 +361,7 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     await page.getByTestId('first-fault').click();await serviceQuestion('second-serve');
     await page.getByTestId('skip-service-detail').click();await serviceQuestion('return-result');
     await page.getByTestId('skip-service-detail').click();await serviceQuestion('point-ending');
-    await pickWinner(0);await button("I'm not sure how it ended").click();await points('40','15');
+    await pickWinner(0);await points('40','15');
     await button('Edit point').click();
     await expect(observedChoice('First serve','Fault')).toHaveAttribute('aria-pressed','true');
     for(const label of ['Second serve','Return result','Return stroke'])await expect(observedChoice(label,'Not sure')).toHaveAttribute('aria-pressed','true');
@@ -367,7 +377,7 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     await page.getByTestId('entry-back').click();await serviceQuestion('return-result');
     await button('In, stroke unknown').click();await serviceQuestion('point-ending');
     await expect(page.getByTestId('reference-return')).not.toContainText('Forehand');
-    await pickWinner(0);await button("I'm not sure how it ended").click();await points('40','15');
+    await pickWinner(0);await points('40','15');
     await button('Edit point').click();
     await expect(observedChoice('Return result','In')).toHaveAttribute('aria-pressed','true');
     await expect(observedChoice('Return stroke','Not sure')).toHaveAttribute('aria-pressed','true');
@@ -381,7 +391,7 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     await page.getByTestId('skip-service-detail').click();await serviceQuestion('point-ending');
     await page.getByTestId('service-back').click();await serviceQuestion('return-result');
     await page.getByTestId('skip-service-detail').click();await serviceQuestion('point-ending');
-    await pickWinner(0);await button("I'm not sure how it ended").click();await points('40','15');
+    await pickWinner(0);await points('40','15');
     await button('Edit point').click();
     await expect(observedChoice('First serve','Fault')).toHaveAttribute('aria-pressed','true');
     await expect(observedChoice('Second serve','In')).toHaveAttribute('aria-pressed','true');
@@ -394,7 +404,7 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     await page.reload({waitUntil:'domcontentloaded'});await serviceQuestion('point-ending');await points('30','15');await noPointSaved();
     await expect(page.getByTestId('reference-return')).toContainText('Return in · Backhand');
     await openMore(0,'unforced-error');await expect(page.getByTestId('stroke-serve')).toHaveCount(0);await points('30','15');await closeMore();
-    await expect(page.getByText('Jamie won the point',{exact:true})).toBeVisible();await button('Change winner').click();
+    await expect(page.getByTestId('reference-return')).toContainText('Return in · Backhand');
     await record(1,'unforced-error','backhand');await points('40','15');
     await button('Edit point').click();await choose('Awarded point to','Jamie');
     const editStroke=page.getByText('Stroke',{exact:true}).locator('..');
@@ -427,9 +437,7 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     await expect(page.getByTestId('second-double-fault')).toHaveCount(0);await expect(page.getByTestId('service-let')).toHaveCount(0);
     await page.getByTestId('skip-service-detail').click();await serviceQuestion('point-ending');
     await openMore(1,'forced-error');await expect(page.getByTestId('stroke-serve')).toHaveCount(0);await points('15','30');await closeMore();
-    await button('Change winner').click();
     await openMore(1,'winner');await expect(page.getByTestId('stroke-serve')).toHaveCount(0);await closeMore();
-    await button('Change winner').click();
     await page.getByTestId('service-back').click();await serviceQuestion('return-result');
     await page.getByTestId('service-back').click();await serviceQuestion('first-serve');
     await page.getByTestId('first-fault').click();await serviceQuestion('second-serve');
@@ -446,15 +454,14 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     await button('Cancel').click();
     console.log('PASS Detailed mode records aces and double faults, and an in serve cannot end as a serve error');
 
-    const generalEnding=page.getByText('Who won the point?',{exact:true});
     await page.getByTestId('first-in').click();await serviceQuestion('return-result');
     await expect(page.locator('[data-testid^="missed-"]')).toHaveCount(9);
     await expect(page.getByTestId('missed-unknown-unknown')).toBeInViewport({ratio:1});
     await expect(page.getByText('Missed return',{exact:true})).toBeVisible();
     await button('Definitions').click();await expect(page.getByRole('heading',{name:'Outcome definitions',exact:true})).toBeVisible();
     await button('Done').click();await expect(page.getByText('Missed return',{exact:true})).toBeVisible();
-    await expect(button("I'm not sure how it ended")).toHaveCount(0);
-    await button('In, stroke unknown').click();await serviceQuestion('point-ending');await expect(generalEnding).toBeVisible();
+    await expect(page.getByText('Not sure how it ended?')).toHaveCount(0);
+    await button('In, stroke unknown').click();await serviceQuestion('point-ending');await expect(rallyEnding).toBeVisible();
     await expect(page.getByTestId('reference-return')).toContainText('Return in');
     await page.getByTestId('service-back').click();await serviceQuestion('return-result');
     await page.getByTestId('missed-forced-error-backhand').click();await points('0','0');
@@ -462,7 +469,7 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     await expect(page.getByText('Missed return',{exact:true})).toBeVisible();
     await page.reload({waitUntil:'domcontentloaded'});await serviceQuestion('return-result');
     await expect(page.getByText('Missed return',{exact:true})).toBeVisible();
-    await expect(generalEnding).toHaveCount(0);await page.getByTestId('missed-unforced-error-unknown').click();await points('0','15');
+    await expect(rallyEnding).toHaveCount(0);await page.getByTestId('missed-unforced-error-unknown').click();await points('0','15');
     await expect(page.getByText('Jamie serving · order switched',{exact:true})).toBeVisible();
     await page.getByTestId('first-in').click();await serviceQuestion('return-result');
     await page.getByTestId('missed-unknown-forehand').click();await points('0','30');
@@ -658,7 +665,7 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     await page.getByTestId('recording-depth-endings').click();
     await page.getByTestId('save-match').click();await openStart('Taylor');await confirmStart();
     await record(0,'unforced-error','backhand');await points('0','15');
-    await pickWinner(0);await button("I'm not sure how it ended").click();await points('15','15');
+    await pickWinner(0);await points('15','15');
     await page.getByTestId('tab-history').click();await expect(page.getByText('Ending not recorded',{exact:true})).toBeVisible();
     await page.getByTestId('back-to-matches').click();
     await expect(page.getByText('2026-11-04 to 2026-11-05',{exact:true})).toBeVisible();
@@ -719,9 +726,8 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     await page.getByRole('button',{name:/^Alex vs Taylor, In progress,/}).click();
     await expect(button('Match notes')).toBeInViewport();
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
-    await pickWinner(0);await expect(page.getByText('Last shot of the rally',{exact:true})).toBeVisible();
+    await expect(page.getByText('Last shot of the rally',{exact:true})).toBeVisible();
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
-    await button('Change winner').click();
     await button('Match details').click();await button('Delete match').click();
     await expect(page.getByRole('heading',{name:'Delete this match?',exact:true})).toBeVisible();
     await expect(page.getByRole('alert').filter({hasText:'This cannot be undone.'})).toBeVisible();

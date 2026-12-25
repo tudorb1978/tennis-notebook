@@ -4,7 +4,6 @@ import type { EditImpact, MatchEvent } from '../domain/history.ts';
 import { canChooseServe, decidePoint } from '../domain/pointDecision.ts';
 import { clearReturn, pointWinner } from '../domain/points.ts';
 import type { PointInput, PointObservations, Stroke } from '../domain/points.ts';
-import { other } from '../domain/scoring.ts';
 import { activeProjection, matchSummary } from '../storage/validateHistory.ts';
 import { missedReturnInput, serveEntryStep } from '../domain/serveEntry.ts';
 import type { ReturnError, ReturnStroke, ServiceEnding } from '../domain/serveEntry.ts';
@@ -25,7 +24,7 @@ import type { MatchPDFVariant } from '../reports/pdf.ts';
 import { pointSavedSummary } from '../reports/pointSaved.ts';
 import type { PointSavedSummary } from '../reports/pointSaved.ts';
 import type { NotebookDependencies, NotebookRepository, PreparedPDF } from './ports.ts';
-import { appendMatchEvent, backDraftService, canRecordMatch, changeDraftObservations, correctionForServerOrder, createMatch, currentServer, preparePointInput, selectPointDetail as changePointDetail, selectStrokeInput, serviceEndingInput, revisitDraftService, skipDraftService, skipDraftToWinner, toggleDraftServer, undoMatch } from './matchCommands.ts';
+import { appendMatchEvent, backDraftService, canRecordMatch, changeDraftObservations, correctionForServerOrder, createMatch, currentServer, preparePointInput, selectPointDetail as changePointDetail, selectStrokeInput, serviceEndingInput, revisitDraftService, skipDraftService, skipDraftToLastShot, toggleDraftServer, undoMatch } from './matchCommands.ts';
 import type { MatchDetailsValues, SetupValues } from './matchCommands.ts';
 
 type Screen = 'loading' | 'home' | 'setup' | 'match' | 'player-report';
@@ -174,7 +173,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
   };
   const saveDraft = (observations: PointObservations) => mutate(m => changeDraftObservations(m, observations), notifyEntrySaved);
   const skipServiceDetail = () => mutate(skipDraftService, notifyEntrySaved);
-  const skipToWinner = () => mutate(skipDraftToWinner, notifyEntrySaved);
+  const skipToLastShot = () => mutate(skipDraftToLastShot, notifyEntrySaved);
   const revisitService = (step: 'first-serve' | 'return-result') => mutate(m => revisitDraftService(m, step), notifyEntrySaved);
   const backServiceDetail = () => mutate(backDraftService, notifyEntrySaved);
   const home = () => external(async () => { await repository.current!.setResumeId(null); setPanel(null); setCurrent(null); setScreen('home'); setNotice(''); });
@@ -201,8 +200,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
   };
   const closePanel = () => {
     if (strokeMenuOpen && endingDraft) {
-      const winner = endingDraft.ending === 'winner' ? endingDraft.actor : other(endingDraft.actor);
-      void selectPointDetail({ winner });
+      void selectPointDetail(null);
       return;
     }
     if (screen === 'home') setCurrent(null);
@@ -448,14 +446,10 @@ export function useNotebook(dependencies: NotebookDependencies) {
   });
   const viewPDF = (pdf: PreparedPDF) => external(() => dependencies.files.viewPDF(pdf));
   const sharePDF = (pdf: PreparedPDF) => external(() => dependencies.files.sharePDF(pdf));
-  const choosePointWinner = (winner: Side) => {
-    if (!record) return;
-    return record.mode === 'score' ? savePoint({ type: 'winner-only', winner, observations: record.draft.observations }) : selectPointDetail({ winner });
-  };
   const recordShot = (actor: Side, ending: 'winner' | 'unforced-error' | 'forced-error', stroke: Stroke) => {
     if (record) return savePoint({ type: 'ending', actor, ending, stroke, observations: record.draft.observations });
   };
-  const recordUnknownEnding = (winner: Side) => {
+  const choosePointWinner = (winner: Side) => {
     if (record) return savePoint({ type: 'winner-only', winner, observations: record.draft.observations });
   };
   const recordMissedReturn = (ending: ReturnError, stroke: ReturnStroke) => {
@@ -471,11 +465,11 @@ export function useNotebook(dependencies: NotebookDependencies) {
     dismissSavedPoint, home, openMatch, closePanel, handleBack, togglePointServer,
     showSetup, showPlayerReport, saveSetup, startMatch, exportBackup, exportPart, exportRecovery, recheckLibrary, restore, renamePlayer, deletePlayer,
     openPointPanel, openMatchNotes, saveSelectedPoint, saveWithoutReturn, selectPointDetail, stroke, saveServiceEnding,
-    saveDraft, recordMissedReturn, skipServiceDetail, skipToWinner, revisitService, canStepBack, stepBack, showUndo, undo,
+    saveDraft, recordMissedReturn, skipServiceDetail, skipToLastShot, revisitService, canStepBack, stepBack, showUndo, undo,
     pauseMatch: () => addLifecycle({ type: 'suspend' }), resumeMatch: () => addLifecycle({ type: 'resume' }),
     reloadSavedRecords, retrySave, showMatchDetails, saveMatchDetails, deleteMatch, saveMatchNotes,
     changeRecordingMode, correctScore, finishMatch, deleteSelectedPoint, importBackup,
-    exportMatchPDF, exportPlayerPDF, exportMatchCSV, viewPDF, sharePDF, choosePointWinner, recordShot, recordUnknownEnding,
+    exportMatchPDF, exportPlayerPDF, exportMatchCSV, viewPDF, sharePDF, choosePointWinner, recordShot,
   };
 }
 

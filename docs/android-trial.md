@@ -12,14 +12,14 @@ Tap Start recording your first match in an empty library or New match once you h
 
 Use Match details in the match header to correct the opponent's name or update the event, date, round, venue, surface, indoor or outdoor setting, and conditions during or after the match. This also works from a saved match's Match details option before it starts. Correcting a name keeps the recorded score, points and notes.
 
-In Score & last shot mode, choose the point winner, then tap Forehand, Backhand or Volley under the relevant winner or error. This saves the point immediately. The three-dot button opens Overhead, Other and I'm not sure for an unknown stroke. Serve is also available for the server's winner or unforced error if no serve or return result has been entered; it records an ace or double fault respectively. Close returns to the shot choices without saving. I'm not sure how it ended saves only the selected point winner.
+In Score & last shot mode, find the player who hit the last shot. Tap Forehand or Backhand on the appropriate winner or error row to save the point. Use the three-dot button for Volley, Overhead, Other or an unknown stroke. Serve is also available for the server's winner or unforced error if no serve or return result has been entered. It records an ace or double fault respectively. Close returns to the shot choices without saving. Under **Not sure how it ended?** tap the player's name to record just the point winner.
 
 ## What to try
 
 1. Record several forehand and backhand winners and errors. Check both players' breakdowns in Report.
 2. Close and reopen the app during a game. Try the same while the More shot types menu is open.
 3. Under Previous point or in History, use Edit point to correct a stroke and Add notes for observations, questionable calls, and disputes. Undo reverses the latest saved change.
-4. Switch to Score, serve & last shot. Follow the single active question from serve to return, then finish the point. Try Not sure on a serve to enter the return, then try Skip to winner on another point to skip both questions. Use Back to revisit a choice, and reopen the app during an unfinished return to check recovery.
+4. Switch to Score, serve & last shot. Follow the single active question from serve to return, then finish the point. Try Not sure on a serve to enter the return, then try Skip to last shot on another point to skip both questions. Use Back to revisit a choice, and reopen the app during an unfinished return to check recovery.
 5. If the players have the service order wrong, tap Switch server once. The switched order stays in place across points, games, sets and tie-breaks, including after reopening the app. Tap it again to switch back. Correct score is next to it; choose the player who will actually serve next. Missing points affect the official score without inventing stroke statistics.
 6. Use Pause and Resume recording for a break in play. The clock starts at Start match, and the finished match report shows playing time with pauses deducted. Use Finish early for retirement or abandonment.
 7. Return to Matches. Open Event stats beside an event or Performance from the match list. Choose a player and date range, then export the filtered report as a PDF.

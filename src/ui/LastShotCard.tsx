@@ -1,83 +1,104 @@
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { ShotEnding } from '../domain/pointDecision.ts';
 import type { Side } from '../domain/scoring.ts';
 import { endingNames, strokeNames } from '../reports/report.ts';
 import { Icon } from './Icon.tsx';
-import { OutcomeHelpButton } from './OutcomeGuide.tsx';
+import type { IconName } from './Icon.tsx';
 import { Button, Card, Heading, PlayerBadge, Row, Stack, T, playerBadgeColors, useTheme } from './kit.tsx';
 
-export type LastShotEnding = 'winner' | 'unforced-error' | 'forced-error';
-export type QuickShotStroke = 'forehand' | 'backhand' | 'volley';
-export type MoreShotStroke = 'overhead' | 'other' | 'unknown' | 'serve';
+type QuickShotStroke = 'forehand' | 'backhand';
+type MoreShotStroke = 'volley' | 'overhead' | 'other' | 'unknown' | 'serve';
 
-const quickStrokes: readonly QuickShotStroke[] = ['forehand', 'backhand', 'volley'];
+const endings: readonly ShotEnding[] = ['winner', 'unforced-error', 'forced-error'];
+const quickStrokes: readonly QuickShotStroke[] = ['forehand', 'backhand'];
 
-export function LastShotCard({ names, winner, busy, onShot, onMore, onUnknown, onHelp }: {
-  names: readonly [string, string];
-  winner: Side;
+// The icon describes the shot. The colour reflects the result for the tracked player.
+const outcomeIcons = { winner: 'bolt', 'unforced-error': 'miss', 'forced-error': 'shield' } satisfies Record<ShotEnding, IconName>;
+const shotColours = [
+  {
+    winner: { backgroundColor: '#bcecc9', ink: '#104c30' },
+    'unforced-error': { backgroundColor: '#ffd9d5', ink: '#862d2b' },
+    'forced-error': { backgroundColor: '#ffe8ba', ink: '#714308' },
+  },
+  {
+    winner: { backgroundColor: '#fbe0d9', ink: '#863a2b' },
+    'unforced-error': { backgroundColor: '#ddf2d3', ink: '#31591f' },
+    'forced-error': { backgroundColor: '#bfebe0', ink: '#105449' },
+  },
+] as const;
+
+export function LastShotCard({ name, side, busy, onShot, onMore }: {
+  name: string;
+  side: Side;
   busy: boolean;
-  onShot: (actor: Side, ending: LastShotEnding, stroke: QuickShotStroke) => void;
-  onMore: (actor: Side, ending: LastShotEnding) => void;
-  onUnknown: () => void;
-  onHelp: () => void;
+  onShot: (actor: Side, ending: ShotEnding, stroke: QuickShotStroke) => void;
+  onMore: (actor: Side, ending: ShotEnding) => void;
 }) {
   const c = useTheme();
-  const { fontScale, width } = useWindowDimensions();
-  const split = fontScale > 1.15 || width / fontScale < 318;
-  return <Card style={{ paddingHorizontal: 11, paddingTop: 0, paddingBottom: 10, gap: 8 }}>
-    <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
-      <T bold style={{ fontSize: 18, letterSpacing: -0.3, flex: 1, minWidth: 0 }}>Last shot of the rally</T>
-      <OutcomeHelpButton onPress={onHelp} disabled={busy} />
+  const { fontScale, width, height } = useWindowDimensions();
+  const player = playerBadgeColors(c, side);
+  // Move the outcome above its buttons when enlarged text needs the extra width.
+  const available = width / fontScale;
+  const stacked = available < 315 || fontScale > 1.3;
+  const narrow = available < 375;
+  const tiny = available < 340 && !stacked;
+  const { top, bottom } = useSafeAreaInsets();
+  const compact = height - top - bottom < 880;
+  const labelWidth = (tiny ? 72 : narrow ? 87 : available < 410 ? 99 : 120) * fontScale;
+  return <Card style={{ paddingHorizontal: narrow ? 7 : 9, paddingVertical: compact ? 6 : 9, gap: compact ? 4 : 6, borderRadius: 15 }}>
+    <Row style={{ flexWrap: 'nowrap', gap: 5 }}>
+      <PlayerBadge side={side}>{name}</PlayerBadge>
+      <View style={{ height: 2, flex: 1, borderRadius: 1, backgroundColor: player.backgroundColor }} />
     </Row>
-    {([0, 1] as const).flatMap(side => {
-      const endings: readonly LastShotEnding[] = side === winner ? ['winner'] : ['unforced-error', 'forced-error'];
-      const name = names[side];
-      const { backgroundColor, borderColor, ink } = playerBadgeColors(c, side);
-      const buttonStyle = { flex: 1, minWidth: 0, paddingHorizontal: 2, minHeight: 48, backgroundColor, borderColor };
-      return endings.map(ending => {
-        const buttons = [
-          ...quickStrokes.map(stroke => <Button key={stroke} compact style={buttonStyle} disabled={busy}
+    {endings.map(ending => {
+      const { backgroundColor, ink } = shotColours[side][ending];
+      const buttonStyle = { flex: 1, minWidth: 0, minHeight: compact ? 48 : 52, borderRadius: 10,
+        paddingHorizontal: 1, paddingVertical: 4, backgroundColor, borderColor: backgroundColor };
+      return <View key={ending} testID={`ending-section-${side}-${ending}`}
+        style={{ flexDirection: stacked ? 'column' : 'row', alignItems: stacked ? 'stretch' : 'center', gap: 4 }}>
+        <View style={{ width: stacked ? undefined : labelWidth, flexDirection: tiny ? 'column' : 'row',
+          alignItems: tiny ? 'flex-start' : 'center', gap: tiny ? 1 : 5 }}>
+          <Icon name={outcomeIcons[ending]} color={ink} size={tiny ? 16 : 19} />
+          <T small bold style={{ flexShrink: 1, color: ink, lineHeight: tiny ? 15 : 17 }}>{endingNames[ending]}</T>
+        </View>
+        <View style={{ flexDirection: 'row', flex: stacked ? undefined : 1, gap: narrow ? 4 : 6 }}>
+          {quickStrokes.map(stroke => <Button key={stroke} compact disabled={busy} style={buttonStyle}
             testID={`shot-${side}-${ending}-${stroke}`} label={`${name} ${endingNames[ending]} ${strokeNames[stroke]}`}
             onPress={() => onShot(side, ending, stroke)}>
-            <T small bold style={{ color: ink, fontSize: split ? 15 : width < 360 ? 12 : 13, textAlign: 'center' }}>{strokeNames[stroke]}</T>
-          </Button>),
-          <Button key="more" compact style={[buttonStyle, !split && { flex: 0, width: 48, minWidth: 48 }]} disabled={busy} testID={`more-shots-${side}-${ending}`}
-            label={`${name} ${endingNames[ending]}, more shot types`} onPress={() => onMore(side, ending)}>
-            <View style={{ alignItems: 'center' }}><Icon name="more" color={ink} size={23} /></View>
-          </Button>,
-        ];
-        return <View key={`${side}-${ending}`} testID={`ending-section-${side}-${ending}`} style={{ gap: 5 }}>
-          <Row style={{ gap: 6 }}>
-            <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: side ? '#5481b4' : '#74a440' }} />
-            <T small bold style={{ color: ink, fontSize: 14 }}>{endingNames[ending]}</T>
-            <T small muted style={{ flexShrink: 1 }}>{name}</T>
-          </Row>
-          <View style={{ flexDirection: 'row', gap: 5 }}>{split ? buttons.slice(0, 2) : buttons}</View>
-          {split && <View style={{ flexDirection: 'row', gap: 5 }}>{buttons.slice(2)}</View>}
-        </View>;
-      });
+            <T small bold style={{ color: ink, fontSize: narrow ? 13 : 14, textAlign: 'center' }}>{strokeNames[stroke]}</T>
+          </Button>)}
+          <Button compact disabled={busy} testID={`more-shots-${side}-${ending}`}
+            label={`${name} ${endingNames[ending]}, more shot types`} onPress={() => onMore(side, ending)}
+            style={{ width: 48, alignItems: 'center', borderRadius: 10, borderColor: backgroundColor, borderWidth: 2 }}>
+            <Icon name="more" color={ink} size={22} />
+          </Button>
+        </View>
+      </View>;
     })}
-    <View style={{ marginTop: 3, borderTopWidth: 1, borderTopColor: '#abb9b4', paddingTop: 9 }}>
-      <Button compact style={{ backgroundColor: c.bg, borderWidth: StyleSheet.hairlineWidth }} disabled={busy} onPress={onUnknown}>I'm not sure how it ended</Button>
-    </View>
   </Card>;
 }
 
 export function MoreShotOptions({ name, side, ending, busy, allowServe, onStroke }: {
   name: string;
   side: Side;
-  ending: LastShotEnding;
+  ending: ShotEnding;
   busy: boolean;
   allowServe: boolean;
   onStroke: (stroke: MoreShotStroke) => void;
 }) {
-  const { backgroundColor, borderColor, ink } = playerBadgeColors(useTheme(), side);
-  const options: readonly MoreShotStroke[] = allowServe ? ['overhead', 'other', 'serve', 'unknown'] : ['overhead', 'other', 'unknown'];
+  const { backgroundColor, ink } = shotColours[side][ending];
+  const options: readonly MoreShotStroke[] = allowServe ? ['volley', 'overhead', 'other', 'serve', 'unknown'] : ['volley', 'overhead', 'other', 'unknown'];
   return <Stack>
     <Heading>More shot types</Heading>
-    <Row><PlayerBadge side={side}>{name}</PlayerBadge><T small bold>{endingNames[ending]}</T></Row>
+    <Row>
+      <PlayerBadge side={side}>{name}</PlayerBadge>
+      <Icon name={outcomeIcons[ending]} color={ink} />
+      <T small bold style={{ color: ink }}>{endingNames[ending]}</T>
+    </Row>
     <View style={{ gap: 8 }}>
       {options.map(stroke => <Button key={stroke} testID={`stroke-${stroke}`} disabled={busy}
-        style={{ minHeight: 48, backgroundColor, borderColor }} onPress={() => onStroke(stroke)}>
+        style={{ minHeight: 48, backgroundColor, borderColor: backgroundColor }} onPress={() => onStroke(stroke)}>
         <T bold style={{ color: ink, textAlign: 'center' }}>{stroke === 'unknown' ? "I'm not sure" : strokeNames[stroke]}</T>
       </Button>)}
     </View>

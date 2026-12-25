@@ -9,7 +9,7 @@ import type { PresetId } from '../domain/presets.ts';
 import { other } from '../domain/scoring.ts';
 import type { MatchScore, ScoreCorrection, Side } from '../domain/scoring.ts';
 import { effectiveServer } from '../domain/serviceOrder.ts';
-import { answerServeEntry, previousServeEntryStep, serveInObservations, skipServeEntry, skipToWinner } from '../domain/serveEntry.ts';
+import { answerServeEntry, previousServeEntryStep, serveInObservations, skipServeEntry, skipToLastShot } from '../domain/serveEntry.ts';
 import type { ServiceEnding } from '../domain/serveEntry.ts';
 import type { MatchGroup } from '../storage/matchGroups.ts';
 import { emptyDraft } from '../storage/model.ts';
@@ -97,8 +97,8 @@ export function skipDraftService(match: MatchRecord): MatchRecord {
   return { ...match, draft: { ...match.draft, ...skipServeEntry(match.draft), pending: null } };
 }
 
-export function skipDraftToWinner(match: MatchRecord): MatchRecord {
-  return { ...match, draft: { ...match.draft, ...skipToWinner(match.draft), pending: null } };
+export function skipDraftToLastShot(match: MatchRecord): MatchRecord {
+  return { ...match, draft: { ...match.draft, ...skipToLastShot(match.draft), pending: null } };
 }
 
 export function revisitDraftService(match: MatchRecord, serveStep: 'first-serve' | 'return-result'): MatchRecord {

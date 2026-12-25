@@ -102,16 +102,15 @@ fs.mkdirSync(output, { recursive: true });
     await expect(page.getByTestId('service-step-second-serve')).toBeVisible();
     await page.getByTestId('second-in').click();
     await page.getByTestId('return-in-backhand').click();
-    await page.getByTestId('point-winner-0').click();
     await idle();
     for (const size of sizes) {
       await resize(size);
-      await expect(page.getByText('Alex won the point', { exact: true })).toBeVisible();
+      await expect(page.getByTestId('shot-1-forced-error-backhand')).toBeVisible();
       await expect(page.getByTestId('shot-0-winner-forehand')).toBeVisible();
       await score('0', '0');
     }
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await expect(page.getByText('Alex won the point', { exact: true })).toBeVisible();
+    await expect(page.getByTestId('shot-1-forced-error-backhand')).toBeVisible();
     await page.getByTestId('shot-0-winner-forehand').click();
     await idle(); await score('15', '0');
     await resize(sizes[2]);
