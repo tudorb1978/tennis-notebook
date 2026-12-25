@@ -219,10 +219,17 @@ fs.mkdirSync(output, { recursive: true });
     await resize(sizes[4], { dialog: true });
     await button('Import new records').click();
     await expect(page.getByText('Restored 1 matches. Existing records were kept.', { exact: true })).toBeVisible();
+    // Exercise a denied wake lock even in browsers that normally allow it.
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'wakeLock', {
+        value: { request: async () => { throw new DOMException('Wake lock denied', 'NotAllowedError'); } },
+      });
+    });
     await page.getByRole('button', { name: /^Alex vs Jamie, In progress,/ }).click();
     await score('15', '0');
     await page.getByTestId('tab-report').click();
     await expect(page.getByText(matchNotes, { exact: true })).toBeVisible();
+    assert.deepEqual(errors, [], 'Leaving Record must work when the browser denies a wake lock');
     await page.getByTestId('match-report-points').click();
     await expect(page.getByTestId('report-point-1').getByText(pointNotes, { exact: true })).toBeVisible();
     await layout();

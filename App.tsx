@@ -24,7 +24,12 @@ const matchTabs = [
   { value: 'history', label: 'History', icon: 'history' },
   { value: 'report', label: 'Report', icon: 'report' },
 ] as const;
-function AwakeWhileRecording() { useKeepAwake('tennis-recording'); return null; }
+function AwakeWhileRecording() {
+  // Browsers can decline a screen wake lock. Expo still tries to release it
+  // when leaving Record, even if the request never succeeded.
+  useKeepAwake('tennis-recording', { suppressDeactivateWarnings: Platform.OS === 'web' });
+  return null;
+}
 function Main() {
   const c = useTheme();
   const { height, fontScale } = useWindowDimensions();
