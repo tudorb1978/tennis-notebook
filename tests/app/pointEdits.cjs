@@ -164,6 +164,33 @@ const { expect } = require(pw + '/test');
     await tap(id('undo'));
     await score('0', '15');
     console.log('PASS Set-boundary edits preview, cancel, confirm, persist and undo correctly');
+
+    const customReason = page.getByRole('textbox', { name: 'Other reason (optional)' });
+    const reasons = ['Different score on court', 'Dispute / referee decision', 'I made a mistake', 'Other'];
+    for (const reason of reasons) {
+      await tap(button('Adjust score'));
+      await expect(button(reasons[0])).toHaveAttribute('aria-pressed', 'true');
+      await expect(customReason).toHaveCount(0);
+      await tap(button('Other'));
+      await customReason.fill(reason === 'Other' ? '   ' : 'Unused explanation');
+      if (reason !== 'Other') {
+        await tap(button(reason));
+        await expect(customReason).toHaveCount(0);
+      }
+      await tap(button('Apply adjustment'));
+    }
+    await tap(button('Adjust score'));
+    await tap(button('Other'));
+    await customReason.fill('  Missed two points  ');
+    await capture('adjustment-reasons');
+    await tap(button('Apply adjustment'));
+    await expect(button('Apply adjustment')).toHaveCount(0);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await tap(id('tab-history'));
+    for (const reason of [...reasons, 'Missed two points']) {
+      await expect(page.getByText('Score adjustment · ' + reason, { exact: true })).toBeVisible();
+    }
+    console.log('PASS Score adjustments save the selected reason or optional custom text in history');
   } catch (error) {
     console.error((await page.locator('body').innerText()).slice(-1000));
     throw error;

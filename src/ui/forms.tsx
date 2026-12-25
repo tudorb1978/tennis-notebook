@@ -215,6 +215,7 @@ export function StartMatchForm({ record, busy, onStart }: { record: MatchRecord;
 }
 
 const pointChoices = ['0', '15', '30', '40', 'Ad'];
+const adjustmentReasons = ['Different score on court', 'Dispute / referee decision', 'I made a mistake', 'Other'] as const;
 
 function scorePair(values: string[]): Pair {
   const number = (value: string) => /^\d+$/.test(value.trim()) ? Number(value) : NaN;
@@ -242,7 +243,8 @@ export function CorrectionForm({ record, score, busy, onSave }: { record: MatchR
   const [points, setPoints] = useState(current.phase === 'game'
     ? pointLabels(score).map(v => String(pointChoices.indexOf(v))) : current.points.map(String));
   const [server, setServer] = useState(currentServer(record, current.server));
-  const [reason, setReason] = useState('Score on court');
+  const [reason, setReason] = useState<typeof adjustmentReasons[number]>(adjustmentReasons[0]);
+  const [otherReason, setOtherReason] = useState('');
   const [error, setError] = useState('');
   const tie = rules.kind === 'match-tie-break' || (rules.tieBreakAt !== null && games.every(n => Number(n) === rules.tieBreakAt));
   const change = (values: string[], index: number, value: string) => {
@@ -251,11 +253,10 @@ export function CorrectionForm({ record, score, busy, onSave }: { record: MatchR
   };
   const save = () => {
     const correction = { games: scorePair(games), points: scorePair(points), nextServer: server };
-    if (!reason.trim()) { setError('Enter a reason for the adjustment.'); return; }
     try { correctCurrentStage(score, correction); }
     catch (e) { setError(e instanceof Error ? e.message : 'Check both scores.'); return; }
     setError('');
-    onSave(correction, reason.trim());
+    onSave(correction, reason === 'Other' ? otherReason.trim() || reason : reason);
   };
   return <Stack>
     <Heading>Adjust score</Heading>
@@ -266,7 +267,10 @@ export function CorrectionForm({ record, score, busy, onSave }: { record: MatchR
       onPoints={value => setPoints(change(points, i, value))}
     />)}
     <Choices<Side> label="Next server" value={server} options={record.players.map((p, i) => ({ value: i as Side, label: p.name }))} onChange={setServer} />
-    <Field label="Reason" value={reason} onChange={text => { setError(''); setReason(text); }} />
+    <Choices label="Reason" columns={2} compact disabled={busy} value={reason} onChange={setReason}
+      options={adjustmentReasons.map(label => ({ value: label, label }))} />
+    {reason === 'Other' && <Field label="Other reason (optional)" placeholder="What happened?"
+      value={otherReason} onChange={setOtherReason} />}
     {error ? <Notice error>{error}</Notice> : null}
     <Button primary disabled={busy} testID="apply-correction" onPress={save}>Apply adjustment</Button>
   </Stack>;

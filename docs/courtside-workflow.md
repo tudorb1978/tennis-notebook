@@ -75,7 +75,7 @@ Between points, Undo reverses the latest saved action. On Return and Last shot, 
 
 Treat a point with a known winner but unknown details differently from a score jump over an unknown number of points. Neither should invent serve or shot statistics.
 
-Use **Adjust score** to follow the scoreboard, the score called by the players or a referee’s decision. Choose who serves next. The reason for the adjustment appears in match history.
+Use **Adjust score** to follow the score on court and choose who serves next. The reason defaults to **Different score on court**. You can also select **Dispute / referee decision**, **I made a mistake** or **Other**. With **Other**, you can type a reason or leave it blank. Match history shows the typed reason if provided, otherwise the selected option.
 
 Support suspension and resumption separately from finishing. Retirement, abandonment, walkover, and normal completion need distinct outcomes; an unfinished score alone must not imply a winner. Store a reason and awarded winner where applicable.
 
