@@ -66,7 +66,7 @@ function shareOfTotal(count: number, total: number) {
 }
 
 export function pointDetailTables(stats: PointDetailStats) {
-  const tables: { title: string; detail: string; label: string; columns: string[]; rows: (string | number)[][]; total?: boolean }[] = [];
+  const tables: { title: string; detail: string; label: string; columns: string[]; rows: (string | number)[][]; footerRows: number }[] = [];
   if (stats.recordedRallies) {
     const rallyRow = (label: string, { won, lost }: PointDetailStats['allPoints']) => {
       const total = won + lost;
@@ -80,13 +80,15 @@ export function pointDetailTables(stats: PointDetailStats) {
         ...rallyBands.map(({ key, title, range }) => rallyRow(`${title} (${range})`, stats.rallies[key])),
         rallyRow('Unknown rally length', stats.unknownRallies),
         rallyRow('Total', stats.allPoints),
-      ], total: true,
+      ], footerRows: 1,
     });
   }
   if (stats.ownErrors) {
-    const values = ({ long, wide, net, unknown }: PointDetailStats['errors']) => {
-      const total = long + wide + net + unknown;
-      return [long, wide, net, unknown, total, shareOfTotal(total, stats.ownErrors)];
+    const typeCounts = ({ long, wide, net, unknown }: PointDetailStats['errors']) => [long, wide, net, unknown];
+    const values = (errors: PointDetailStats['errors']) => {
+      const counts = typeCounts(errors);
+      const total = counts.reduce((sum, count) => sum + count, 0);
+      return [...counts, total, shareOfTotal(total, stats.ownErrors)];
     };
     const rows = strokes.flatMap(stroke => {
       const counts = stats.byStroke[stroke];
@@ -95,7 +97,11 @@ export function pointDetailTables(stats: PointDetailStats) {
     tables.push({
       title: 'Unforced errors by type', label: 'Stroke', columns: ['Long', 'Wide', 'Net', 'Unknown', 'Total', 'Share'],
       detail: `Type known for ${stats.recordedErrors} of ${stats.ownErrors} unforced errors. Share includes all unforced errors.`,
-      rows: [...rows, ['Total', ...values(stats.errors)]], total: true,
+      rows: [
+        ...rows,
+        ['Total', ...values(stats.errors)],
+        ['% by type', ...typeCounts(stats.errors).map(count => shareOfTotal(count, stats.ownErrors)), '', ''],
+      ], footerRows: 2,
     });
   }
   return tables;

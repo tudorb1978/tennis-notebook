@@ -77,7 +77,8 @@ function fixture() {
     await expect(page.getByLabel('Normal (5–10), Win %: 50%', { exact: true })).toBeVisible();
     for (const label of ['Normal (5–10), Total: 2', 'Normal (5–10), Share: 5%', 'Unknown rally length, Share: 95%',
       'Unknown rally length, Total: 38', 'Total, Total: 40', 'Backhand, Unknown: 2',
-      'Backhand, Total: 2', 'Backhand, Share: 66.7%', 'Serve, Share: 33.3%', 'Total, Total: 3']) {
+      'Backhand, Total: 2', 'Backhand, Share: 66.7%', 'Serve, Share: 33.3%', 'Total, Total: 3',
+      '% by type, Long: 0%', '% by type, Wide: 0%', '% by type, Net: 33.3%', '% by type, Unknown: 66.7%']) {
       await expect(page.getByLabel(label, { exact: true })).toBeVisible();
     }
     await expect(page.getByLabel('Total, Share: 100%', { exact: true })).toHaveCount(2);
@@ -124,7 +125,7 @@ function fixture() {
     for (const text of [summary, detailed, combined, player]) {
       assert.match(text, /Normal \(5-10\) 1 1 50% 2 5%/);
       assert.match(text, /Unknown rally length 19 19 50% 38 95% Total 20 20 50% 40 100%/);
-      assert.match(text, /Backhand 0 0 0 2 2 66\.7% Serve 0 0 1 0 1 33\.3% Total 0 0 1 2 3 100%/);
+      assert.match(text, /Backhand 0 0 0 2 2 66\.7% Serve 0 0 1 0 1 33\.3% Total 0 0 1 2 3 100% % by type 0% 0% 33\.3% 66\.7%/);
     }
     assert.equal(combined.match(/Points by rally length/g)?.length, 2);
     assert.match(detailed, /Unforced error · In the net/);

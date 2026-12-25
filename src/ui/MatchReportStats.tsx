@@ -1,5 +1,5 @@
 import type { PointDetailStats } from '../domain/pointDetails.ts';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { pointDetailTables, countRows, formattedRates, strokeMetrics, strokeRows } from '../reports/metrics.ts';
 import type { PlayerStats, summarisePoints } from '../domain/points.ts';
 import { pressurePointExplanation, pressurePointRows } from '../reports/report.ts';
@@ -68,10 +68,11 @@ function ShotTable({ names, players }: { names: PlayerNames; players: readonly [
 }
 
 // Wider columns keep percentages and the full “Unknown” heading on one line.
-const detailColumnWidths: Record<string, number> = { Share: 1.45, 'Win %': 1.25, Unknown: 1.9, Long: 1.08, Wide: 1.06, Net: 0.85 };
+const detailColumnWidths: Record<string, number> = { Share: 1.45, 'Win %': 1.25, Unknown: 1.95, Long: 1.26, Wide: 1.26, Net: 1.26 };
 
 export function PointDetailTables({ name, details }: { name: string; details: PointDetailStats }) {
   const c = useTheme();
+  const narrow = useWindowDimensions().width < 350;
   return <>{pointDetailTables(details).map(table => <View key={table.title} style={styles.section}>
     <T bold>{table.title}</T>
     <T small muted>{name} · {table.detail}</T>
@@ -79,15 +80,19 @@ export function PointDetailTables({ name, details }: { name: string; details: Po
       {[[table.label, ...table.columns], ...table.rows].map(([label, ...values], index) => {
         const header = index === 0;
         const dense = table.columns.length === 6;
-        const total = !!table.total && index === table.rows.length;
-        const ink = header ? c.courtInk : c.ink;
+        const total = index > table.rows.length - table.footerRows;
+        const percentages = table.footerRows === 2 && index === table.rows.length;
+        const ink = header ? c.courtInk : percentages ? c.accent : c.ink;
+        const compact = dense && (header || percentages);
         // Keep the shot range intact when the label wraps on a narrow phone.
         const rowLabel = String(label).replace('–', '\u2060–\u2060');
         return <View key={label} style={[styles.row, { backgroundColor: header ? c.court : total ? c.soft : index % 2 ? c.card : c.bg }]}>
-          <T small bold={header || total} style={[styles.metric, { flex: dense ? 2.1 : 2.4, color: ink }, dense && { paddingHorizontal: 4, fontSize: 12 }]}>{rowLabel}</T>
-          {values.map((value, i) => <Text key={i} accessibilityLabel={header ? String(value) : `${label}, ${table.columns[i]}: ${value}`}
+          <T small bold={header || total} style={[styles.metric, { flex: dense ? 2.1 : 2.4, color: ink }, dense && { paddingHorizontal: 4, minWidth: 63, fontSize: percentages ? 11 : 12 }]}>{rowLabel}</T>
+          {values.map((value, i) => <Text key={i} accessible={value !== ''}
+            accessibilityLabel={value === '' ? undefined : header ? String(value) : `${label}, ${table.columns[i]}: ${value}`}
             style={[styles.shotCell, { color: ink, fontWeight: header || total ? '700' : '500', alignSelf: 'center',
-              fontSize: (dense ? 12 : 13) - (header ? 1 : 0), letterSpacing: dense && header ? -0.25 : 0,
+              fontSize: compact ? (narrow ? 10 : 11) : dense || header ? 12 : 13,
+              paddingHorizontal: dense ? 0 : 1, letterSpacing: compact ? -0.25 : 0,
               flex: detailColumnWidths[table.columns[i]!] ?? 1 }]}>{value}</Text>)}
         </View>;
       })}

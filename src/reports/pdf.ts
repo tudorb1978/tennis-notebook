@@ -251,7 +251,7 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
     y -= 13;
   }
   function groupedTable(heading: string, firstColumn: string, names: readonly string[], columns: readonly string[],
-    rows: readonly (readonly (string | number)[])[], options: { bands?: readonly string[]; detail?: string; total?: boolean } = {}) {
+    rows: readonly (readonly (string | number)[])[], options: { bands?: readonly string[]; detail?: string; footerRows?: number } = {}) {
     const title = layout([heading, 'heading', 5]);
     const caption = options.detail ? layout([options.detail, 'caption', 7]) : null;
     const labelWidth = 113;
@@ -265,7 +265,7 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
     const bandRow = bands.length ? tableRow(['', ...names.flatMap(() => bands)],
       [labelWidth, ...names.flatMap(() => bands.map(() => playerWidth / bands.length))], 'labels', 6) : null;
     const body = rows.map((row, index) => tableRow(row, widths,
-      options.total && index === rows.length - 1 ? 'total' : index % 2 ? 'stripe' : 'plain', 6));
+      index >= rows.length - (options.footerRows ?? 0) ? 'total' : index % 2 ? 'stripe' : 'plain', 6));
     const tableHeight = [header, labels, ...body].reduce((sum, row) => sum + row.height, bandRow?.height ?? 0);
     ensure(title.height + (caption?.height ?? 0) + tableHeight);
     draw(title);
@@ -283,11 +283,11 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
   function strokeTable(names: readonly [string, string], stats: readonly [PlayerStats, PlayerStats], title = 'Shot breakdown') {
     const rows = strokeRows(stats).map(row => [row.label, ...row.values.flatMap(strokeValues)]);
     const labels = strokeMetrics.map(metric => metric.fullLabel.replace(' ', '\n'));
-    groupedTable(title, 'Stroke', names, labels, rows, { total: true });
+    groupedTable(title, 'Stroke', names, labels, rows, { footerRows: 1 });
   }
   function pointDetails(name: string, stats: PointDetailStats) {
     for (const table of pointDetailTables(stats)) {
-      groupedTable(table.title, table.label, [name], table.columns, table.rows, { detail: table.detail, total: !!table.total });
+      groupedTable(table.title, table.label, [name], table.columns, table.rows, { detail: table.detail, footerRows: table.footerRows });
     }
   }
   function pressurePoints(names: readonly string[], stats: readonly PlayerStats[]) {
