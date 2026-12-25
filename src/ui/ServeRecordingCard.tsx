@@ -33,7 +33,7 @@ export function ServeRecordingCard({ step, names, server, observations, lets, bu
     'first-serve': '',
     'second-serve': 'First serve fault',
     'return-result': '',
-    'return-stroke': observations.returnResult === 'error' ? 'Return missed' : 'Return in',
+    'return-stroke': 'Return in',
   }[step];
   const stacked = fontScale > 1.25;
   const choice = (id: string, label: string, icon: IconName, onPress: () => void) =>

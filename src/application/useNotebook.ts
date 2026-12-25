@@ -6,7 +6,8 @@ import { clearReturn, pointWinner } from '../domain/points.ts';
 import type { PointInput, PointObservations, Stroke } from '../domain/points.ts';
 import { other } from '../domain/scoring.ts';
 import { activeProjection, matchSummary } from '../storage/validateHistory.ts';
-import { serveEntryStep } from '../domain/serveEntry.ts';
+import { missedReturnInput, serveEntryStep } from '../domain/serveEntry.ts';
+import type { ReturnError, ReturnStroke } from '../domain/serveEntry.ts';
 import type { LifecycleAction, ScoreCorrection, Side } from '../domain/scoring.ts';
 import { encodeBackup } from '../storage/backup.ts';
 import { recoveryFile } from '../storage/library.ts';
@@ -460,6 +461,9 @@ export function useNotebook(dependencies: NotebookDependencies) {
   const recordUnknownEnding = (winner: Side) => {
     if (record) return savePoint({ type: 'winner-only', winner, observations: record.draft.observations });
   };
+  const recordMissedReturn = (ending: ReturnError, stroke: ReturnStroke) => {
+    if (record && pointServer !== undefined) return savePoint(missedReturnInput(record.draft.observations, pointServer, ending, stroke));
+  };
 
   return {
     screen, players, matches, issues, record, panel, guideOpen, busy, error: failure?.message ?? '', notice, savedPoint, entrySavedVersion,
@@ -470,7 +474,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
     dismissSavedPoint, home, openMatch, closePanel, handleBack, togglePointServer,
     showSetup, showPlayerReport, saveSetup, startMatch, exportBackup, exportPart, exportRecovery, recheckLibrary, restore, renamePlayer, deletePlayer,
     openPointPanel, openMatchNotes, saveSelectedPoint, saveWithoutReturn, selectPointDetail, stroke, saveServiceEnding,
-    saveDraft, skipServiceDetail, skipToWinner, revisitService, canStepBack, stepBack, showUndo, undo,
+    saveDraft, recordMissedReturn, skipServiceDetail, skipToWinner, revisitService, canStepBack, stepBack, showUndo, undo,
     pauseMatch: () => addLifecycle({ type: 'suspend' }), resumeMatch: () => addLifecycle({ type: 'resume' }),
     reloadSavedRecords, retrySave, showMatchDetails, saveMatchDetails, deleteMatch, saveMatchNotes,
     changeRecordingMode, correctScore, finishMatch, deleteSelectedPoint, importBackup,

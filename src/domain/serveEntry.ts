@@ -1,4 +1,6 @@
-import type { PointObservations } from './points.ts';
+import type { PointInput, PointObservations } from './points.ts';
+import { other } from './scoring.ts';
+import type { Side } from './scoring.ts';
 
 export const serveEntrySteps = ['first-serve', 'second-serve', 'return-result', 'return-stroke', 'point-ending'] as const;
 export type ServeEntryStep = typeof serveEntrySteps[number];
@@ -12,6 +14,8 @@ interface EntryUpdate { observations: PointObservations; serveStep: ServeEntrySt
 // Unknown is a real answer. The saved cursor distinguishes it from an unanswered question.
 export function serveEntryStep(draft: EntryDraft): ServeEntryStep {
   if (draft.pending) return 'point-ending';
+  // Older drafts can still be on the separate stroke question after a miss.
+  if (draft.observations.returnResult === 'error' && (!draft.serveStep || draft.serveStep === 'return-stroke')) return 'point-ending';
   if (draft.serveStep) return draft.serveStep;
   const obs = draft.observations;
   if (obs.returnStroke !== 'unknown') return 'point-ending';
@@ -33,7 +37,7 @@ export function answerServeEntry(draft: EntryDraft, observations: PointObservati
     };
     case 'return-result': return {
       observations: { ...observations, returnStroke: 'unknown' },
-      serveStep: observations.returnResult === 'unknown' ? 'point-ending' : 'return-stroke',
+      serveStep: observations.returnResult === 'in' ? 'return-stroke' : 'point-ending',
     };
     case 'return-stroke':
     case 'point-ending': return { observations, serveStep: 'point-ending' };
@@ -64,8 +68,21 @@ export function previousServeEntryStep(draft: EntryDraft): ServeEntryStep {
     case 'second-serve': return 'first-serve';
     case 'return-result': return draft.observations.firstServe === 'fault' ? 'second-serve' : 'first-serve';
     case 'return-stroke': return 'return-result';
-    case 'point-ending': return draft.observations.returnResult === 'unknown' ? 'return-result' : 'return-stroke';
+    case 'point-ending': return draft.observations.returnResult === 'in' ? 'return-stroke' : 'return-result';
   }
+}
+
+export type ReturnError = 'unforced-error' | 'forced-error' | 'unknown';
+export type ReturnStroke = Exclude<PointObservations['returnStroke'], 'other'>;
+
+// The missed return is also the last shot. Save the two facts in one point,
+// even when the observer saw the stroke but cannot classify the error.
+export function missedReturnInput(obs: PointObservations, server: Side, ending: ReturnError, stroke: ReturnStroke): PointInput {
+  if (obs.returnResult !== 'error') throw new Error('A missed return is required.');
+  const observations = { ...obs, returnStroke: stroke };
+  return ending === 'unknown'
+    ? { type: 'winner-only', winner: server, observations }
+    : { type: 'ending', actor: other(server), ending, stroke, observations };
 }
 
 // Missing the entire start of the rally is common courtside. Apply the same

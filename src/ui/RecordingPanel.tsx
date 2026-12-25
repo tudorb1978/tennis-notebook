@@ -1,7 +1,8 @@
 import { View, Text, useWindowDimensions } from 'react-native';
 import { hasPointNotes } from '../domain/pointNotes.ts';
 import type { RecordingMode } from '../storage/model.ts';
-import type { ServeEntryStep } from '../domain/serveEntry.ts';
+import type { ReturnError, ReturnStroke, ServeEntryStep } from '../domain/serveEntry.ts';
+import type { Side } from '../domain/scoring.ts';
 import { other } from '../domain/scoring.ts';
 import { serveEntryStep } from '../domain/serveEntry.ts';
 import { endingNames, strokeNames } from '../reports/report.ts';
@@ -38,6 +39,44 @@ function PointProgress({ number, mode, step, pending, missed }: {
   </Row>;
 }
 
+function MissedReturnCard({ receiver, name, busy, onHelp, onBack, onSave }: {
+  receiver: Side; name: string; busy: boolean; onHelp: () => void; onBack: () => void;
+  onSave: (ending: ReturnError, stroke: ReturnStroke) => void;
+}) {
+  const c = useTheme();
+  const { width, fontScale } = useWindowDimensions();
+  const { backgroundColor, borderColor, ink } = playerBadgeColors(c, receiver);
+  const narrow = width / fontScale < 315;
+  return <Card style={{ paddingHorizontal: 12, paddingTop: 5, paddingBottom: 12, gap: 10 }}>
+    <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
+      <PlayerBadge side={receiver} style={{ alignSelf: 'center' }}>{`${name} missed the return`}</PlayerBadge>
+      <Row style={{ gap: 2, flexWrap: 'nowrap' }}>
+        <OutcomeHelpButton onPress={onHelp} disabled={busy} />
+        <Button quiet compact icon="chevron-left" testID="service-back" disabled={busy} onPress={onBack}>Back</Button>
+      </Row>
+    </Row>
+    {(['unforced-error', 'forced-error', 'unknown'] as const).map(ending => {
+      const title = ending === 'unknown' ? 'Not sure which error' : endingNames[ending];
+      return <View key={ending} style={[{ gap: 5 }, ending === 'unknown' && { borderTopWidth: 1, borderColor: c.line, paddingTop: 10 }]}>
+        <T small bold style={{ fontSize: 14, color: ending === 'unknown' ? c.sub : ink }}>{title}</T>
+        <Row style={{ gap: 6, alignItems: 'stretch' }}>
+          {(['forehand', 'backhand', 'unknown'] as const).map(stroke => {
+            const unknown = stroke === 'unknown';
+            return <Button key={stroke} compact disabled={busy}
+              testID={`missed-${ending}-${stroke}`}
+              label={`${name}, ${title}, ${unknown ? 'unknown stroke' : strokeNames[stroke]}`}
+              onPress={() => onSave(ending, stroke)}
+              style={{ flexGrow: 1, flexBasis: narrow ? '46%' : '30%', paddingHorizontal: 2,
+                minHeight: 52, backgroundColor: unknown ? c.bg : backgroundColor, borderColor: unknown ? c.line : borderColor }}>
+              <T small bold style={{ textAlign: 'center', color: unknown ? c.sub : ink }}>{unknown ? 'Unknown stroke' : strokeNames[stroke]}</T>
+            </Button>;
+          })}
+        </Row>
+      </View>;
+    })}
+  </Card>;
+}
+
 function PreviousPoint({ state }: { state: Pick<NotebookController, 'record' | 'projection' | 'busy' | 'openPointPanel'> }) {
   const c = useTheme();
   const { projection, record, busy, openPointPanel } = state;
@@ -45,7 +84,9 @@ function PreviousPoint({ state }: { state: Pick<NotebookController, 'record' | '
   if (!record || !last) return null;
   const noted = hasPointNotes(last.point.observations);
   const { ink, backgroundColor } = playerBadgeColors(c, last.point.winner);
-  const actor = last.point.actor;
+  const unclassifiedMiss = last.point.ending === 'unknown' && last.point.observations?.returnResult === 'error';
+  const actor = unclassifiedMiss ? other(last.point.server) : last.point.actor;
+  const stroke = unclassifiedMiss ? last.point.observations?.returnStroke : last.point.stroke;
   return <Card style={{ marginTop: 6, padding: 11, gap: 6, backgroundColor: '#e9efeb', borderRadius: 16 }}>
     <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
       <View style={{ width: 32, height: 32, borderRadius: 10, backgroundColor, alignItems: 'center', justifyContent: 'center' }}>
@@ -53,7 +94,7 @@ function PreviousPoint({ state }: { state: Pick<NotebookController, 'record' | '
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <T small bold>Previous point · {record.players[last.point.winner].name}</T>
-        <T small muted>{endingNames[last.point.ending]}{last.point.stroke ? ` · ${strokeNames[last.point.stroke]}` : ''}</T>
+        <T small muted>{unclassifiedMiss ? 'Missed return' : endingNames[last.point.ending]}{stroke ? ` · ${strokeNames[stroke]}` : ''}</T>
         {actor !== null && actor !== last.point.winner && <T small muted>By {record.players[actor].name}</T>}
       </View>
       <Button compact icon="note" label={noted ? 'Edit notes' : 'Add notes'}
@@ -73,7 +114,7 @@ function PreviousPoint({ state }: { state: Pick<NotebookController, 'record' | '
 
 type RecordingState = Pick<NotebookController,
   'record' | 'projection' | 'busy' | 'canRecord' | 'pointServer' | 'openPointPanel' | 'resumeMatch' |
-  'selectPointDetail' | 'recordShot' | 'recordUnknownEnding' | 'setGuideOpen' | 'stepBack' | 'skipToWinner' | 'revisitService' |
+  'selectPointDetail' | 'recordShot' | 'recordMissedReturn' | 'recordUnknownEnding' | 'setGuideOpen' | 'stepBack' | 'skipToWinner' | 'revisitService' |
   'saveDraft' | 'saveServiceEnding' | 'skipServiceDetail' | 'addLet' | 'choosePointWinner' |
   'openPanel'>;
 
@@ -99,14 +140,15 @@ export function RecordingPanel({ state }: { state: RecordingState }) {
     <PreviousPoint state={state} />
   </Stack>;
   const detailed = record.mode === 'detailed';
+  const missed = detailed && serviceStep === 'point-ending' && obs.returnResult === 'error';
   const names = [record.players[0].name, record.players[1].name] as const;
   const showServe = detailed && (serviceStep === 'return-result' || serviceStep === 'return-stroke' || serviceStep === 'point-ending');
   const serviceReference = showServe && pointServer !== undefined
     ? <ServeReturnSummary observations={obs} names={names} server={pointServer} lets={record.draft.lets}
-        busy={busy} showReturn={serviceStep === 'point-ending'} onChange={revisitService} />
+        busy={busy} showReturn={serviceStep === 'point-ending' && !missed} onChange={revisitService} />
     : null;
   const progress = <PointProgress number={projection.points.length + 1} mode={record.mode} step={serviceStep}
-    pending={!!pending} missed={obs.returnResult === 'error' && (serviceStep === 'point-ending' || serviceStep === 'return-stroke')} />;
+    pending={!!pending} missed={missed} />;
   if (pending) {
     const winner = 'winner' in pending ? pending.winner : pending.ending === 'winner' ? pending.actor : other(pending.actor);
     return <View style={{ gap: 8 }}>
@@ -128,9 +170,7 @@ export function RecordingPanel({ state }: { state: RecordingState }) {
       {serviceReference}
     </View>;
   }
-  const missedReturner = record.mode === 'detailed' && obs.returnResult === 'error' && pointServer !== undefined
-    ? other(pointServer)
-    : null;
+  const missedReturner = missed && pointServer !== undefined ? other(pointServer) : null;
   const serviceQuestion = record.mode === 'detailed' && serviceStep !== 'point-ending';
   const serviceBack = record.mode === 'detailed' ? <Button quiet compact icon="chevron-left" testID="service-back"
     disabled={busy} onPress={stepBack}>Back</Button> : null;
@@ -143,26 +183,10 @@ export function RecordingPanel({ state }: { state: RecordingState }) {
       onStepBack={stepBack} onSkipToWinner={skipToWinner}
       onLet={() => void addLet()}
     />}
-    {!serviceQuestion && (missedReturner !== null ? <Card style={{ padding: 12, gap: 8 }}>
-      <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
-        <PlayerBadge side={missedReturner} style={{ alignSelf: 'center' }}>{`${record.players[missedReturner].name} missed the return`}</PlayerBadge>
-        <Row style={{ gap: 3, flexWrap: 'nowrap' }}>
-          <OutcomeHelpButton onPress={() => setGuideOpen(true)} disabled={busy} />
-          {serviceBack}
-        </Row>
-      </Row>
-      <View style={layout.two}>
-        {(['forced-error', 'unforced-error'] as const).map(ending => <Button
-          key={ending}
-          compact
-          style={[layout.cell, { minHeight: 63, backgroundColor: playerBadgeColors(c, missedReturner).backgroundColor, borderWidth: 0 }]}
-          disabled={busy}
-          onPress={() => void recordShot(missedReturner, ending, obs.returnStroke)}
-        >{endingNames[ending]}</Button>)}
-      </View>
-      <Button compact label="Not sure which error" style={{ backgroundColor: c.bg }} disabled={busy}
-        onPress={() => void recordUnknownEnding(other(missedReturner))}>Not sure</Button>
-    </Card> : <Card style={{ padding: 14, gap: 12 }}>
+    {!serviceQuestion && (missedReturner !== null ? <MissedReturnCard
+      receiver={missedReturner} name={names[missedReturner]} busy={busy}
+      onHelp={() => setGuideOpen(true)} onBack={stepBack} onSave={state.recordMissedReturn}
+    /> : <Card style={{ padding: 14, gap: 12 }}>
       <Row style={{ justifyContent: 'space-between' }}>
         <Row style={{ flex: 1, flexWrap: 'nowrap' }}>
           <T bold style={{ fontSize: 19, flex: 1, minWidth: 0 }}>Who won the point?</T>

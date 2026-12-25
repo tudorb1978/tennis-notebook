@@ -24,7 +24,7 @@ module.exports = function recordingFixture(getPage) {
       if(step==='point-ending'&&!missed)await expect(option).toBeVisible();else await expect(option).toHaveCount(0);
     }
     if(step!=='point-ending'){
-      await expect(button('Not sure which error')).toHaveCount(0);
+      await expect(getPage().getByTestId('missed-unknown-unknown')).toHaveCount(0);
       await expect(getPage().locator('[data-testid^="ending-section-"]')).toHaveCount(0);
     }
   };
