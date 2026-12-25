@@ -20,29 +20,40 @@ function PointProgress({ number, mode, step, busy, onHelp, onBack }: {
 }) {
   const c = useTheme();
   const { width, fontScale } = useWindowDimensions();
-  const detail = mode === 'detailed';
   const stages = ['Serve', 'Return', 'Last shot'];
-  const current = step === 'return-result' ? 1 : 0;
-  const lastShot = mode === 'endings' || (detail && step === 'point-ending');
-  const wrap = lastShot && (width / fontScale < 315 || fontScale > 1.3);
-  return <Row style={{ paddingLeft: 3, gap: lastShot ? 5 : 10, flexWrap: wrap ? 'wrap' : 'nowrap',
-    marginTop: lastShot ? -8 : 0, marginBottom: lastShot ? -6 : 0 }}>
-    <Text accessibilityLiveRegion="polite" testID="point-number" style={{ color: c.accent, fontSize: 12, lineHeight: 18, letterSpacing: 0.7, fontWeight: '700' }}>
-      {`POINT ${number}`}
-    </Text>
-    {lastShot ? <>
-      <T bold style={{ flexGrow: 1, flexBasis: wrap ? '65%' : 0, fontSize: 16, lineHeight: 20, marginLeft: 4 }}>Last shot of the rally</T>
+  const current = step === 'point-ending' ? 2 : step === 'return-result' ? 1 : 0;
+  const compact = width / fontScale < 315;
+  const pointNumber = <Text accessibilityLiveRegion="polite" testID="point-number"
+    style={{ color: c.accent, fontSize: 12, lineHeight: 18, letterSpacing: 0.7, fontWeight: '700' }}>
+    {`POINT ${number}`}
+  </Text>;
+  const lastShot = mode === 'endings' || (mode === 'detailed' && step === 'point-ending');
+  const wrap = compact || fontScale > 1.3;
+  return <View>
+    {mode !== 'endings' && <Row style={{ paddingLeft: 3, gap: 10, flexWrap: 'nowrap' }}>
+      {pointNumber}
+      {mode === 'detailed' && <View testID="point-progress" accessible
+        accessibilityLabel={`${stages[current]}, step ${current + 1} of ${stages.length}`}
+        style={{ flex: 1, gap: 4 }}>
+        {compact && <T small bold style={{ color: c.accent }}>{stages[current]}</T>}
+        <View style={{ flexDirection: 'row', gap: 4 }}>
+          {stages.map((name, i) => <View key={name} style={{ flex: 1, alignItems: 'center', gap: 4 }}>
+            {!compact && <Text style={{ fontSize: 12, color: i === current ? c.accent : c.sub,
+              fontWeight: i === current ? '700' : '400' }}>{name}</Text>}
+            <View style={{ height: 3, borderRadius: 2, width: '100%',
+              backgroundColor: i === current ? c.accent : i < current ? '#88b3a0' : c.line }} />
+          </View>)}
+        </View>
+      </View>}
+    </Row>}
+    {lastShot && <Row style={{ paddingLeft: 3, gap: 5, flexWrap: wrap ? 'wrap' : 'nowrap',
+      marginTop: mode === 'endings' ? -8 : -3, marginBottom: mode === 'endings' ? -6 : -9 }}>
+      {mode === 'endings' && pointNumber}
+      <T bold style={{ flexGrow: 1, flexBasis: wrap ? '65%' : 0, fontSize: 16, lineHeight: 20 }}>Last shot of the rally</T>
       <OutcomeHelpButton disabled={busy} onPress={onHelp} />
-      {detail && <Button quiet compact icon="chevron-left" testID="service-back" disabled={busy} onPress={onBack}>Back</Button>}
-    </> : detail && (width / fontScale < 315 ?
-      <T small bold style={{ color: c.accent }}>{stages[current]}</T> :
-      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-      {stages.map((name, i) => <View key={name} style={{ flex: 1, alignItems: 'center', gap: 4 }}>
-        <Text style={{ fontSize: 12, color: i === current ? c.accent : c.sub, fontWeight: i === current ? '700' : '400' }}>{name}</Text>
-        <View style={{ height: 3, borderRadius: 2, width: '100%', backgroundColor: i === current ? c.accent : i < current ? '#88b3a0' : c.line }} />
-      </View>)}
-    </View>)}
-  </Row>;
+      {mode === 'detailed' && <Button quiet compact icon="chevron-left" testID="service-back" disabled={busy} onPress={onBack}>Back</Button>}
+    </Row>}
+  </View>;
 }
 
 function WinnerButtons({ names, busy, scoreOnly, onWinner }: {
@@ -68,7 +79,7 @@ function WinnerButtons({ names, busy, scoreOnly, onWinner }: {
     {buttons}
   </Card>;
   return <View style={{ flexDirection: inline ? 'row' : 'column', alignItems: inline ? 'center' : 'stretch',
-    gap: 6, borderTopColor: '#abb9b4', borderTopWidth: 1, paddingTop: 7, marginTop: 1 }}>
+    gap: 6, borderTopColor: '#abb9b4', borderTopWidth: 1, paddingTop: 5 }}>
     <T small bold muted style={{ width: inline ? 96 : undefined, lineHeight: 17 }}>Not sure how it ended?</T>
     {buttons}
   </View>;
@@ -144,7 +155,8 @@ export function RecordingPanel({ state }: { state: RecordingState }) {
     : null;
   const serviceQuestion = detailed && serviceStep !== 'point-ending';
   const lastShot = !serviceQuestion && record.mode !== 'score';
-  return <View style={{ gap: lastShot ? 7 : 11 }}>
+  const gap = !lastShot ? 11 : detailed ? 5 : 7;
+  return <View style={{ gap }}>
     <PointProgress number={projection.points.length + 1} mode={record.mode} step={serviceStep}
       busy={busy} onHelp={() => setGuideOpen(true)} onBack={stepBack} />
     {lastShot && ([0, 1] as const).map(side => <LastShotCard key={side} name={names[side]} side={side}
