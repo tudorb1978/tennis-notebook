@@ -61,14 +61,17 @@ export function strokeRows(players: readonly PlayerStats[]) {
   return [...rows, { stroke: 'total', label: 'Total', values: totals }];
 }
 
+function shareOfTotal(count: number, total: number) {
+  return `${Math.round(1000 * count / total) / 10}%`;
+}
+
 export function pointDetailTables(stats: PointDetailStats) {
   const tables: { title: string; detail: string; label: string; columns: string[]; rows: (string | number)[][]; total?: boolean }[] = [];
   if (stats.recordedRallies) {
     const rallyRow = (label: string, { won, lost }: PointDetailStats['allPoints']) => {
       const total = won + lost;
       const winRate = observedRate(won, total);
-      const share = Math.round(1000 * total / stats.totalPoints) / 10;
-      return [label, won, lost, winRate ? `${winRate.percent}%` : '—', total, `${share}%`];
+      return [label, won, lost, winRate ? `${winRate.percent}%` : '—', total, shareOfTotal(total, stats.totalPoints)];
     };
     tables.push({
       title: 'Points by rally length', label: 'Shots', columns: ['Won', 'Lost', 'Win %', 'Total', 'Share'],
@@ -80,15 +83,18 @@ export function pointDetailTables(stats: PointDetailStats) {
       ], total: true,
     });
   }
-  if (stats.recordedErrors) {
-    const values = ({ long, wide, net }: PointDetailStats['errors']) => [long, wide, net];
+  if (stats.ownErrors) {
+    const values = ({ long, wide, net, unknown }: PointDetailStats['errors']) => {
+      const total = long + wide + net + unknown;
+      return [long, wide, net, unknown, total, shareOfTotal(total, stats.ownErrors)];
+    };
     const rows = strokes.flatMap(stroke => {
       const counts = stats.byStroke[stroke];
       return counts ? [[strokeNames[stroke], ...values(counts)]] : [];
     });
     tables.push({
-      title: 'Unforced errors by type', label: 'Stroke', columns: ['Long', 'Wide', 'Net'],
-      detail: `Type recorded on ${stats.recordedErrors} of ${stats.ownErrors} unforced errors.`,
+      title: 'Unforced errors by type', label: 'Stroke', columns: ['Long', 'Wide', 'Net', 'Unknown', 'Total', 'Share'],
+      detail: `Type known for ${stats.recordedErrors} of ${stats.ownErrors} unforced errors. Share includes all unforced errors.`,
       rows: [...rows, ['Total', ...values(stats.errors)]], total: true,
     });
   }

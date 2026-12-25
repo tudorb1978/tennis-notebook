@@ -21,11 +21,13 @@ Remember useful defaults and offer a rematch shortcut that copies relevant setup
 In either last-shot mode, **Ask after the point** offers two optional checkboxes. Both start off for a new event. Adding another match to an event carries forward the last match’s choices. During play, open **Recording** to change them and tap **Save settings**.
 
 - **Rally length** uses five estimated shot counts. Short is 1–4, normal is 5–10, long is 11–15, very long is 16–20 and extremely long is 21 or more. The prompt skips aces, double faults and missed returns.
-- **Unforced error type** records long, wide or in the net for your player only, including unforced missed returns and double faults.
+- **Unforced error type** records long, wide or in the net for your player only, including unforced missed returns and double faults. Choose **Unknown** if you saw the error but missed where the ball went.
 
 When both questions apply, unforced error type comes first. Tick **Don’t ask again this match** under either question before saving to skip it on future points. You can still answer it for this point. Back cancels the change. To bring the question back, open **Recording**, tick it under **Ask after the point** and save. Skips do not carry over to the next match at the event.
 
 Answering the last applicable question saves the point. You can also save with partial details or none at all. An unanswered question stays blank. Back lets you change the ending. The point’s Notes button lets you add or clear details later. Reports show wins and losses by rally length and unforced errors by stroke and direction. The **Total** column counts points in each band. **Share** divides that count by all points in the report or set, including points with no length estimate. **Win %** uses only points in that row. Older estimates that span multiple bands appear under **Unknown rally length** and keep their original labels in point notes.
+
+In **Unforced errors by type**, **Total** counts your player’s unforced errors for that stroke. **Share** divides that count by all of your player’s unforced errors in the report or set. The **Unknown** column includes both explicit unknowns and missing error types. An unidentified stroke has its own row.
 
 Allow the observer to change depth during a match. Previously unrecorded information remains unknown, and reports show how much of the match each statistic covers.
 

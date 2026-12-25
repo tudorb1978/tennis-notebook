@@ -28,8 +28,8 @@ export function PointDetailChoices({ questions, observations, busy, onChange, sk
       <Row style={{ flexWrap: 'nowrap', alignItems: 'stretch', gap: 6 }}>
         {directionKeys.map(key => {
           const selected = observations.errorDirection === key;
-          return <Button key={key} toggle selected={selected} disabled={busy} testID={`error-${key}`}
-            style={{ flex: 1, minWidth: 0, paddingHorizontal: 3 }}
+          return <Button key={key} compact toggle selected={selected} disabled={busy} testID={`error-${key}`}
+            style={{ flex: key === 'unknown' ? 1.3 : key === 'net' ? 1.25 : 1, minWidth: 0, paddingHorizontal: 2 }}
             onPress={() => onChange({ ...observations, errorDirection: selected ? null : key })}>{errorDirections[key]}</Button>;
         })}
       </Row>

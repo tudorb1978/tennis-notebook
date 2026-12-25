@@ -68,7 +68,7 @@ test('Empty rally bands and the unknown row show zero share and no win rate when
   assert.deepEqual(pointDetailTables(summarisePoints([]).details), []);
 });
 
-test('Directions count only observed errors by the tracked player and break down by stroke', () => {
+test('Stroke shares include all of the tracked player’s unforced errors, including double faults and missing directions', () => {
   const score = createScore(format, 0);
   const inputs: PointInput[] = [
     { ...miss, observations: { ...emptyObservations(), errorDirection: 'long' } },
@@ -80,10 +80,24 @@ test('Directions count only observed errors by the tracked player and break down
   assert.equal(details.ownErrors, 4);
   assert.equal(details.recordedErrors, 3);
   assert.deepEqual(pointDetailTables(details)[0]?.rows, [
-    ['Backhand', 1, 1, 0], ['Serve', 0, 0, 1], ['Total', 1, 1, 1],
+    ['Backhand', 1, 1, 0, 1, 3, '75%'], ['Serve', 0, 0, 1, 0, 1, '25%'], ['Total', 1, 1, 1, 1, 4, '100%'],
   ]);
   assert.throws(() => recordPoint(score, { ...miss, actor: 1,
     observations: { ...emptyObservations(), errorDirection: 'long' } }), /your player/);
+});
+
+test('Unknown types keep their stroke and count even when no direction was recorded', () => {
+  const score = createScore(format, 0);
+  const inputs: PointInput[] = [
+    { ...miss, observations: { ...emptyObservations(), errorDirection: 'unknown' } },
+    { ...miss, stroke: 'unknown' },
+    { ...miss, observations: { ...emptyObservations(), errorDirection: null } },
+  ];
+  const { details } = summarisePoints(inputs.map(input => recordPoint(score, input).point));
+  assert.equal(details.recordedErrors, 0);
+  assert.deepEqual(pointDetailTables(details)[0]?.rows, [
+    ['Backhand', 0, 0, 0, 2, 2, '66.7%'], ['Not sure', 0, 0, 0, 1, 1, '33.3%'], ['Total', 0, 0, 0, 3, 3, '100%'],
+  ]);
 });
 
 test('Editing away an unforced error clears the direction, preserves rally length and supports undo', () => {

@@ -265,6 +265,15 @@ const { expect } = require(pw + '/test');
     await tap(id('shot-0-unforced-error-forehand'));
     await expect(id('skip-errorDirection')).not.toBeChecked();
     await expect(id('skip-rallyLength')).not.toBeChecked();
+    await tap(id('error-unknown'));
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(id('error-unknown')).toHaveAttribute('aria-pressed', 'true');
+    await tap(id('rally-under-5'));
+    await expect(id('error-unknown')).toHaveCount(0);
+    await tap(id('tab-report'));
+    await expect(page.getByLabel('Forehand, Unknown: 2', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('Forehand, Total: 3', { exact: true })).toBeVisible();
+    console.log('PASS Unknown and skipped error types contribute to the forehand total');
     console.log('PASS Match-only skips are independent, survive restarts, cancel on Back and reset via Recording');
     console.log('PASS Optional rally and own error details survive reload, support skipping and feed the match report');
   } catch (error) {

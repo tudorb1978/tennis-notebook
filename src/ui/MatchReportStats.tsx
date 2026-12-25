@@ -67,6 +67,9 @@ function ShotTable({ names, players }: { names: PlayerNames; players: readonly [
   </View>;
 }
 
+// Wider columns keep percentages and the full “Unknown” heading on one line.
+const detailColumnWidths: Record<string, number> = { Share: 1.45, 'Win %': 1.25, Unknown: 1.9, Long: 1.08, Wide: 1.06, Net: 0.85 };
+
 export function PointDetailTables({ name, details }: { name: string; details: PointDetailStats }) {
   const c = useTheme();
   return <>{pointDetailTables(details).map(table => <View key={table.title} style={styles.section}>
@@ -75,15 +78,17 @@ export function PointDetailTables({ name, details }: { name: string; details: Po
     <View style={[styles.frame, { borderColor: c.line }]}>
       {[[table.label, ...table.columns], ...table.rows].map(([label, ...values], index) => {
         const header = index === 0;
+        const dense = table.columns.length === 6;
         const total = !!table.total && index === table.rows.length;
         const ink = header ? c.courtInk : c.ink;
         // Keep the shot range intact when the label wraps on a narrow phone.
         const rowLabel = String(label).replace('–', '\u2060–\u2060');
         return <View key={label} style={[styles.row, { backgroundColor: header ? c.court : total ? c.soft : index % 2 ? c.card : c.bg }]}>
-          <T small bold={header || total} style={[styles.metric, { flex: 2.4, color: ink }]}>{rowLabel}</T>
+          <T small bold={header || total} style={[styles.metric, { flex: dense ? 2.1 : 2.4, color: ink }, dense && { paddingHorizontal: 4, fontSize: 12 }]}>{rowLabel}</T>
           {values.map((value, i) => <Text key={i} accessibilityLabel={header ? String(value) : `${label}, ${table.columns[i]}: ${value}`}
             style={[styles.shotCell, { color: ink, fontWeight: header || total ? '700' : '500', alignSelf: 'center',
-              fontSize: header && table.columns.length > 3 ? 12 : 13, flex: table.columns[i] === 'Share' ? 1.45 : table.columns[i] === 'Win %' ? 1.25 : 1 }]}>{value}</Text>)}
+              fontSize: (dense ? 12 : 13) - (header ? 1 : 0), letterSpacing: dense && header ? -0.25 : 0,
+              flex: detailColumnWidths[table.columns[i]!] ?? 1 }]}>{value}</Text>)}
         </View>;
       })}
     </View>

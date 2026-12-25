@@ -16,10 +16,11 @@ function fixture() {
       ...emptyDraft().observations, firstServe: i < 23 ? 'in' : 'fault',
       secondServe: i < 23 ? 'unknown' : i === 23 ? 'fault' : 'in',
       rallyLength: i === 5 || i === 6 ? '5-10' : null,
-      errorDirection: i === 23 ? 'net' : null,
+      errorDirection: i === 23 ? 'net' : i === 5 ? 'unknown' : null,
       notes: i === 2 ? 'Aim <deep> & wide' : '',
     };
     const input = i === 0 ? { type: 'ace', actor: 0 } : i === 23 ? { type: 'double-fault', actor: 0 }
+      : i === 5 || i === 7 ? { type: 'ending', ending: 'unforced-error', actor: 0, stroke: 'backhand' }
       : { type: 'ending', ending: 'winner', actor: i % 2, stroke: 'forehand' };
     return { id: 'point-' + i, type: 'point', input: { ...input, observations } };
   });
@@ -75,9 +76,11 @@ function fixture() {
     await expect(page.getByTestId('shot-serve-0-unforcedErrors')).toHaveText('1');
     await expect(page.getByLabel('Normal (5–10), Win %: 50%', { exact: true })).toBeVisible();
     for (const label of ['Normal (5–10), Total: 2', 'Normal (5–10), Share: 5%', 'Unknown rally length, Share: 95%',
-      'Unknown rally length, Total: 38', 'Total, Total: 40', 'Total, Share: 100%']) {
+      'Unknown rally length, Total: 38', 'Total, Total: 40', 'Backhand, Unknown: 2',
+      'Backhand, Total: 2', 'Backhand, Share: 66.7%', 'Serve, Share: 33.3%', 'Total, Total: 3']) {
       await expect(page.getByLabel(label, { exact: true })).toBeVisible();
     }
+    await expect(page.getByLabel('Total, Share: 100%', { exact: true })).toHaveCount(2);
     await expect(page.getByLabel('Serve, Net: 1', { exact: true })).toBeVisible();
     await page.getByTestId('match-report-points').click();
     const change = page.getByTestId('report-server-change');
@@ -109,22 +112,23 @@ function fixture() {
     console.log('PASS Adjustments appear between the same points on screen and in both detailed PDFs');
     assert.equal(combined.match(/58% *\(23\/40\)/g)?.length, 2);
     assert.equal(combined.match(/Serve 1 1 0 0 0 0/g)?.length, 2);
-    assert.equal(combined.match(/Total 20 1 0 19 0 0/g)?.length, 2);
+    assert.equal(combined.match(/Total 20 3 0 17 0 0/g)?.length, 2);
     assert.match(combined, /Aim <deep> & wide/);
     assert.match(combined, /Worked on consistency\./);
     await page.getByTestId('back-to-matches').click();
     await button('Event performance').click();
     await expect(page.getByText('23/40 · 58%', { exact: true })).toBeVisible();
     const player = await pdf('player', button('Export player PDF'));
-    assert.match(player, /Total 20 1 0/);
+    assert.match(player, /Total 20 3 0/);
     assert.match(player, /58% *\(23\/40\)/);
     for (const text of [summary, detailed, combined, player]) {
       assert.match(text, /Normal \(5-10\) 1 1 50% 2 5%/);
       assert.match(text, /Unknown rally length 19 19 50% 38 95% Total 20 20 50% 40 100%/);
-      assert.match(text, /Serve 0 0 1/);
+      assert.match(text, /Backhand 0 0 0 2 2 66\.7% Serve 0 0 1 0 1 33\.3% Total 0 0 1 2 3 100%/);
     }
     assert.equal(combined.match(/Points by rally length/g)?.length, 2);
     assert.match(detailed, /Unforced error · In the net/);
+    assert.match(detailed, /Unforced error · Unknown/);
     console.log('PASS Rally outcomes and error locations are included in match, set and player reports');
     console.log('PASS Match, set and player PDFs agree with on-screen statistics for 23/40');
   } finally { await browser.close(); }

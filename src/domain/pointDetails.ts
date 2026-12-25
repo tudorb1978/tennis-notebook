@@ -9,7 +9,7 @@ export const rallyBands = [
   { key: '21-plus', title: 'Extremely long', range: '21+' },
 ] as const;
 export type RallyBand = typeof rallyBands[number]['key'];
-export const errorDirections = { long: 'Long', wide: 'Wide', net: 'In the net' } as const;
+export const errorDirections = { long: 'Long', wide: 'Wide', net: 'In the net', unknown: 'Unknown' } as const;
 export type ErrorDirection = keyof typeof errorDirections;
 export const directionKeys = Object.keys(errorDirections) as ErrorDirection[];
 
@@ -60,10 +60,10 @@ export function summarisePointDetails(points: readonly RecordedPoint[]) {
   const rallies = Object.fromEntries(rallyBands.map(({ key }) => [key, { won: 0, lost: 0 }])) as Record<RallyBand, { won: number; lost: number }>;
   const unknownRallies = { won: 0, lost: 0 };
   const allPoints = { won: 0, lost: 0 };
-  const emptyErrors = () => ({ long: 0, wide: 0, net: 0 });
+  const emptyErrors = (): Record<ErrorDirection, number> => ({ long: 0, wide: 0, net: 0, unknown: 0 });
   const errors = emptyErrors();
   const byStroke: Partial<Record<Stroke, ReturnType<typeof emptyErrors>>> = {};
-  let ownErrors = 0, recordedErrors = 0;
+  let ownErrors = 0;
   for (const { actor, ending, winner, stroke, observations } of points) {
     const length = observations?.rallyLength;
     // Legacy estimates span several current bands, so we can't assign them to just one.
@@ -73,14 +73,14 @@ export function summarisePointDetails(points: readonly RecordedPoint[]) {
     allPoints[result]++;
     if (actor === 0 && (ending === 'unforced-error' || ending === 'double-fault')) {
       ownErrors++;
-      if (observations?.errorDirection) {
-        errors[observations.errorDirection]++;
-        const counts = byStroke[stroke ?? 'unknown'] ??= emptyErrors();
-        counts[observations.errorDirection]++;
-        recordedErrors++;
-      }
+      // A missing direction still counts towards the stroke and the player's total.
+      const direction = observations?.errorDirection ?? 'unknown';
+      const counts = byStroke[stroke ?? 'unknown'] ??= emptyErrors();
+      counts[direction]++;
+      errors[direction]++;
     }
   }
+  const recordedErrors = ownErrors - errors.unknown;
   const recordedRallies = points.length - unknownRallies.won - unknownRallies.lost;
   return { rallies, unknownRallies, allPoints, recordedRallies, totalPoints: points.length, errors, byStroke, ownErrors, recordedErrors };
 }
