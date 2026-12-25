@@ -370,10 +370,12 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     // Back preserves the observation; answering an earlier question again clears stale later details.
     await page.getByTestId('first-fault').click();await serviceQuestion('second-serve');
     await page.getByTestId('second-in').click();await serviceQuestion('return-result');
-    await captureService('return-result');
-    await expect(page.getByTestId('service-let')).toHaveCount(0);
     const progress=page.getByTestId('point-progress');
     const returnBar=await progress.boundingBox();
+    await captureService('return-result');
+    // Wait for the original phone layout after capturing the narrower viewports.
+    await expect.poll(()=>progress.boundingBox()).toEqual(returnBar);
+    await expect(page.getByTestId('service-let')).toHaveCount(0);
     await button('Forehand in').click();await serviceQuestion('point-ending');
     assert.deepEqual(await progress.boundingBox(),returnBar);
     await expect(progress.getByText('Last shot',{exact:true})).toHaveCSS('font-weight','700');

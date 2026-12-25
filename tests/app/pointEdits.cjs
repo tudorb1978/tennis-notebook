@@ -41,6 +41,24 @@ const { expect } = require(pw + '/test');
     await tap(id('first-server-0'));
     await tap(id('start-match'));
 
+    await tap(id('first-in'));
+    await tap(id('return-in-backhand'));
+    await tap(button('Edit return'));
+    await expect(id('reference-serve')).toContainText('First serve in');
+    await tap(id('return-in-forehand'));
+    await expect(id('reference-return')).toContainText('Return in · Forehand');
+    await tap(button('Edit serve'));
+    await expect(id('first-in')).toBeVisible();
+    await tap(id('second-in'));
+    await expect(id('reference-serve')).toContainText('Fault · Second serve in');
+    await expect(id('reference-return')).toHaveCount(0);
+    await tap(id('skip-service-detail'));
+    await expect(id('reference-return')).toContainText('Return unknown');
+    await expect(id('point-number')).toHaveText('POINT 1');
+    await score('0', '0');
+    await tap(button('Edit serve'));
+    console.log('PASS Progress shortcuts correct serve and return without scoring a point');
+
     await tap(id('skip-to-last-shot'));
     await expect(id('undo')).toHaveCount(0);
     await tap(id('entry-back'));

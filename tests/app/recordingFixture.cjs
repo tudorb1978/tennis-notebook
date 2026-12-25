@@ -20,7 +20,9 @@ module.exports = function recordingFixture(getPage) {
     const stage=step==='point-ending'?'Last shot, step 3 of 3':step==='return-result'?'Return, step 2 of 3':'Serve, step 1 of 3';
     const progress=getPage().getByTestId('point-progress');
     await expect(progress).toBeVisible();
-    await expect(progress).toHaveAttribute('aria-label',stage);
+    await expect(progress.getByTestId('current-stage')).toHaveAttribute('aria-label',stage+', current');
+    const completed=step==='point-ending'?2:step==='return-result'?1:0;
+    await expect(progress.getByRole('button')).toHaveCount(completed);
     await expect(getPage().getByTestId('service-choices')).toHaveCount(step==='point-ending'?0:1);
     await expect(getPage().getByTestId('skip-service-detail')).toHaveCount(step==='point-ending'?0:1);
     for(const side of [0,1]){

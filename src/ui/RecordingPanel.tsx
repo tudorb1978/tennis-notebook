@@ -1,4 +1,4 @@
-import { View, Text, useWindowDimensions } from 'react-native';
+import { Pressable, View, Text, useWindowDimensions } from 'react-native';
 import { hasPointNotes } from '../domain/pointNotes.ts';
 import type { RecordingMode } from '../storage/model.ts';
 import type { ServeEntryStep } from '../domain/serveEntry.ts';
@@ -9,18 +9,25 @@ import { endingNames, strokeNames } from '../reports/report.ts';
 import { Button, Card, Heading, playerBadgeColors, Row, Stack, T, useLayout, useTheme } from './kit.tsx';
 import { modeOptions } from './forms.tsx';
 import { ReturnRecordingCard } from './ReturnRecordingCard.tsx';
+import { Icon } from './Icon.tsx';
 import { OutcomeHelpButton } from './OutcomeGuide.tsx';
 import { LastShotCard } from './LastShotCard.tsx';
 import { ServeRecordingCard } from './ServeRecordingCard.tsx';
 import { ServeReturnSummary } from './ServeReturnSummary.tsx';
 import type { NotebookController } from '../application/useNotebook.ts';
 
-function PointProgress({ number, mode, step, busy, onHelp, onBack }: {
+const stages = [
+  { name: 'Serve', target: 'first-serve' },
+  { name: 'Return', target: 'return-result' },
+  { name: 'Last shot', target: null },
+] as const;
+
+function PointProgress({ number, mode, step, busy, onHelp, onBack, onRevisit }: {
   number: number; mode: RecordingMode; step: ServeEntryStep; busy: boolean; onHelp: () => void; onBack: () => void;
+  onRevisit: NotebookController['revisitService'];
 }) {
   const c = useTheme();
   const { width, fontScale } = useWindowDimensions();
-  const stages = ['Serve', 'Return', 'Last shot'];
   const current = step === 'point-ending' ? 2 : step === 'return-result' ? 1 : 0;
   const compact = width / fontScale < 315;
   const pointNumber = <Text accessibilityLiveRegion="polite" testID="point-number"
@@ -29,25 +36,34 @@ function PointProgress({ number, mode, step, busy, onHelp, onBack }: {
   </Text>;
   const lastShot = mode === 'endings' || (mode === 'detailed' && step === 'point-ending');
   const wrap = compact || fontScale > 1.3;
-  return <View>
+  return <View style={mode === 'detailed' && { marginTop: -10, marginBottom: lastShot ? 0 : -10 }}>
     {mode !== 'endings' && <Row style={{ paddingLeft: 3, gap: 10, flexWrap: 'nowrap' }}>
       {pointNumber}
-      {mode === 'detailed' && <View testID="point-progress" accessible
-        accessibilityLabel={`${stages[current]}, step ${current + 1} of ${stages.length}`}
-        style={{ flex: 1, gap: 4 }}>
-        {compact && <T small bold style={{ color: c.accent }}>{stages[current]}</T>}
-        <View style={{ flexDirection: 'row', gap: 4 }}>
-          {stages.map((name, i) => <View key={name} style={{ flex: 1, alignItems: 'center', gap: 4 }}>
-            {!compact && <Text style={{ fontSize: 12, color: i === current ? c.accent : c.sub,
-              fontWeight: i === current ? '700' : '400' }}>{name}</Text>}
-            <View style={{ height: 3, borderRadius: 2, width: '100%',
-              backgroundColor: i === current ? c.accent : i < current ? '#88b3a0' : c.line }} />
-          </View>)}
-        </View>
+      {mode === 'detailed' && <View testID="point-progress" style={{ flex: 1, flexDirection: 'row', gap: 4 }}>
+        {stages.map(({ name, target }, i) => {
+          const active = i === current;
+          const editable = i < current && target !== null;
+          const content = <>
+            <Row style={{ gap: 4, justifyContent: 'center', flexWrap: 'nowrap' }}>
+              {editable && !compact && <Icon name="edit" size={13} color={c.accent} />}
+              <Text style={{ fontSize: 12, textAlign: 'center', flexShrink: 1, color: i <= current ? c.accent : c.sub,
+                fontWeight: active ? '700' : '400' }}>{name}</Text>
+            </Row>
+            <View style={{ height: 3, borderRadius: 2, backgroundColor: active ? c.accent : editable ? '#88b3a0' : c.line }} />
+          </>;
+          const style = { flex: 1, minHeight: 44, justifyContent: 'center' as const, gap: 4 };
+          if (editable) return <Pressable key={name} accessibilityRole="button" accessibilityLabel={`Edit ${name.toLowerCase()}`}
+            disabled={busy} onPress={() => void onRevisit(target)}
+            style={({ pressed }) => [style, pressed && { backgroundColor: c.soft, borderRadius: 6 }]}>
+            {content}
+          </Pressable>;
+          return <View key={name} style={style} accessible testID={active ? 'current-stage' : undefined}
+            accessibilityLabel={`${name}, step ${i + 1} of ${stages.length}${active ? ', current' : ''}`}>{content}</View>;
+        })}
       </View>}
     </Row>}
     {lastShot && <Row style={{ paddingLeft: 3, gap: 5, flexWrap: wrap ? 'wrap' : 'nowrap',
-      marginTop: mode === 'endings' ? -8 : -3, marginBottom: mode === 'endings' ? -6 : -9 }}>
+      marginTop: mode === 'endings' ? -8 : -10, marginBottom: mode === 'endings' ? -6 : -9 }}>
       {mode === 'endings' && pointNumber}
       <T bold style={{ flexGrow: 1, flexBasis: wrap ? '65%' : 0, fontSize: 16, lineHeight: 20 }}>Last shot of the rally</T>
       <OutcomeHelpButton disabled={busy} onPress={onHelp} />
@@ -158,7 +174,7 @@ export function RecordingPanel({ state }: { state: RecordingState }) {
   const gap = !lastShot ? 11 : detailed ? 5 : 7;
   return <View style={{ gap }}>
     <PointProgress number={projection.points.length + 1} mode={record.mode} step={serviceStep}
-      busy={busy} onHelp={() => setGuideOpen(true)} onBack={stepBack} />
+      busy={busy} onHelp={() => setGuideOpen(true)} onBack={stepBack} onRevisit={revisitService} />
     {lastShot && ([0, 1] as const).map(side => <LastShotCard key={side} name={names[side]} side={side}
       busy={busy} onShot={recordShot} onMore={(actor, ending) => void selectPointDetail({ actor, ending })} />)}
     {serviceQuestion && pointServer !== undefined && (serviceStep === 'return-result' ? <ReturnRecordingCard
