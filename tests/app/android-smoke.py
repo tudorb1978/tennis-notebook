@@ -245,6 +245,7 @@ try:
     tap(resource='tab-record')
     tap(resource='recording-mode', scroll=True)
     tap(text='Score, serve & last shot', scroll=True)
+    tap(resource='save-recording', scroll=True)
     wait_for(resource='first-fault')
     assert locate(nodes(), resource='point-winner-0') is None, 'Winner is offered before the serve is recorded'
     tap(resource='skip-service-detail')

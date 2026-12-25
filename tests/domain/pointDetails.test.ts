@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { appendEvent, replayMatch, undoLast } from '../../src/domain/history.ts';
+import type { MatchEvent } from '../../src/domain/history.ts';
+import { noExtras, questionsForPoint, rallyBands } from '../../src/domain/pointDetails.ts';
+import { emptyObservations, recordPoint, summarisePoints } from '../../src/domain/points.ts';
+import type { PointInput } from '../../src/domain/points.ts';
+import { presets } from '../../src/domain/presets.ts';
+import { createScore } from '../../src/domain/scoring.ts';
+import { pointDetailTables } from '../../src/reports/metrics.ts';
+
+const format = presets['fast4-single'];
+const both = { rallyLength: true, errorDirection: true };
+const onlyError = { ...noExtras, errorDirection: true };
+const onlyRally = { ...noExtras, rallyLength: true };
+const miss = { type: 'ending', actor: 0, ending: 'unforced-error', stroke: 'backhand' } as const;
+
+test('Optional questions follow the observed ending, including returns and double faults', () => {
+  assert.deepEqual(questionsForPoint(miss), noExtras);
+  assert.deepEqual(questionsForPoint(miss, both), both);
+  assert.deepEqual(questionsForPoint(miss, onlyRally), onlyRally);
+  assert.deepEqual(questionsForPoint(miss, onlyError), onlyError);
+  assert.deepEqual(questionsForPoint({ ...miss, actor: 1 }, onlyError), noExtras);
+  assert.deepEqual(questionsForPoint({ ...miss, ending: 'forced-error' }, both), onlyRally);
+  assert.deepEqual(questionsForPoint({ type: 'winner-only', winner: 1 }, both), onlyRally);
+  assert.deepEqual(questionsForPoint({ type: 'ace', actor: 0 }, both), noExtras);
+  assert.deepEqual(questionsForPoint({ type: 'double-fault', actor: 0 }, both), onlyError);
+  assert.deepEqual(questionsForPoint({ type: 'double-fault', actor: 1 }, both), noExtras);
+  const observations = { ...emptyObservations(), returnResult: 'error' as const };
+  assert.deepEqual(questionsForPoint({ ...miss, observations }, both), onlyError);
+  assert.deepEqual(questionsForPoint({ ...miss, actor: 1, observations }, both), noExtras);
+});
+
+test('All five shot ranges are exclusive and older estimates and blanks stay outside the win rates', () => {
+  const score = createScore(format, 0);
+  const points = [...rallyBands.map(b => b.key), 'long', 'very-long', null] as const;
+  const { details } = summarisePoints(points.map((rallyLength, i) => recordPoint(score, {
+    type: 'winner-only', winner: i % 2 ? 1 : 0, observations: { ...emptyObservations(), rallyLength },
+  }).point));
+  assert.equal(details.totalPoints, 8);
+  assert.equal(details.recordedRallies, 5);
+  assert.deepEqual(pointDetailTables(details)[0]?.rows, [
+    ['Short (1–4)', 1, 0, '100%'], ['Normal (5–10)', 0, 1, '0%'], ['Long (11–15)', 1, 0, '100%'],
+    ['Very long (16–20)', 0, 1, '0%'], ['Extremely long (21+)', 1, 0, '100%'],
+  ]);
+});
+
+test('Directions count only observed errors by the tracked player and break down by stroke', () => {
+  const score = createScore(format, 0);
+  const inputs: PointInput[] = [
+    { ...miss, observations: { ...emptyObservations(), errorDirection: 'long' } },
+    { ...miss, observations: { ...emptyObservations(), errorDirection: 'wide' } },
+    { type: 'double-fault', actor: 0, observations: { ...emptyObservations(), errorDirection: 'net' } },
+    miss, { ...miss, actor: 1 }, { ...miss, ending: 'forced-error' },
+  ];
+  const { details } = summarisePoints(inputs.map(input => recordPoint(score, input).point));
+  assert.equal(details.ownErrors, 4);
+  assert.equal(details.recordedErrors, 3);
+  assert.deepEqual(pointDetailTables(details)[0]?.rows, [
+    ['Backhand', 1, 1, 0], ['Serve', 0, 0, 1], ['Total', 1, 1, 1],
+  ]);
+  assert.throws(() => recordPoint(score, { ...miss, actor: 1,
+    observations: { ...emptyObservations(), errorDirection: 'long' } }), /your player/);
+});
+
+test('Editing away an unforced error clears the direction, preserves rally length and supports undo', () => {
+  const input: PointInput = { ...miss, observations: { ...emptyObservations(), errorDirection: 'wide', rallyLength: '21-plus' } };
+  const events: MatchEvent[] = [{ type: 'point', id: 'p', input }];
+  const updated = appendEvent(format, 0, events, {
+    type: 'edit-point', id: 'edit', targetId: 'p', input: { ...input, ending: 'forced-error' },
+  });
+  const result = replayMatch(format, 0, updated);
+  assert.equal(result.points[0]?.observations?.errorDirection, null);
+  assert.equal(result.stats.details.recordedErrors, 0);
+  assert.equal(result.stats.details.rallies['21-plus'].lost, 1);
+  assert.equal(replayMatch(format, 0, undoLast(format, 0, updated, 'undo')).stats.details.errors.wide, 1);
+});

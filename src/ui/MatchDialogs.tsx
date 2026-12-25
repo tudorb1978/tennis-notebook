@@ -1,12 +1,13 @@
+import { FinishPoint } from './PointDetails.tsx';
 import { pointWinner } from '../domain/points.ts';
 import { Button, Heading, Notice, Stack, T } from './kit.tsx';
-import { CorrectionForm, FinishForm, MatchDetailsForm, MatchNotesEditor, modeOptions } from './forms.tsx';
+import { CorrectionForm, FinishForm, MatchDetailsForm, MatchNotesEditor, RecordingForm } from './forms.tsx';
 import { PointEditor } from './PointEditor.tsx';
 import type { NotebookController } from '../application/useNotebook.ts';
 
 type DialogState = Pick<NotebookController,
   'record' | 'panel' | 'projection' | 'busy' | 'saveMatchDetails' | 'deleteMatch' | 'saveMatchNotes' |
-  'changeRecordingMode' | 'correctScore' | 'finishMatch' | 'saveWithoutReturn' | 'closePanel' |
+  'finishDetails' | 'changeRecordingMode' | 'correctScore' | 'finishMatch' | 'saveWithoutReturn' | 'closePanel' |
   'selectedEntry' | 'saveSelectedPoint' | 'setGuideOpen' | 'deleteSelectedPoint'>;
 
 export function MatchDialogs({ state }: { state: DialogState }) {
@@ -24,13 +25,9 @@ export function MatchDialogs({ state }: { state: DialogState }) {
     {panel?.kind === 'match-notes' && record && <MatchNotesEditor notes={record.matchNotes ?? ''} busy={busy}
       onSave={notes => void saveMatchNotes(notes)}
     />}
-    {panel?.kind === 'recording-mode' && record && <Stack>
-      <Heading>Recording mode</Heading>
-      {modeOptions.map(({ value, label }) => <Button
-        key={value} selected={record.mode === value} disabled={busy}
-        onPress={() => void changeRecordingMode(value)}
-      >{label}</Button>)}
-    </Stack>}
+    {panel?.kind === 'recording-mode' && record && <RecordingForm record={record} busy={busy} onSave={changeRecordingMode} />}
+    {panel?.kind === 'point-details' && record?.draft.finishing && <FinishPoint
+      record={record} input={record.draft.finishing.input} busy={busy} onFinish={state.finishDetails} />}
     {panel?.kind === 'correct' && record && projection && <CorrectionForm record={record} score={projection.score} busy={busy} onSave={(correction, reason) => void correctScore(correction, reason)} />}
     {panel?.kind === 'finish' && record && <FinishForm record={record} busy={busy} onSave={(kind, player) => void finishMatch(kind, player)} />}
     {panel?.kind === 'return-conflict' && record && <Stack>

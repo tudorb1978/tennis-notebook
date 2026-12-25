@@ -1,3 +1,4 @@
+import { PointDetailTables } from './MatchReportStats.tsx';
 import { useMemo, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import { isMatchDate, localDate, monthsBefore } from '../domain/matchDates.ts';
@@ -86,6 +87,9 @@ export function PlayerPerformance({ players, matches, playerId, event, hasEvents
             </Card>
             <PressurePoints names={[report.name]} stats={[report.stats]} />
             <StatsTable name={report.name} stats={report.stats} />
+            {(report.details.recordedRallies > 0 || report.details.recordedErrors > 0) && <Card>
+              <PointDetailTables name={report.name} details={report.details} />
+            </Card>}
             {report.hasScoreCorrections && <Notice>Some match scores were adjusted. Statistics use recorded observations only.</Notice>}
             {report.noteSummary.map(section => <Card key={section.title} style={{ gap: 7 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>

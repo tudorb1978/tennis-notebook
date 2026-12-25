@@ -1,7 +1,10 @@
+import { rallyBands } from './pointDetails.ts';
+import type { RallyBand } from './pointDetails.ts';
 import type { PointObservations } from './points.ts';
 import type { Side } from './scoring.ts';
 
 export const rallyLengthLabels = {
+  ...Object.fromEntries(rallyBands.map(band => [band.key, `${band.title} rally (${band.range} shots)`])) as Record<RallyBand, string>,
   long: 'Long rally (est. over 15 shots)',
   'very-long': 'Very long rally (est. over 25 shots)',
   legacy: 'Long rally (older tag)',
@@ -43,7 +46,7 @@ export function questionableCallSources(observations?: PointObservations): reado
 }
 
 export function hasPointNotes(observations?: PointObservations) {
-  return Boolean(observations && (observations.notes || observations.disputed || observations.callIncorrect || rallyLengthOf(observations)
+  return Boolean(observations && (observations.notes || observations.errorDirection || observations.disputed || observations.callIncorrect || rallyLengthOf(observations)
     || questionableCallSources(observations).length || observations.playerNotes?.some(notes => notes.length > 0)));
 }
 
@@ -56,7 +59,8 @@ export function validatePointNoteOptions(rallyLength: unknown, calls: unknown, n
   if (callIncorrect !== undefined && typeof callIncorrect !== 'boolean') {
     throw new Error('Invalid incorrect call flag.');
   }
-  if (rallyLength !== undefined && rallyLength !== null && rallyLength !== 'long' && rallyLength !== 'very-long') {
+  if (rallyLength !== undefined && rallyLength !== null && rallyLength !== 'long' && rallyLength !== 'very-long'
+    && !rallyBands.some(band => band.key === rallyLength)) {
     throw new Error('Invalid rally estimate.');
   }
   if (calls !== undefined && !uniqueAllowed(calls, [0, 1, 'official', 'unknown'])) {

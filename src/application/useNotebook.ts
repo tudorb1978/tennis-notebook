@@ -1,3 +1,5 @@
+import { questionsForPoint } from '../domain/pointDetails.ts';
+import type { RecordingExtras } from '../domain/pointDetails.ts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { previewEdit } from '../domain/history.ts';
 import type { EditImpact, MatchEvent } from '../domain/history.ts';
@@ -34,6 +36,7 @@ type PointPanel = 'edit-point' | 'point-notes' | 'delete-point';
 type Panel =
   | { kind: 'return-conflict'; input: PointInput; issue: string }
   | { kind: 'backup-parts'; parts: Backup[] }
+  | { kind: 'point-details' }
   | { kind: 'correct' }
   | { kind: 'finish' }
   | { kind: 'recording-mode' }
@@ -66,7 +69,8 @@ export function useNotebook(dependencies: NotebookDependencies) {
   const [issues, setIssues] = useState<ReadIssue[]>([]);
   const [record, setRecord] = useState<MatchRecord | null>(null);
   const [selectedTab, setTab] = useState<Tab>('record');
-  const [panel, setPanel] = useState<Panel>(null);
+  const [dialog, setPanel] = useState<Panel>(null);
+  const panel: Panel = dialog ?? (screen === 'match' && record?.draft.finishing ? { kind: 'point-details' } : null);
   const [guideOpen, setGuideOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -151,12 +155,23 @@ export function useNotebook(dependencies: NotebookDependencies) {
       else setError(decision.issue);
       return;
     }
-    const event: MatchEvent = {
-      id: dependencies.createId(),
-      type: 'point',
-      recordedAt: dependencies.now(),
-      input: preparePointInput(record, decision.input, projection.score),
-    };
+    const finishing = { input: preparePointInput(record, decision.input, projection.score), recordedAt: dependencies.now() };
+    const questions = questionsForPoint(finishing.input, record.extras);
+    if (record.mode !== 'score' && (questions.rallyLength || questions.errorDirection)) {
+      // Preserve the outcome across a restart, but advance the score only once the recorder finishes.
+      return mutate(m => ({ ...m, draft: { ...m.draft, finishing } }), () => setPanel(null));
+    }
+    return commitPoint(finishing);
+  };
+  const finishDetails = (observations: PointObservations, save: boolean) => {
+    const pending = record?.draft.finishing;
+    if (!pending) return;
+    const finishing = { ...pending, input: { ...pending.input, observations } };
+    if (save) return commitPoint(finishing);
+    return mutate(m => ({ ...m, draft: { ...m.draft, finishing } }));
+  };
+  const commitPoint = (finishing: NonNullable<MatchDraft['finishing']>) => {
+    const event: MatchEvent = { id: dependencies.createId(), type: 'point', input: finishing.input, recordedAt: finishing.recordedAt };
     return addEvent(event, saved => {
       setPanel(null);
       if (saved.firstServer !== null) {
@@ -200,6 +215,13 @@ export function useNotebook(dependencies: NotebookDependencies) {
     if (resume) await addLifecycle({ type: 'resume' });
   };
   const closePanel = () => {
+    if (panel?.kind === 'point-details') {
+      void mutate(m => {
+        const { finishing, ...draft } = m.draft;
+        return { ...m, draft };
+      });
+      return;
+    }
     if (strokeMenuOpen && endingDraft) {
       void selectPointDetail(null);
       return;
@@ -407,10 +429,8 @@ export function useNotebook(dependencies: NotebookDependencies) {
   const saveMatchNotes = (matchNotes: string) => mutate(m => ({ ...m, matchNotes }), () => {
     setPanel(null); setNotice('Match notes saved.');
   });
-  const changeRecordingMode = (mode: RecordingMode) => {
-    if (record?.mode === mode) { setPanel(null); return; }
-    return mutate(m => ({ ...m, mode }), () => setPanel(null));
-  };
+  const changeRecordingMode = (mode: RecordingMode, extras: RecordingExtras) =>
+    mutate(m => ({ ...m, mode, extras }), () => setPanel(null));
   const correctScore = (correction: ScoreCorrection, reason: string) => {
     if (!record) return;
     return addEvent({ id: dependencies.createId(), type: 'correction', correction, reason },
@@ -470,7 +490,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
     saveDraft, recordMissedReturn, skipServiceDetail, skipToLastShot, revisitService, stepBack, showUndo, undo,
     pauseMatch: () => addLifecycle({ type: 'suspend' }), resumeMatch: () => addLifecycle({ type: 'resume' }),
     reloadSavedRecords, retrySave, showMatchDetails, saveMatchDetails, deleteMatch, saveMatchNotes,
-    changeRecordingMode, correctScore, finishMatch, deleteSelectedPoint, importBackup,
+    changeRecordingMode, finishDetails, correctScore, finishMatch, deleteSelectedPoint, importBackup,
     exportMatchPDF, exportPlayerPDF, exportMatchCSV, viewPDF, sharePDF, choosePointWinner, recordShot,
   };
 }

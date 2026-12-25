@@ -1,5 +1,6 @@
+import type { PointDetailStats } from '../domain/pointDetails.ts';
 import { StyleSheet, Text, View } from 'react-native';
-import { countRows, formattedRates, strokeMetrics, strokeRows } from '../reports/metrics.ts';
+import { pointDetailTables, countRows, formattedRates, strokeMetrics, strokeRows } from '../reports/metrics.ts';
 import type { PlayerStats, summarisePoints } from '../domain/points.ts';
 import { pressurePointExplanation, pressurePointRows } from '../reports/report.ts';
 import { SectionTitle } from './ScreenTitle.tsx';
@@ -66,6 +67,26 @@ function ShotTable({ names, players }: { names: PlayerNames; players: readonly [
   </View>;
 }
 
+export function PointDetailTables({ name, details }: { name: string; details: PointDetailStats }) {
+  const c = useTheme();
+  return <>{pointDetailTables(details).map(table => <View key={table.title} style={styles.section}>
+    <T bold>{table.title}</T>
+    <T small muted>{name} · {table.detail}</T>
+    <View style={[styles.frame, { borderColor: c.line }]}>
+      {[[table.label, ...table.columns], ...table.rows].map(([label, ...values], index) => {
+        const header = index === 0;
+        const total = !!table.total && index === table.rows.length;
+        const ink = header ? c.courtInk : c.ink;
+        return <View key={label} style={[styles.row, { backgroundColor: header ? c.court : total ? c.soft : index % 2 ? c.card : c.bg }]}>
+          <T small bold={header || total} style={[styles.metric, { flex: 2.4, color: ink }]}>{label}</T>
+          {values.map((value, i) => <Text key={i} accessibilityLabel={header ? String(value) : `${label}, ${table.columns[i]}: ${value}`}
+            style={[styles.shotCell, { color: ink, fontWeight: header || total ? '700' : '500', alignSelf: 'center' }]}>{value}</Text>)}
+        </View>;
+      })}
+    </View>
+  </View>)}</>;
+}
+
 export function MatchReportStats({ names, stats, title, showPressure = false }: {
   names: PlayerNames;
   stats: ReturnType<typeof summarisePoints>;
@@ -104,6 +125,7 @@ export function MatchReportStats({ names, stats, title, showPressure = false }: 
       Recorded endings {coverage.endings}/{coverage.points} · Recorded strokes {coverage.strokes}/{coverage.endings}
     </T>}
     {coverage.endings > 0 && <T small muted>Aces count as serve winners. Double faults count as unforced serve errors.</T>}
+    <PointDetailTables name={names[0]} details={stats.details} />
     {pressure.length > 0 && <View style={styles.section}>
       <T bold>Pressure points</T>
       <SideBySideTable names={names} rows={pressure} label="Opportunity" />

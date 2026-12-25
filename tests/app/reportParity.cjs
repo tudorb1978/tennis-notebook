@@ -15,6 +15,8 @@ function fixture() {
     const observations = {
       ...emptyDraft().observations, firstServe: i < 23 ? 'in' : 'fault',
       secondServe: i < 23 ? 'unknown' : i === 23 ? 'fault' : 'in',
+      rallyLength: i === 5 || i === 6 ? '5-10' : null,
+      errorDirection: i === 23 ? 'net' : null,
       notes: i === 2 ? 'Aim <deep> & wide' : '',
     };
     const input = i === 0 ? { type: 'ace', actor: 0 } : i === 23 ? { type: 'double-fault', actor: 0 }
@@ -71,6 +73,8 @@ function fixture() {
     await expect(page.getByLabel('Jamie, First serves in: not recorded', { exact: true })).toBeVisible();
     await expect(page.getByTestId('shot-serve-0-winners')).toHaveText('1');
     await expect(page.getByTestId('shot-serve-0-unforcedErrors')).toHaveText('1');
+    await expect(page.getByLabel('Normal (5–10), Win %: 50%', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('Serve, Net: 1', { exact: true })).toBeVisible();
     await page.getByTestId('match-report-points').click();
     const change = page.getByTestId('report-server-change');
     await expect(change).toHaveCount(1);
@@ -85,6 +89,8 @@ function fixture() {
     await expect(page.getByTestId('report-point-4')).toContainText('1–1 15–0');
     await adjustment.scrollIntoViewIfNeeded();
     await page.screenshot({ path: path.join(output, 'score-adjustment.png') });
+    await button('PDF report').click();
+    const summary = await pdf('summary', button(/^Stats summary\./));
     await button('PDF report').click();
     const detailed = await pdf('points', button(/^Point-by-point\./));
     await button('PDF report').click();
@@ -108,6 +114,13 @@ function fixture() {
     const player = await pdf('player', button('Export player PDF'));
     assert.match(player, /Total 20 1 0/);
     assert.match(player, /58% *\(23\/40\)/);
+    for (const text of [summary, detailed, combined, player]) {
+      assert.match(text, /Normal \(5-10\) 1 1 50%/);
+      assert.match(text, /Serve 0 0 1/);
+    }
+    assert.equal(combined.match(/Points by rally length/g)?.length, 2);
+    assert.match(detailed, /Unforced error · In the net/);
+    console.log('PASS Rally outcomes and error locations are included in match, set and player reports');
     console.log('PASS Match, set and player PDFs agree with on-screen statistics for 23/40');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

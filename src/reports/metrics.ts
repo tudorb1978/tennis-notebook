@@ -1,3 +1,5 @@
+import { rallyBands } from '../domain/pointDetails.ts';
+import type { PointDetailStats } from '../domain/pointDetails.ts';
 import { strokes } from '../domain/points.ts';
 import type { PlayerStats, StrokeCounts } from '../domain/points.ts';
 import { strokeNames } from './report.ts';
@@ -57,4 +59,32 @@ export function strokeRows(players: readonly PlayerStats[]) {
     rows.push({ stroke, label: strokeNames[stroke], values });
   }
   return [...rows, { stroke: 'total', label: 'Total', values: totals }];
+}
+
+export function pointDetailTables(stats: PointDetailStats) {
+  const tables: { title: string; detail: string; label: string; columns: string[]; rows: (string | number)[][]; total?: boolean }[] = [];
+  if (stats.recordedRallies) {
+    tables.push({
+      title: 'Points by rally length', label: 'Shots', columns: ['Won', 'Lost', 'Win %'],
+      detail: `Length recorded on ${stats.recordedRallies} of ${stats.totalPoints} points.`,
+      rows: rallyBands.map(({ key, title, range }) => {
+        const { won, lost } = stats.rallies[key];
+        const rate = observedRate(won, won + lost);
+        return [`${title} (${range})`, won, lost, rate ? `${rate.percent}%` : '—'];
+      }),
+    });
+  }
+  if (stats.recordedErrors) {
+    const values = ({ long, wide, net }: PointDetailStats['errors']) => [long, wide, net];
+    const rows = strokes.flatMap(stroke => {
+      const counts = stats.byStroke[stroke];
+      return counts ? [[strokeNames[stroke], ...values(counts)]] : [];
+    });
+    tables.push({
+      title: 'Unforced errors by type', label: 'Stroke', columns: ['Long', 'Wide', 'Net'],
+      detail: `Type recorded on ${stats.recordedErrors} of ${stats.ownErrors} unforced errors.`,
+      rows: [...rows, ['Total', ...values(stats.errors)]], total: true,
+    });
+  }
+  return tables;
 }

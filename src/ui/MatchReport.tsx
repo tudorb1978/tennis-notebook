@@ -96,7 +96,7 @@ export function MatchReport({ record, projection, scoreboard, busy, onExportPDF,
               <T small bold>{title}</T>
               {lines.map(line => <T key={line} small muted>{line}</T>)}
             </View>
-          </React.Fragment>) : <T small muted>Rally, call and player observations will appear here as you add them.</T>}
+          </React.Fragment>) : <T small muted>Call and player observations will appear here. Rally lengths and unforced error types appear in the statistics.</T>}
           {notableCount > 0 && <Button compact icon="chevron-right" onPress={() => switchSection('points', 'notable')}>
             {`View notable points (${notableCount})`}
           </Button>}

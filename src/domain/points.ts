@@ -1,3 +1,5 @@
+import { directionKeys, ownUnforcedError, summarisePointDetails } from './pointDetails.ts';
+import type { ErrorDirection, PointDetailStats } from './pointDetails.ts';
 import { awardPoint, other, pointStakes } from './scoring.ts';
 import type { CurrentStage, MatchScore, PointStake, Side } from './scoring.ts';
 import { validatePointNoteOptions } from './pointNotes.ts';
@@ -18,6 +20,7 @@ export interface PointObservations {
   readonly callIncorrect?: boolean;
   readonly callBy: CallSource | null;
   readonly notes: string;
+  readonly errorDirection?: ErrorDirection | null;
   readonly rallyLength?: RallyLength | null;
   readonly questionableCallsBy?: readonly CallSource[];
   readonly playerNotes?: readonly [readonly PlayerNote[], readonly PlayerNote[]];
@@ -67,12 +70,16 @@ export function validateObservations(obs: PointObservations) {
   if (obs.callBy !== null && obs.callBy !== 0 && obs.callBy !== 1 && !['official', 'unknown'].includes(obs.callBy)) throw new Error('Invalid call attribution.');
   if (typeof obs.notes !== 'string' || obs.notes.length > 2000) throw new Error('Notes must contain at most 2000 characters.');
   if ([obs.longRally, obs.questionableCall, obs.disputed].some(v => typeof v !== 'boolean')) throw new Error('Invalid point tags.');
+  if (obs.errorDirection != null && !directionKeys.includes(obs.errorDirection)) throw new Error('Invalid unforced error direction.');
   validatePointNoteOptions(obs.rallyLength, obs.questionableCallsBy, obs.playerNotes, obs.callIncorrect);
 }
 
 export function validatePointShape(input: PointInput) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Missing point details.');
   if (input.actualServer !== undefined && input.actualServer !== 0 && input.actualServer !== 1) throw new Error('Invalid server for this point.');
+  if (input.observations?.errorDirection != null && !ownUnforcedError(input)) {
+    throw new Error('Only your player’s unforced errors can have a direction.');
+  }
   if (input.type === 'winner-only') {
     if (input.winner !== 0 && input.winner !== 1) throw new Error('Invalid point winner.');
     return;
@@ -133,6 +140,7 @@ export interface PlayerStats {
 
 export function summarisePoints(points: readonly RecordedPoint[]): {
   players: readonly [PlayerStats, PlayerStats];
+  details: PointDetailStats;
   coverage: { points: number; endings: number; strokes: number };
 } {
   function empty(): PlayerStats {
@@ -169,5 +177,5 @@ export function summarisePoints(points: readonly RecordedPoint[]): {
     else if (point.ending === 'unforced-error' || point.ending === 'double-fault') stats.byStroke[point.stroke].unforcedErrors++;
     else if (point.ending === 'forced-error') stats.byStroke[point.stroke].forcedErrors++;
   }
-  return { players, coverage };
+  return { players, coverage, details: summarisePointDetails(points) };
 }

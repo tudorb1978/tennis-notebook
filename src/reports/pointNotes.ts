@@ -1,3 +1,4 @@
+import { errorDirections } from '../domain/pointDetails.ts';
 import { playerNoteGroups, playerNoteLabels, playerNotes, questionableCallSources, rallyLengthLabels, rallyLengthOf } from '../domain/pointNotes.ts';
 import type { CallSource, PlayerNote } from '../domain/pointNotes.ts';
 import type { PointObservations, RecordedPoint } from '../domain/points.ts';
@@ -16,6 +17,7 @@ export function pointNoteDetails(observations: PointObservations | undefined, na
   const labels: PointNoteDetail[] = [];
   const rally = rallyLengthOf(observations);
   if (rally) labels.push({ text: rallyLengthLabels[rally], tone: 'rally' });
+  if (observations.errorDirection) labels.push({ text: `Unforced error · ${errorDirections[observations.errorDirection]}`, tone: 'neutral' });
   for (const source of questionableCallSources(observations)) {
     labels.push({ text: `Questionable call by ${callSourceLabel(source, names)}`, tone: 'neutral' });
   }
@@ -50,7 +52,8 @@ export function pointNoteSummary(points: readonly RecordedPoint[], names: readon
   const mindset = names.map(() => Object.fromEntries(playerNotes.map(note => [note, 0])) as Record<PlayerNote, number>) as [Record<PlayerNote, number>, Record<PlayerNote, number>];
   for (const { observations } of points) {
     const rally = rallyLengthOf(observations);
-    if (rally) rallies[rally]++;
+    // New estimates appear in the win/loss table. Keep earlier estimates separate.
+    if (rally === 'long' || rally === 'very-long' || rally === 'legacy') rallies[rally]++;
     for (const source of questionableCallSources(observations)) callTallies['Questionable calls'][source]++;
     if (observations?.disputed) callTallies['Disputed calls'][observations.callBy ?? 'unknown']++;
     if (observations?.callIncorrect) callTallies['Incorrect calls'][observations.callBy ?? 'unknown']++;

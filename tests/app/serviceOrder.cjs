@@ -53,7 +53,7 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     await expect(page.getByLabel('Jamie, Break points · Own chances: 0 won · 1 lost',{exact:true})).toBeVisible();
     await expect(page.getByLabel('Alex, Break points · Faced: 1 saved · 0 lost',{exact:true})).toBeVisible();
     await page.getByTestId('tab-record').click();
-    await page.getByTestId('recording-mode').click();await button('Score').click();await serviceStatus('Alex',false);
+    await page.getByTestId('recording-mode').click();await button('Score').click();await button('Save settings').click();await serviceStatus('Alex',false);
     await correction([3,2],[0,3],'Jamie','Alex');
     await serviceStatus('Jamie',false);
     await pickWinner(1);

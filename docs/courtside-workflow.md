@@ -18,6 +18,13 @@ Remember useful defaults and offer a rematch shortcut that copies relevant setup
 | Score & last shot | Point winner, final-shot outcome, and stroke | The basic paper chart workflow |
 | Score, serve & last shot | Serve attempts, optional return details, and point ending with stroke | More detailed performance analysis |
 
+In either last-shot mode, **Ask after the point** offers two optional checkboxes. Both start off for a new event. Adding another match to an event carries forward the last match’s choices. During play, open **Recording** to change them and tap **Save settings**.
+
+- **Rally length** uses five estimated shot counts. Short is 1–4, normal is 5–10, long is 11–15, very long is 16–20 and extremely long is 21 or more. The prompt skips aces, double faults and missed returns.
+- **Unforced error type** records long, wide or in the net for your player only, including unforced missed returns and double faults.
+
+Answering the last applicable question saves the point. You can also save with partial details or none at all. An unanswered question stays blank. Back lets you change the ending. The point’s Notes button lets you add or clear details later. Reports show wins and losses by rally length and unforced errors by stroke and direction. Older estimates retain their original labels separately.
+
 Allow the observer to change depth during a match. Previously unrecorded information remains unknown, and reports show how much of the match each statistic covers.
 
 ## Recording a point

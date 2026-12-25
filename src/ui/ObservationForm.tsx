@@ -1,10 +1,12 @@
+import { ownUnforcedError } from '../domain/pointDetails.ts';
+import { PointDetailChoices } from './PointDetails.tsx';
 import React, { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { emptyObservations } from '../domain/points.ts';
 import type { PointInput, PointObservations } from '../domain/points.ts';
 import type { Side } from '../domain/scoring.ts';
-import { playerNoteGroups, playerNoteLabels, questionableCallSources, rallyLengthLabels, rallyLengthOf } from '../domain/pointNotes.ts';
+import { playerNoteGroups, playerNoteLabels, questionableCallSources } from '../domain/pointNotes.ts';
 import type { PlayerNote } from '../domain/pointNotes.ts';
 import { Button, Card, Choices, Content, Divider, Heading, playerBadgeColors, Row, Stack, T, Toggle, useLayout, useTheme } from './kit.tsx';
 import { revealFocusedInput, useKeyboardReveal } from './keyboard.ts';
@@ -94,7 +96,6 @@ export function PointNotesEditor({ input, names, busy, errorBlock, onSave }: {
     notes[side] = checked ? [...notes[side], note] : notes[side].filter(value => value !== note);
     return { ...previous, playerNotes: notes };
   });
-  const rally = rallyLengthOf(observations);
   const legacyCalls = observations.callIncorrect === undefined ? questionableCallSources(observations) : [];
   const source = observations.callIncorrect !== undefined || observations.disputed
     ? observations.callBy : legacyCalls.length === 1 ? legacyCalls[0] : null;
@@ -122,21 +123,8 @@ export function PointNotesEditor({ input, names, busy, errorBlock, onSave }: {
       <T small muted>Choose any that apply. Tap again to clear.</T>
     </View>
     <PointNotesField value={observations.notes} onChange={notes => set('notes', notes)} />
-    <Card style={{ padding: 12, gap: 9 }}>
-      <NoteSectionTitle icon="court" title="Rally length" />
-      <Row style={{ alignItems: 'stretch' }}>
-        {(['long', 'very-long'] as const).map(length => {
-          const selected = rally === length;
-          return <Button key={length} toggle selected={selected} label={rallyLengthLabels[length]} disabled={busy}
-            style={{ flex: 1, minWidth: 0, paddingHorizontal: 4, alignItems: 'center', gap: 2 }}
-            onPress={() => set('rallyLength', selected ? null : length)}>
-            <T small bold style={{ color: selected ? c.on : c.ink }}>{length === 'long' ? 'Long rally' : 'Very long rally'}</T>
-            <T small style={{ color: selected ? c.on : c.sub }}>Over {length === 'long' ? 15 : 25} shots</T>
-          </Button>;
-        })}
-      </Row>
-      {rally === 'legacy' && <T small muted>Previously marked as a long rally. Choose an estimate if you remember the length.</T>}
-    </Card>
+    <PointDetailChoices questions={{ rallyLength: true, errorDirection: ownUnforcedError(input) }}
+      observations={observations} busy={busy} onChange={setObservations} />
     <Card style={{ padding: 12, gap: 9 }}>
       <NoteSectionTitle icon="flag" title="Questionable or disputed call" />
       <View style={{ gap: 6 }}>

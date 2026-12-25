@@ -1,3 +1,4 @@
+import type { RecordingExtras } from '../domain/pointDetails.ts';
 import { activeProjection } from '../storage/validateHistory.ts';
 import { prepareAppend, undoLast } from '../domain/history.ts';
 import type { MatchEvent, MatchProjection } from '../domain/history.ts';
@@ -24,6 +25,7 @@ export interface SetupValues extends MatchDetails {
   opponent: string;
   preset: PresetId;
   mode: RecordingMode;
+  extras?: RecordingExtras;
 }
 export interface CommandRuntime {
   id(): string;
@@ -66,7 +68,7 @@ export function createMatch(values: SetupValues, players: readonly PlayerProfile
     schemaVersion: 1, id: runtime.id(), revision: 0, createdAt: now, updatedAt: now, timingStartedAt: null,
     players: [{ id: ownerId, name }, { id: null, name: values.opponent.trim() }], ...details, ...(eventId ? { eventId } : {}),
     format: setupFormat(values.preset, setupEvent),
-    firstServer: null, mode: values.mode, events: [], draft: emptyDraft(),
+    firstServer: null, mode: values.mode, ...(values.extras && { extras: values.extras }), events: [], draft: emptyDraft(),
   };
   return { match, newPlayer };
 }

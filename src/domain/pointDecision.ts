@@ -1,3 +1,4 @@
+import { ownUnforcedError } from './pointDetails.ts';
 import { doubleFaultObservations, emptyObservations, pointWinner } from './points.ts';
 import type { PointInput, PointObservations } from './points.ts';
 import { other } from './scoring.ts';
@@ -28,6 +29,10 @@ type Decision = { input: PointInput } | { issue: string; clearReturn?: boolean }
 
 // Validate new decisions at the write boundary. Historical replay keeps its original meaning.
 export function decidePoint(input: PointInput, server: Side): Decision {
+  // Editing the point can move an error to the opponent or replace it with a winner.
+  if (input.observations?.errorDirection && !ownUnforcedError(input)) {
+    input = { ...input, observations: { ...input.observations, errorDirection: null } };
+  }
   const obs = input.observations ?? emptyObservations();
   const returned = obs.returnResult !== 'unknown' || obs.returnStroke !== 'unknown';
   const inServe = obs.firstServe === 'in' || obs.secondServe === 'in';

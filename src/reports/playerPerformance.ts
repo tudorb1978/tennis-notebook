@@ -7,12 +7,13 @@ export function playerPerformance(matches: readonly MatchRecord[], name: string,
   const projections = matches.filter(match => match.firstServer !== null)
     .map(match => replayMatch(match.format, match.firstServer, match.events));
   const points = projections.flatMap(match => match.points);
+  const { players, details } = summarisePoints(points);
   const wins = projections.filter(match => match.score.winner === 0).length;
   const losses = projections.filter(match => match.score.winner === 1).length;
   return {
     name, scope, matchCount: projections.length, pointCount: points.length,
     wins, losses, undecided: projections.length - wins - losses,
-    stats: summarisePoints(points).players[0],
+    stats: players[0], details,
     noteSummary: pointNoteSummary(points, [name, 'Opponents']),
     hasScoreCorrections: projections.some(match => match.hasScoreCorrections),
   };

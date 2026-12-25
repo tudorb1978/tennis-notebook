@@ -1,5 +1,7 @@
+import { noExtras } from '../domain/pointDetails.ts';
+import type { RecordingExtras } from '../domain/pointDetails.ts';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { isMatchDate, localDate } from '../domain/matchDates.ts';
 import { describeFormat } from '../domain/formatDescription.ts';
 import { matchDetailsFrom, scoreAdjustment, setupFormat } from '../application/matchCommands.ts';
@@ -117,6 +119,49 @@ function SetupOption({ testID, title, detail, selected, disabled, onPress }: {
   </Button>;
 }
 
+function RecordingOptions({ mode, extras = noExtras, busy, onMode, onExtras }: {
+  mode: RecordingMode; extras?: RecordingExtras | undefined; busy: boolean;
+  onMode: (mode: RecordingMode) => void; onExtras: (extras: RecordingExtras) => void;
+}) {
+  const c = useTheme();
+  const options = [
+    ['rallyLength', 'Rally length', 'Estimate the number of shots.'],
+    ['errorDirection', 'Unforced error type', 'Long, wide or in the net for your player.'],
+  ] as const;
+  return <View style={{ gap: 7 }}>
+    {modeOptions.map(({ value, label }) => <SetupOption key={value} testID={`recording-depth-${value}`} title={label} detail={modeDetails[value]}
+      selected={mode === value} disabled={busy} onPress={() => onMode(value)} />)}
+    {mode !== 'score' && <View style={{ gap: 4, marginTop: 6 }}>
+      <T small bold>Ask after the point</T>
+      {options.map(([key, title, detail]) => <Pressable key={key} accessibilityRole="checkbox" accessibilityLabel={title}
+        accessibilityState={{ checked: extras[key], disabled: busy }} disabled={busy} testID={`extra-${key}`}
+        onPress={() => onExtras({ ...extras, [key]: !extras[key] })}
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', minHeight: 54, paddingHorizontal: 10, gap: 12, borderRadius: 10,
+          backgroundColor: pressed || extras[key] ? c.soft : c.card })}>
+        <View style={{ height: 22, width: 22, borderRadius: 6, backgroundColor: extras[key] ? c.accent : c.card,
+          borderColor: extras[key] ? c.accent : c.sub, borderWidth: 1, alignItems: 'center', justifyContent: 'center' }}>
+          {extras[key] && <Icon name="check" size={16} color={c.on} />}
+        </View>
+        <View style={{ flex: 1, paddingVertical: 5 }}>
+          <T small bold>{title}</T><T small muted>{detail}</T>
+        </View>
+      </Pressable>)}
+    </View>}
+  </View>;
+}
+
+export function RecordingForm({ record, busy, onSave }: {
+  record: MatchRecord; busy: boolean; onSave: (mode: RecordingMode, extras: RecordingExtras) => void;
+}) {
+  const [mode, setMode] = useState(record.mode);
+  const [extras, setExtras] = useState(record.extras ?? noExtras);
+  return <Stack>
+    <Heading>Recording mode</Heading>
+    <RecordingOptions mode={mode} extras={extras} busy={busy} onMode={setMode} onExtras={setExtras} />
+    <Button primary testID="save-recording" disabled={busy} onPress={() => onSave(mode, extras)}>Save settings</Button>
+  </Stack>;
+}
+
 export function SetupForm({ players, event, preferredPlayerId, busy, onSave }: {
   players: PlayerProfile[];
   event: MatchGroup | null;
@@ -129,7 +174,7 @@ export function SetupForm({ players, event, preferredPlayerId, busy, onSave }: {
     playerId: preferredPlayerId ?? event?.latest.players[0].id ?? players[0]?.id ?? '',
     playerName: '', opponent: '',
     preset: setupFormats.find(format => format.id === event?.latest.format.id)?.id ?? 'fast4-single',
-    mode: event?.latest.mode ?? 'endings',
+    mode: event?.latest.mode ?? 'endings', extras: event?.latest.extras ?? noExtras,
     date: localDate(), group: event?.name ?? '', round: '', venue: event?.latest.venue ?? '',
     surface: event?.latest.surface ?? '', courtSetting: event?.latest.courtSetting ?? '', conditions: event?.latest.conditions ?? '',
   }));
@@ -180,10 +225,8 @@ export function SetupForm({ players, event, preferredPlayerId, busy, onSave }: {
     </Card>
     <Card>
       <SectionTitle icon="sliders" title="Recording depth" />
-      <View style={{ gap: 7 }}>
-        {modeOptions.map(({ value, label }) => <SetupOption key={value} testID={`recording-depth-${value}`} title={label} detail={modeDetails[value]}
-          selected={values.mode === value} disabled={busy} onPress={() => update('mode', value)} />)}
-      </View>
+      <RecordingOptions mode={values.mode} extras={values.extras} busy={busy}
+        onMode={value => update('mode', value)} onExtras={value => update('extras', value)} />
     </Card>
     <Button primary icon="check" style={{ minHeight: 56 }} testID="save-match" disabled={busy} onPress={save}>{busy ? 'Saving…' : 'Save match'}</Button>
   </Stack>;

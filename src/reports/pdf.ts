@@ -1,7 +1,8 @@
+import type { PointDetailStats } from '../domain/pointDetails.ts';
 import { PDFDocument, rgb } from 'pdf-lib';
 import type { PDFPage } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
-import { countRows, formattedRates, strokeMetrics, strokeRows, strokeValues } from './metrics.ts';
+import { pointDetailTables, countRows, formattedRates, strokeMetrics, strokeRows, strokeValues } from './metrics.ts';
 import type { PlayerStats } from '../domain/points.ts';
 import { pointNoteSummary } from './pointNotes.ts';
 import { buildPointByPoint } from './pointByPoint.ts';
@@ -30,6 +31,7 @@ interface ReportWriter {
   playerTable: (name: string, stats: PlayerStats) => void;
   statsTable: (title: string, names: readonly [string, string], stats: readonly [PlayerStats, PlayerStats]) => void;
   strokeTable: (names: readonly [string, string], stats: readonly [PlayerStats, PlayerStats], title?: string) => void;
+  pointDetails: (name: string, stats: PointDetailStats) => void;
   pressurePoints: (names: readonly string[], stats: readonly PlayerStats[]) => void;
   matchNotes: (notes: string) => void;
   notesSummary: (summary: ReturnType<typeof pointNoteSummary>) => void;
@@ -283,6 +285,11 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
     const labels = strokeMetrics.map(metric => metric.fullLabel.replace(' ', '\n'));
     groupedTable(title, 'Stroke', names, labels, rows, { total: true });
   }
+  function pointDetails(name: string, stats: PointDetailStats) {
+    for (const table of pointDetailTables(stats)) {
+      groupedTable(table.title, table.label, [name], table.columns, table.rows, { detail: table.detail, total: !!table.total });
+    }
+  }
   function pressurePoints(names: readonly string[], stats: readonly PlayerStats[]) {
     const data = pressurePointGroups(stats);
     if (!data.length) return;
@@ -421,7 +428,7 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
   doc.setCreator('tennis-notebook');
   doc.setProducer('tennis-notebook');
   newPage();
-  render({ group, summary, playerTable, statsTable, strokeTable, pressurePoints, matchNotes, notesSummary, pointTable });
+  render({ group, summary, playerTable, statsTable, strokeTable, pointDetails, pressurePoints, matchNotes, notesSummary, pointTable });
   for (const [index, item] of doc.getPages().entries()) {
     const number = `Page ${index + 1} of ${doc.getPageCount()}`;
     rule(item, 39);
@@ -438,7 +445,7 @@ const reportKinds: Record<MatchPDFVariant, string> = {
 
 export function createMatchPDF(record: MatchRecord, assets: ReportAssets, variant: MatchPDFVariant = 'combined'): Promise<Uint8Array> {
   const title = `${record.players[0].name} vs ${record.players[1].name}`;
-  return createReportPDF(title, reportKinds[variant], assets, ({ group, summary, statsTable, strokeTable, pressurePoints, matchNotes, notesSummary, pointTable }) => {
+  return createReportPDF(title, reportKinds[variant], assets, ({ group, summary, statsTable, strokeTable, pointDetails, pressurePoints, matchNotes, notesSummary, pointTable }) => {
     const projection = replayMatchForReport(record);
     const { score, stats, points, timing } = projection;
     const names = [record.players[0].name, record.players[1].name] as const;
@@ -456,6 +463,7 @@ export function createMatchPDF(record: MatchRecord, assets: ReportAssets, varian
         'caption', 8,
       ]]);
       pressurePoints(names, stats.players);
+      pointDetails(names[0], stats.details);
       const notes = record.matchNotes?.trim();
       if (notes) matchNotes(notes);
       if (variant === 'combined') notesSummary(pointNoteSummary(points, names));
@@ -484,19 +492,21 @@ export function createMatchPDF(record: MatchRecord, assets: ReportAssets, varian
         if (stage.stats.coverage.endings > 0) {
           strokeTable(names, stage.stats.players, `${stage.title} shot breakdown`);
         }
+        pointDetails(names[0], stage.stats.details);
       }
     }
   });
 }
 
 export function createPlayerPerformancePDF(report: PlayerPerformanceReport, assets: ReportAssets): Promise<Uint8Array> {
-  return createReportPDF(`Player performance · ${report.name}`, 'PLAYER PERFORMANCE', assets, ({ group, summary, playerTable, pressurePoints, notesSummary }) => {
+  return createReportPDF(`Player performance · ${report.name}`, 'PLAYER PERFORMANCE', assets, ({ group, summary, playerTable, pointDetails, pressurePoints, notesSummary }) => {
     group([[report.name, 'title', 5], [report.scope, 'body', 14]]);
     const [volume, result] = performanceCountLabels(report);
     summary(volume, [result]);
     playerTable('Stroke breakdown', report.stats);
     if (report.hasScoreCorrections) group([['Some match scores were adjusted. Statistics use recorded observations only.', 'caption', 10]]);
     pressurePoints([report.name], [report.stats]);
+    pointDetails(report.name, report.details);
     notesSummary(report.noteSummary);
   });
 }

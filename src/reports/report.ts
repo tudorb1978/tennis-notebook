@@ -1,3 +1,4 @@
+import { errorDirections } from '../domain/pointDetails.ts';
 import { replayMatch } from '../domain/history.ts';
 import type { MatchProjection, MatchTiming } from '../domain/history.ts';
 import type { PlayerStats, RecordedPoint } from '../domain/points.ts';
@@ -92,16 +93,16 @@ export function reportCSV(record: MatchRecord): string {
   const names = [record.players[0].name, record.players[1].name] as const;
   const name = (side: Side | null) => side === null ? '' : record.players[side].name;
   // Preserve the original raw Points before column and append its tennis equivalent.
-  const rows: unknown[][] = [['Point', 'Date', 'Group', 'Stage', 'Games before', 'Points before', 'Server', 'Winner', 'Ending player', 'Ending', 'Stroke', 'First serve', 'Second serve', 'Return stroke', 'Return result', 'Long rally', 'Questionable call', 'Disputed', 'Call by', 'Notes', 'Rally length estimate', 'Questionable call by', 'Tracked player observations', 'Opponent observations', 'Incorrect call', 'Tennis score before']];
+  const rows: unknown[][] = [['Point', 'Date', 'Group', 'Stage', 'Games before', 'Points before', 'Server', 'Winner', 'Ending player', 'Ending', 'Stroke', 'First serve', 'Second serve', 'Return stroke', 'Return result', 'Long rally', 'Questionable call', 'Disputed', 'Call by', 'Notes', 'Rally length estimate', 'Questionable call by', 'Tracked player observations', 'Opponent observations', 'Incorrect call', 'Tennis score before', 'Unforced error type']];
   pointEntries.forEach(({ point: p }, index) => {
     const obs = p.observations;
     const rally = rallyLengthOf(obs);
     const calls = questionableCallSources(obs);
-    rows.push([index + 1, record.date, record.group, p.context.stage + 1, p.context.games.join('-'), p.context.points.join('-'), name(p.server), name(p.winner), name(p.actor), endingNames[p.ending], p.stroke ? strokeNames[p.stroke] : '', obs?.firstServe, obs?.secondServe, obs?.returnStroke, obs?.returnResult, obs ? rally !== null : undefined, obs ? calls.length > 0 : undefined, obs?.disputed, typeof obs?.callBy === 'number' ? name(obs.callBy) : obs?.callBy, obs?.notes,
+    rows.push([index + 1, record.date, record.group, p.context.stage + 1, p.context.games.join('-'), p.context.points.join('-'), name(p.server), name(p.winner), name(p.actor), endingNames[p.ending], p.stroke ? strokeNames[p.stroke] : '', obs?.firstServe, obs?.secondServe, obs?.returnStroke, obs?.returnResult, obs ? !!rally && rally !== 'under-5' && rally !== '5-10' : undefined, obs ? calls.length > 0 : undefined, obs?.disputed, typeof obs?.callBy === 'number' ? name(obs.callBy) : obs?.callBy, obs?.notes,
       rally ? rallyLengthLabels[rally] : '',
       calls.map(source => callSourceLabel(source, names)).join(' | '),
       ...([0, 1] as const).map(side => obs?.playerNotes?.[side].map(note => playerNoteLabels[note]).join(' | ')),
-      obs?.callIncorrect, stagePointLabels(p.context).join('–'),
+      obs?.callIncorrect, stagePointLabels(p.context).join('–'), obs?.errorDirection ? errorDirections[obs.errorDirection] : '',
     ]);
   });
   return rows.map(row => row.map(csvCell).join(',')).join('\r\n');

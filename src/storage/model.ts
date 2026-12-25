@@ -2,8 +2,9 @@ import { activeProjection, validateHistory } from './validateHistory.ts';
 import { checkBackupSize, maxRecordsPerPart, utf8Size } from './backup.ts';
 import type { BackupPartInfo } from './backup.ts';
 import type { MatchEvent } from '../domain/history.ts';
-import { emptyObservations, validateObservations } from '../domain/points.ts';
-import type { PointObservations } from '../domain/points.ts';
+import { emptyObservations, validateObservations, validatePointShape } from '../domain/points.ts';
+import type { RecordingExtras } from '../domain/pointDetails.ts';
+import type { PointInput, PointObservations } from '../domain/points.ts';
 import { validateFormat } from '../domain/scoring.ts';
 import type { MatchFormat, Side } from '../domain/scoring.ts';
 import { isMatchDate } from '../domain/matchDates.ts';
@@ -15,7 +16,13 @@ export interface PlayerSnapshot { id: string | null; name: string }
 export type RecordingMode = 'score' | 'endings' | 'detailed';
 export const matchNotesMaxLength = 4000;
 export interface PendingEnding { actor: Side; ending: 'winner' | 'unforced-error' | 'forced-error' }
-export interface MatchDraft { observations: PointObservations; pending: PendingEnding | { winner: Side } | null; actualServer?: Side | null; serveStep?: StoredServeEntryStep }
+export interface MatchDraft {
+  observations: PointObservations;
+  pending: PendingEnding | { winner: Side } | null;
+  actualServer?: Side | null;
+  serveStep?: StoredServeEntryStep;
+  finishing?: { input: PointInput; recordedAt: string };
+}
 interface MatchDetails {
   schemaVersion: 1;
   id: string;
@@ -34,6 +41,7 @@ interface MatchDetails {
   matchNotes?: string;
   format: MatchFormat;
   mode: RecordingMode;
+  extras?: RecordingExtras;
   serverOrderSwitched?: boolean;
   confirmedServerFor?: string;
   events: readonly MatchEvent[];
@@ -73,6 +81,10 @@ export function validateMatch(value: unknown, purpose: 'read' | 'active' = 'read
     throw new Error('Invalid court setting.');
   }
   if (!['score', 'endings', 'detailed'].includes(value.mode as string)) throw new Error('Invalid recording mode.');
+  if (value.extras !== undefined) {
+    object(value.extras);
+    if (typeof value.extras.rallyLength !== 'boolean' || typeof value.extras.errorDirection !== 'boolean') throw new Error('Invalid recording options.');
+  }
   if (value.serverOrderSwitched !== undefined && typeof value.serverOrderSwitched !== 'boolean') {
     throw new Error('Invalid service order setting.');
   }
@@ -94,6 +106,14 @@ export function validateMatch(value: unknown, purpose: 'read' | 'active' = 'read
     }
   }
   const match = value as unknown as MatchRecord;
+  if (value.draft.finishing !== undefined) {
+    object(value.draft.finishing);
+    const { input, recordedAt } = match.draft.finishing!;
+    timestamp(recordedAt);
+    validatePointShape(input);
+    if (input.observations) validateObservations(input.observations);
+    if (match.firstServer === null || match.mode === 'score') throw new Error('Invalid pending point details.');
+  }
   const obs = match.draft.observations;
   if (obs.secondServe !== 'unknown' && obs.firstServe !== 'fault') throw new Error('Inconsistent draft serve observations.');
   validateObservations(obs);

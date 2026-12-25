@@ -21,7 +21,7 @@ export function NotebookDialogs({ state, errorBlock }: { state: NotebookControll
   } = state;
   const modalScroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   useKeyboardReveal(modalScroll, (panel !== null || guideOpen || strokeMenuOpen) && panel?.kind !== 'point-notes');
-  const closeLabel = strokeMenuOpen ? 'Close' : panel?.kind === 'backup-parts' ? 'Back'
+  const closeLabel = strokeMenuOpen ? 'Close' : panel?.kind === 'backup-parts' || panel?.kind === 'point-details' ? 'Back'
     : panel?.kind === 'settings' || panel?.kind === 'pdf-ready' ? 'Done' : 'Cancel';
   const close = () => {
     if (guideOpen) setGuideOpen(false);
@@ -39,7 +39,7 @@ export function NotebookDialogs({ state, errorBlock }: { state: NotebookControll
             <Content><OutcomeGuide onClose={close} /></Content>
           </ScrollView> : <Row style={{ paddingHorizontal: 12, justifyContent: 'flex-end', borderBottomWidth: 1,
             borderColor: c.line, backgroundColor: c.card }}>
-            <Button quiet compact icon="close" disabled={busy} onPress={closePanel}>{closeLabel}</Button>
+            <Button quiet compact icon={closeLabel === 'Back' ? 'chevron-left' : 'close'} disabled={busy} onPress={closePanel}>{closeLabel}</Button>
           </Row>}
           {panel?.kind === 'point-notes' && selectedEntry && record && !guideOpen ? <PointNotesEditor
             key={selectedEntry.id} input={selectedEntry.input} names={[record.players[0].name, record.players[1].name]}
