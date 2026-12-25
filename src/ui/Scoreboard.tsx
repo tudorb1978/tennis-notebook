@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Text, View, useWindowDimensions } from 'react-native';
 import type { MatchTiming } from '../domain/history.ts';
 import { pointLabels, pointStakes } from '../domain/scoring.ts';
 import type { MatchScore, PointStake, Side } from '../domain/scoring.ts';
 import { currentServer, persistentServerOrder } from '../application/matchCommands.ts';
 import { setTieBreakLabel } from '../reports/report.ts';
 import type { MatchRecord } from '../storage/model.ts';
+import { Icon } from './Icon.tsx';
 import { CourtLines } from './CourtLines.tsx';
 import { Button, Card, PlayerBadge, playerBadgeColors, T, useTheme } from './kit.tsx';
 import { PointSavedConfirmation } from './PointSavedConfirmation.tsx';
@@ -33,12 +34,13 @@ function MatchClock({ playingMs, runningSinceMs }: { playingMs: number; runningS
   </Text>;
 }
 
-export function Scoreboard({ record, score, timing, toggleServer, correctScore, showPointStakes, reportView, busy, savedPoint, onSavedPointDone }: {
+export function Scoreboard({ record, score, timing, toggleServer, correctScore, onPause, showPointStakes, reportView, busy, savedPoint, onSavedPointDone }: {
   record: MatchRecord;
   score: MatchScore;
   timing: MatchTiming | null;
   toggleServer: (() => void) | undefined;
   correctScore: (() => void) | undefined;
+  onPause?: (() => void) | undefined;
   showPointStakes: boolean;
   reportView: boolean;
   busy: boolean;
@@ -46,6 +48,8 @@ export function Scoreboard({ record, score, timing, toggleServer, correctScore, 
   onSavedPointDone: (id: string) => void;
 }) {
   type Column = { label: string; values: readonly [string, string]; large: boolean; tieBreak?: { label: string; winner: Side } };
+  const { width, fontScale } = useWindowDimensions();
+  const showControlIcons = width >= 375 && fontScale <= 1.1;
   const c = useTheme(); const columns: Column[] = [];
   for (const [i, result] of score.completedStages.entries()) {
     const label = reportView ? setTieBreakLabel(result) : '';
@@ -69,18 +73,23 @@ export function Scoreboard({ record, score, timing, toggleServer, correctScore, 
     : score.winner !== null
       ? `${record.players[score.winner].name} wins${score.status === 'retired' ? ' by retirement' : ''}`
       : score.status === 'abandoned' ? 'Abandoned · no winner' : score.status === 'suspended' ? 'Match paused' : 'In progress';
-  const scoreWidth = (col: Column) => col.large ? 50 : col.tieBreak ? Math.max(35, 14 + col.tieBreak.label.length * 6) : 35;
+  const scoreWidth = (col: Column) => col.large ? 51 : col.tieBreak ? Math.max(35, 14 + col.tieBreak.label.length * 6) : 35;
   const row = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 5 };
 
-  return <Card style={{ backgroundColor: c.court, borderColor: c.courtLine, paddingHorizontal: 13, paddingVertical: 8, gap: 3, overflow: 'hidden' }}>
-    <CourtLines centered opacity={0.46} />
+  return <Card style={{ backgroundColor: c.court, borderColor: c.courtLine, paddingHorizontal: 12, paddingTop: 10, paddingBottom: onPause ? 0 : 8, gap: 4, overflow: 'hidden' }}>
+    <CourtLines centered opacity={0.34} />
     <View style={{ ...row, alignItems: reportView ? 'flex-start' : 'center', gap: 12 }}>
       <Text numberOfLines={reportView ? 3 : 1} style={{ color: c.courtInk, flex: 1, minWidth: 0, fontSize: 13, fontWeight: '600', lineHeight: 19 }}>
         {record.group || 'Singles'}
       </Text>
-      {timing && timing.playingMs !== null && <MatchClock playingMs={timing.playingMs} runningSinceMs={timing.runningSinceMs} />}
+      {timing && timing.playingMs !== null && <View style={row}>
+        <Icon name="clock" size={14} color={c.courtSub} />
+        <MatchClock playingMs={timing.playingMs} runningSinceMs={timing.runningSinceMs} />
+      </View>}
     </View>
-    <View style={{ ...row, justifyContent: 'flex-end' }}>
+    <View style={{ ...row, justifyContent: 'flex-end', borderTopWidth: 1, borderColor: c.courtLine, paddingTop: 5 }}>
+      {serving !== null && <Text numberOfLines={2} style={{ color: overridden ? c.highlight : c.courtSub, fontWeight: '600',
+        fontSize: 12, lineHeight: 16, flex: 1, minWidth: 0 }}>{status}</Text>}
       {columns.map((col, i) => <Text key={i} style={{
         width: scoreWidth(col), textAlign: 'center', color: col.large ? c.lime : c.courtSub, fontSize: 11,
         fontWeight: col.large ? '700' : '500',
@@ -90,7 +99,9 @@ export function Scoreboard({ record, score, timing, toggleServer, correctScore, 
       const { backgroundColor, ink } = playerBadgeColors(c, side);
       return <View key={side} style={row}>
       <View style={{ ...row, flex: 1, minWidth: 0, paddingRight: 4 }}>
-        <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: serving === side ? backgroundColor : 'transparent' }} />
+        {serving !== null && <View style={{ width: 16 }}>
+        {serving === side && <Icon name="ball" size={16} color={backgroundColor} />}
+      </View>}
         <PlayerBadge side={side} numberOfLines={2} style={{ alignSelf: 'center' }}>{record.players[side].name}</PlayerBadge>
       </View>
       {columns.map((col, i) => {
@@ -100,7 +111,7 @@ export function Scoreboard({ record, score, timing, toggleServer, correctScore, 
           backgroundColor: col.large ? backgroundColor : 'transparent',
         }}>
           <Text testID={`score-${side}-${i}`} accessibilityLabel={`${record.players[side].name}, ${col.label}, ${col.values[side]}${tieBreak}`} style={{
-            textAlign: 'center', color: col.large ? ink : c.courtInk, fontSize: col.large ? 26 : 19,
+            textAlign: 'center', color: col.large ? ink : c.courtInk, fontSize: col.large ? 26 : 20,
             fontWeight: col.large ? '700' : '500', fontVariant: ['tabular-nums'],
           }}>{col.values[side]}{tieBreak && <Text style={{ fontSize: 11 }}>{tieBreak}</Text>}</Text>
         </View>;
@@ -117,23 +128,34 @@ export function Scoreboard({ record, score, timing, toggleServer, correctScore, 
       </View>;
       })}
     </View>}
-    <View style={{ ...row, marginTop: 3, borderTopWidth: 1, borderColor: c.courtLine, minHeight: 34 }}>
-      <T small style={{ color: c.courtSub, flex: 1, minWidth: 0 }}>{status}</T>
-      {serving !== null && (toggleServer || correctScore) && <View style={{ ...row, flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '75%' }}>
-        {toggleServer && <Button
-          quiet testID="toggle-point-server" disabled={busy} onPress={toggleServer}
-          label={overridden ? 'Switch server back to the original order' : 'Switch server for the rest of the match'}
-          style={{ paddingHorizontal: 6, paddingVertical: 4 }}
-        >
-          <T small muted style={{ color: c.courtInk, textAlign: 'center', textDecorationLine: 'underline' }}>
-            Switch server
-          </T>
-        </Button>}
-        {correctScore && <Button quiet label="Correct score" disabled={busy} onPress={correctScore} style={{ paddingHorizontal: 6, paddingVertical: 4 }}>
-          <T small muted style={{ color: c.courtInk, textAlign: 'center', textDecorationLine: 'underline' }}>Correct score</T>
-        </Button>}
-      </View>}
-    </View>
+    {serving === null && <View style={{ ...row, marginTop: 3, borderTopWidth: 1, borderColor: c.courtLine, paddingTop: 7 }}>
+      <Icon name={score.winner !== null ? 'award' : score.status === 'suspended' ? 'pause' : 'ball'} color={c.highlight} size={17} />
+      <T small bold style={{ color: c.courtInk, flex: 1 }}>{status}</T>
+    </View>}
+    {serving !== null && toggleServer && <View style={{ ...row, marginTop: 2, borderTopWidth: 1, borderColor: c.courtLine, gap: 0 }}>
+      <Button quiet compact testID="toggle-point-server" disabled={busy} onPress={toggleServer}
+        label={overridden ? 'Switch server back to the original order' : 'Switch server for the rest of the match'}
+        style={{ flex: 1.25, paddingHorizontal: 0 }}>
+        <View style={{ ...row, justifyContent: 'center' }}>
+          {showControlIcons && <Icon name="swap" size={16} color={overridden ? c.highlight : c.courtInk} />}
+          <T small style={{ color: overridden ? c.highlight : c.courtInk, textAlign: 'center', flexShrink: 1 }}>Switch server</T>
+        </View>
+      </Button>
+      {correctScore && <Button quiet compact label="Correct score" disabled={busy} onPress={correctScore}
+        style={{ flex: 1.25, paddingHorizontal: 0 }}>
+        <View style={{ ...row, justifyContent: 'center' }}>
+          {showControlIcons && <Icon name="edit" size={15} color={c.courtInk} />}
+          <T small style={{ color: c.courtInk, textAlign: 'center', flexShrink: 1 }}>Correct score</T>
+        </View>
+      </Button>}
+      {onPause && <Button quiet compact label="Pause" disabled={busy} onPress={onPause}
+        style={{ flex: 0.85, paddingHorizontal: 0 }}>
+        <View style={{ ...row, justifyContent: 'center' }}>
+          {showControlIcons && <Icon name="pause" size={15} color={c.courtInk} />}
+          <T small style={{ color: c.courtInk, textAlign: 'center', flexShrink: 1 }}>Pause</T>
+        </View>
+      </Button>}
+    </View>}
     {savedPoint && <PointSavedConfirmation key={savedPoint.id} summary={savedPoint.summary}
       names={[record.players[0].name, record.players[1].name]} onDone={() => onSavedPointDone(savedPoint.id)} />}
   </Card>;

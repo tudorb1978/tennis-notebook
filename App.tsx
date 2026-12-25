@@ -36,7 +36,7 @@ function Main() {
     entrySavedVersion, filter, setupEvent, reportPlayerId, projection, canRecord, tab, strokeMenuOpen,
     groups, events, reportEvent, available, canRetrySave, canReload, setFilter, setReportPlayerId,
     selectTab, openPanel, dismissSavedPoint, home, openMatch, handleBack, togglePointServer, showSetup,
-    showPlayerReport, saveSetup, openMatchNotes, undo, reloadSavedRecords, retrySave, exportPlayerPDF,
+    showPlayerReport, saveSetup, openMatchNotes, undo, canStepBack, stepBack, reloadSavedRecords, retrySave, exportPlayerPDF,
     exportMatchCSV
   } = state;
   const layout = useLayout({ wide: screen === 'home' || screen === 'player-report' || (screen === 'match' && tab === 'report') });
@@ -61,6 +61,7 @@ function Main() {
   const showRecordingNotes = tab === 'record' && canRecord;
   const scoreboard = record && projection && <Scoreboard
     record={record} score={projection.score} timing={projection.timing} showPointStakes={tab === 'record'} reportView={tab === 'report'} busy={busy}
+    onPause={tab === 'record' && projection.score.status === 'in-progress' ? () => void state.pauseMatch() : undefined}
     toggleServer={tab === 'record' ? togglePointServer : undefined}
     correctScore={tab === 'record' && !record.draft.pending ? () => openPanel('correct') : undefined}
     savedPoint={savedPoint?.matchId === record.id ? savedPoint : null}
@@ -79,7 +80,7 @@ function Main() {
       {busy ? <View accessibilityLiveRegion="polite"><T small muted>Saving…</T></View>
         : screen === 'home' ? <Button icon="settings" compact style={{ paddingHorizontal: 12, borderRadius: 16 }} disabled={!available} onPress={() => openPanel('settings')}>Settings</Button>
         : screen === 'match' && record && <Row style={{ flex: 1, minWidth: 0, justifyContent: 'flex-end', gap: 6 }}>
-          {showRecordingNotes && <Button compact icon="note" label="Match notes" onPress={openMatchNotes} style={{ paddingHorizontal: 10 }}>Notes</Button>}
+          {showRecordingNotes && <Button compact icon="note" label="Match notes" onPress={openMatchNotes} style={{ paddingHorizontal: 7 }}>Match notes</Button>}
           <Button quiet compact icon="sliders" label="Match details" onPress={() => openPanel('match-details')}>Details</Button>
         </Row>}
     </View>
@@ -129,7 +130,10 @@ function Main() {
       </ScrollView>}
     </KeyboardAvoidingView>
     {screen === 'match' && <View style={layout.footer}><View style={layout.footerContent}>
-      {canRecord && <Button testID="undo" label="Undo last action" quiet compact style={{ paddingHorizontal: 6 }} disabled={busy || !projection?.lastActionId} onPress={() => void undo()}>
+      {canStepBack && <Button testID="entry-back" label="Back one step" quiet compact disabled={busy} onPress={stepBack}>
+        <View style={{ alignItems: 'center', gap: 3 }}><Icon name="chevron-left" color={c.sub} size={20} /><T small muted style={{ fontSize: 12, lineHeight: 16 }}>Back</T></View>
+      </Button>}
+      {state.showUndo && <Button testID="undo" label="Undo last action" quiet compact style={{ paddingHorizontal: 6 }} disabled={busy || !projection?.lastActionId} onPress={() => void undo()}>
         <View style={{ alignItems: 'center', gap: 3 }}><Icon name="undo" color={c.sub} size={20} /><T small muted style={{ fontSize: 12, lineHeight: 16 }}>Undo</T></View>
       </Button>}
       {matchTabs.filter(({ value }) => canRecord || value !== 'record').map(({ value, label, icon }) => {

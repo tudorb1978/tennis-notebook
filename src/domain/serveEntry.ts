@@ -67,3 +67,11 @@ export function previousServeEntryStep(draft: EntryDraft): ServeEntryStep {
     case 'point-ending': return draft.observations.returnResult === 'unknown' ? 'return-result' : 'return-stroke';
   }
 }
+
+// Missing the entire start of the rally is common courtside. Apply the same
+// clearing rules as two skips, but persist the result in a single draft write.
+export function skipToWinner(draft: EntryDraft): EntryUpdate {
+  const step = serveEntryStep(draft);
+  if (step !== 'first-serve' && step !== 'second-serve') throw new Error('Only skip to the winner from a serve.');
+  return skipServeEntry(skipServeEntry(draft));
+}

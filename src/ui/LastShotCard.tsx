@@ -10,7 +10,6 @@ export type QuickShotStroke = 'forehand' | 'backhand' | 'volley';
 export type MoreShotStroke = 'overhead' | 'other' | 'unknown' | 'serve';
 
 const quickStrokes: readonly QuickShotStroke[] = ['forehand', 'backhand', 'volley'];
-const descriptions = { winner: 'hit a winner', 'unforced-error': 'made an unforced error', 'forced-error': 'made a forced error' };
 
 export function LastShotCard({ names, winner, busy, onShot, onMore, onUnknown, onHelp }: {
   names: readonly [string, string];
@@ -22,11 +21,11 @@ export function LastShotCard({ names, winner, busy, onShot, onMore, onUnknown, o
   onHelp: () => void;
 }) {
   const c = useTheme();
-  const { fontScale } = useWindowDimensions();
-  const split = fontScale > 1.15;
-  return <Card style={{ padding: 10, gap: 14 }}>
+  const { fontScale, width } = useWindowDimensions();
+  const split = fontScale > 1.15 || width / fontScale < 318;
+  return <Card style={{ paddingHorizontal: 11, paddingTop: 0, paddingBottom: 10, gap: 8 }}>
     <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
-      <T bold style={{ fontSize: 19, flex: 1, minWidth: 0 }}>Last shot of the rally</T>
+      <T bold style={{ fontSize: 18, letterSpacing: -0.3, flex: 1, minWidth: 0 }}>Last shot of the rally</T>
       <OutcomeHelpButton onPress={onHelp} disabled={busy} />
     </Row>
     {([0, 1] as const).flatMap(side => {
@@ -39,25 +38,26 @@ export function LastShotCard({ names, winner, busy, onShot, onMore, onUnknown, o
           ...quickStrokes.map(stroke => <Button key={stroke} compact style={buttonStyle} disabled={busy}
             testID={`shot-${side}-${ending}-${stroke}`} label={`${name} ${endingNames[ending]} ${strokeNames[stroke]}`}
             onPress={() => onShot(side, ending, stroke)}>
-            <T small bold style={{ color: ink, fontSize: split ? 14 : 12, textAlign: 'center' }}>{strokeNames[stroke]}</T>
+            <T small bold style={{ color: ink, fontSize: split ? 15 : width < 360 ? 12 : 13, textAlign: 'center' }}>{strokeNames[stroke]}</T>
           </Button>),
           <Button key="more" compact style={[buttonStyle, !split && { flex: 0, width: 48, minWidth: 48 }]} disabled={busy} testID={`more-shots-${side}-${ending}`}
             label={`${name} ${endingNames[ending]}, more shot types`} onPress={() => onMore(side, ending)}>
-            <View style={{ alignItems: 'center' }}><Icon name="racket" color={ink} size={24} /></View>
+            <View style={{ alignItems: 'center' }}><Icon name="more" color={ink} size={23} /></View>
           </Button>,
         ];
-        return <View key={`${side}-${ending}`} testID={`ending-section-${side}-${ending}`} style={{ gap: 7 }}>
+        return <View key={`${side}-${ending}`} testID={`ending-section-${side}-${ending}`} style={{ gap: 5 }}>
           <Row style={{ gap: 6 }}>
-            <PlayerBadge side={side}>{name}</PlayerBadge>
-            <T small bold>{descriptions[ending]}</T>
+            <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: side ? '#5481b4' : '#74a440' }} />
+            <T small bold style={{ color: ink, fontSize: 14 }}>{endingNames[ending]}</T>
+            <T small muted style={{ flexShrink: 1 }}>{name}</T>
           </Row>
           <View style={{ flexDirection: 'row', gap: 5 }}>{split ? buttons.slice(0, 2) : buttons}</View>
           {split && <View style={{ flexDirection: 'row', gap: 5 }}>{buttons.slice(2)}</View>}
         </View>;
       });
     })}
-    <View style={{ marginTop: 4, borderTopWidth: 2, borderTopColor: '#8c8c8c', paddingTop: 14 }}>
-      <Button style={{ backgroundColor: c.bg, borderWidth: StyleSheet.hairlineWidth }} disabled={busy} onPress={onUnknown}>I'm not sure how it ended</Button>
+    <View style={{ marginTop: 3, borderTopWidth: 1, borderTopColor: '#abb9b4', paddingTop: 9 }}>
+      <Button compact style={{ backgroundColor: c.bg, borderWidth: StyleSheet.hairlineWidth }} disabled={busy} onPress={onUnknown}>I'm not sure how it ended</Button>
     </View>
   </Card>;
 }

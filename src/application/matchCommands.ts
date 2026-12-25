@@ -9,7 +9,7 @@ import type { PresetId } from '../domain/presets.ts';
 import { other } from '../domain/scoring.ts';
 import type { MatchScore, ScoreCorrection, Side } from '../domain/scoring.ts';
 import { effectiveServer } from '../domain/serviceOrder.ts';
-import { answerServeEntry, previousServeEntryStep, serveEntryStep, skipServeEntry } from '../domain/serveEntry.ts';
+import { answerServeEntry, previousServeEntryStep, serveEntryStep, skipServeEntry, skipToWinner } from '../domain/serveEntry.ts';
 import type { MatchGroup } from '../storage/matchGroups.ts';
 import { emptyDraft } from '../storage/model.ts';
 import type { MatchDraft, MatchRecord, PlayerProfile, RecordingMode, StartedMatchRecord, UnstartedMatchRecord } from '../storage/model.ts';
@@ -96,7 +96,20 @@ export function skipDraftService(match: MatchRecord): MatchRecord {
   return { ...match, draft: { ...match.draft, ...skipServeEntry(match.draft), pending: null } };
 }
 
+export function skipDraftToWinner(match: MatchRecord): MatchRecord {
+  return { ...match, draft: { ...match.draft, ...skipToWinner(match.draft), pending: null } };
+}
+
+export function revisitDraftService(match: MatchRecord, serveStep: 'first-serve' | 'return-result'): MatchRecord {
+  // Just like Back, revisiting a step does not change the answers until the
+  // recorder replaces one. Never reinterpret the previous saved point.
+  return { ...match, draft: { ...match.draft, serveStep, pending: null } };
+}
+
 export function backDraftService(match: MatchRecord): MatchRecord {
+  if (serveEntryStep(match.draft) === 'first-serve' && match.draft.lets > 0) {
+    return { ...match, draft: { ...match.draft, lets: match.draft.lets - 1 } };
+  }
   return { ...match, draft: { ...match.draft, serveStep: previousServeEntryStep(match.draft), pending: null } };
 }
 

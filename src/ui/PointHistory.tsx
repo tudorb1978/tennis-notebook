@@ -1,10 +1,9 @@
-import { View } from "react-native";
+import { View } from 'react-native';
 import { hasPointNotes } from '../domain/pointNotes.ts';
 import type { PointObservations } from '../domain/points.ts';
 import { pointEndingLabel, pointScoreBefore } from '../reports/report.ts';
 import { pointNoteLabels } from '../reports/pointNotes.ts';
 import { Button, Card, Eyebrow, Heading, Notice, Row, Stack, T, useTheme } from './kit.tsx';
-
 import type { NotebookController } from '../application/useNotebook.ts';
 
 type PointControls = Pick<NotebookController, 'canRecord' | 'busy' | 'openPointPanel'>;

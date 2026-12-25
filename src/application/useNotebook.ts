@@ -24,7 +24,7 @@ import type { MatchPDFVariant } from '../reports/pdf.ts';
 import { pointSavedSummary } from '../reports/pointSaved.ts';
 import type { PointSavedSummary } from '../reports/pointSaved.ts';
 import type { NotebookDependencies, NotebookRepository, PreparedPDF } from './ports.ts';
-import { appendMatchEvent, backDraftService, canRecordMatch, changeDraftObservations, correctionForServerOrder, createMatch, currentServer, preparePointInput, selectPointDetail as changePointDetail, selectStrokeInput, serviceEndingInput, skipDraftService, toggleDraftServer, undoMatch } from './matchCommands.ts';
+import { appendMatchEvent, backDraftService, canRecordMatch, changeDraftObservations, correctionForServerOrder, createMatch, currentServer, preparePointInput, selectPointDetail as changePointDetail, selectStrokeInput, serviceEndingInput, revisitDraftService, skipDraftService, skipDraftToWinner, toggleDraftServer, undoMatch } from './matchCommands.ts';
 import type { MatchDetailsValues, SetupValues } from './matchCommands.ts';
 
 type Screen = 'loading' | 'home' | 'setup' | 'match' | 'player-report';
@@ -173,6 +173,8 @@ export function useNotebook(dependencies: NotebookDependencies) {
   };
   const saveDraft = (observations: PointObservations) => mutate(m => changeDraftObservations(m, observations), notifyEntrySaved);
   const skipServiceDetail = () => mutate(skipDraftService, notifyEntrySaved);
+  const skipToWinner = () => mutate(skipDraftToWinner, notifyEntrySaved);
+  const revisitService = (step: 'first-serve' | 'return-result') => mutate(m => revisitDraftService(m, step), notifyEntrySaved);
   const backServiceDetail = () => mutate(backDraftService, notifyEntrySaved);
   const home = () => external(async () => { await repository.current!.setResumeId(null); setPanel(null); setCurrent(null); setScreen('home'); setNotice(''); });
   const openMatch = async (id: string, choice?: 'resume' | 'report') => {
@@ -221,10 +223,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
     if (saving.current) return true;
     if (guideOpen) { setGuideOpen(false); return true; }
     if (panel || strokeMenuOpen) { closePanel(); return true; }
-    if (screen === 'match' && tab === 'record' && record?.mode === 'detailed' && projection?.score.status === 'in-progress') {
-      if (record.draft.pending) { void selectPointDetail(null); return true; }
-      if (serveEntryStep(record.draft) !== 'first-serve') { void backServiceDetail(); return true; }
-    }
+    if (canStepBack) { stepBack(); return true; }
     if (screen === 'match' || screen === 'setup' || screen === 'player-report') { void home(); return true; }
     return false;
   };
@@ -234,6 +233,17 @@ export function useNotebook(dependencies: NotebookDependencies) {
     [record?.format, record?.firstServer, record?.events, record?.timingStartedAt]);
   const canRecord = canRecordMatch(projection?.score.status);
   const tab = selectedTab === 'record' && !canRecord ? 'report' : selectedTab;
+  // During entry, Back walks the draft. Undo acts on the saved history and
+  // would also clear the current draft, so never present both in that slot.
+  const enteringPoint = Boolean(record?.draft.pending || (record?.mode === 'detailed'
+    && (record.draft.lets > 0 || serveEntryStep(record.draft) !== 'first-serve')));
+  const canStepBack = enteringPoint && screen === 'match' && tab === 'record' && projection?.score.status === 'in-progress';
+  const showUndo = canRecord && !enteringPoint;
+  const stepBack = () => {
+    if (!canStepBack) return;
+    if (record?.draft.pending) void selectPointDetail(null);
+    else void backServiceDetail();
+  };
   const scheduledServer = projection?.score.current?.server;
   const pointServer = record && scheduledServer !== undefined
     ? currentServer(record, scheduledServer) : undefined;
@@ -272,7 +282,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
   const startMatch = (match: UnstartedMatchRecord, firstServer: Side) => external(async () => {
     const saved = await repository.current!.startMatch(match, firstServer);
     updateList(saved); setCurrent(saved); setPanel(null); setTab('record'); setScreen('match');
-    setNotice('Ready for the first point.');
+    setNotice('');
   });
   const sharePart = (part: Backup) => {
     const prefix = part.part?.excluded ? 'tennis-readable' : 'tennis-backup';
@@ -460,7 +470,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
     dismissSavedPoint, home, openMatch, closePanel, handleBack, togglePointServer,
     showSetup, showPlayerReport, saveSetup, startMatch, exportBackup, exportPart, exportRecovery, recheckLibrary, restore, renamePlayer, deletePlayer,
     openPointPanel, openMatchNotes, saveSelectedPoint, saveWithoutReturn, selectPointDetail, stroke, saveServiceEnding,
-    saveDraft, skipServiceDetail, backServiceDetail, undo,
+    saveDraft, skipServiceDetail, skipToWinner, revisitService, canStepBack, stepBack, showUndo, undo,
     pauseMatch: () => addLifecycle({ type: 'suspend' }), resumeMatch: () => addLifecycle({ type: 'resume' }),
     reloadSavedRecords, retrySave, showMatchDetails, saveMatchDetails, deleteMatch, saveMatchNotes,
     changeRecordingMode, correctScore, finishMatch, deleteSelectedPoint, importBackup,

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { emptyObservations, recordPoint, summarisePoints } from '../../src/domain/points.ts';
-import { answerServeEntry, previousServeEntryStep, serveEntryStep, skipServeEntry } from '../../src/domain/serveEntry.ts';
+import { answerServeEntry, previousServeEntryStep, serveEntryStep, skipServeEntry, skipToWinner } from '../../src/domain/serveEntry.ts';
 import { createScore } from '../../src/domain/scoring.ts';
 import { presets } from '../../src/domain/presets.ts';
 
@@ -65,4 +65,15 @@ test('Legacy drafts resume conservatively and pending winner or shot choices ret
   assert.equal(serveEntryStep({ observations: { ...empty.observations, returnStroke: 'forehand' } }), 'point-ending');
   assert.equal(serveEntryStep({ ...empty, pending: { winner: 0 } }), 'point-ending');
   assert.equal(serveEntryStep({ ...empty, pending: { actor: 1, ending: 'forced-error' } }), 'point-ending');
+});
+
+test('Skipping the start clears abandoned answers but retains a known first fault and notes', () => {
+  const observations = { ...emptyObservations(), firstServe: 'fault', secondServe: 'in', returnResult: 'error',
+    returnStroke: 'backhand', notes: 'Fast point' } as const;
+  for (const step of ['first-serve', 'second-serve'] as const) {
+    const result = skipToWinner({ observations, serveStep: step });
+    assert.equal(result.serveStep, 'point-ending');
+    assert.deepEqual(result.observations, { ...emptyObservations(), firstServe: step === 'first-serve' ? 'unknown' : 'fault', notes: 'Fast point' });
+  }
+  assert.throws(() => skipToWinner({ observations, serveStep: 'return-stroke' }));
 });

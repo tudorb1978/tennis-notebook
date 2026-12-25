@@ -41,6 +41,41 @@ const { expect } = require(pw + '/test');
     await tap(id('first-server-0'));
     await tap(id('start-match'));
 
+    await tap(id('skip-to-winner'));
+    await tap(id('point-winner-0'));
+    await expect(id('undo')).toHaveCount(0);
+    await tap(id('entry-back'));
+    await expect(id('point-winner-0')).toBeVisible();
+    await tap(id('reference-serve'));
+    await tap(id('first-fault'));
+    await tap(id('skip-to-winner'));
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(id('reference-serve')).toContainText('Fault');
+    await tap(id('reference-return'));
+    await tap(id('return-result-in'));
+    await tap(id('return-stroke-backhand'));
+    await tap(id('point-winner-1'));
+    await expect(id('shot-1-winner-forehand')).toBeInViewport({ ratio: 1 });
+    await tap(id('reference-return'));
+    await tap(id('return-result-error'));
+    await tap(id('return-stroke-forehand'));
+    await tap(button('Forced error'));
+    await score('15', '0');
+    await expect(id('point-number')).toHaveText('POINT 2');
+    await tap(id('service-let'));
+    await expect(id('service-let')).toContainText('1');
+    for (const tab of ['history', 'report']) {
+      await tap(id('tab-' + tab));
+      await expect(id('undo')).toHaveCount(0);
+    }
+    await tap(id('tab-record'));
+    await tap(id('entry-back'));
+    await expect(id('service-let')).toHaveText('Let');
+    await score('15', '0');
+    await tap(id('undo'));
+    await score('0', '0');
+    console.log('PASS Skipping, reloading and correcting a draft before saving a single point');
+
     for (const step of ['first-fault', 'second-in', 'service-back', 'second-double-fault']) await tap(id(step));
     await score('0', '15');
     await winnerOnly('Jamie');

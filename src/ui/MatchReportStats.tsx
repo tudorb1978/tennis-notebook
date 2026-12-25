@@ -74,6 +74,7 @@ export function MatchReportStats({ names, stats, title, showPressure = false }: 
 }) {
   const c = useTheme();
   const { players, coverage } = stats;
+  const ownShare = coverage.points ? Math.round(players[0].pointsWon / coverage.points * 100) : 0;
   const rows = [...countRows(players), ...formattedRates(players, '—')];
   const pressure = showPressure ? pressurePointRows(players) : [];
 
@@ -84,7 +85,7 @@ export function MatchReportStats({ names, stats, title, showPressure = false }: 
         {sides.map(side => <View key={side} style={{ flex: 1, alignItems: side ? 'flex-end' : 'flex-start' }}>
           <Text numberOfLines={1} style={{ color: c.reportPlayers[side].ink, fontSize: 13, fontWeight: '600' }}>{names[side]}</Text>
           <T bold style={{ color: c.reportPlayers[side].ink, fontSize: 23, lineHeight: 28 }}>
-            {Math.round(players[side].pointsWon / coverage.points * 100)}%
+            {side === 0 ? ownShare : 100 - ownShare}%
           </T>
         </View>)}
       </View>

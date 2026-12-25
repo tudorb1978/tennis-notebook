@@ -26,13 +26,13 @@ Keep the score, current server, and player names visible. Distinguish the offici
 
 In Score mode, one tap on a player's point button records the point. In Score & last shot mode, choose who won the point first. Keep that selection in a separate card with Change winner. Then tap Forehand, Backhand or Volley within the relevant winner, unforced-error or forced-error section to record the point in one tap. A backhand unforced error and a forehand unforced error must remain distinct in storage and reports.
 
-Each section has a racket button for a modal with Overhead, Other and I'm not sure. The last choice preserves the selected ending but leaves the stroke unknown; Other identifies a stroke outside the listed categories. Serve is available only for the actual server's winner or unforced error when no serve or return observation has been entered, recording an ace or double fault respectively. The players appear in scoreboard order. A visually separated **I'm not sure how it ended** option records the selected point winner and leaves both ending and stroke unknown.
+Each section has a three-dot button for Overhead, Other and I'm not sure. The last choice preserves the selected ending but leaves the stroke unknown; Other identifies a stroke outside the listed categories. Serve is available only for the actual server's winner or unforced error when no serve or return observation has been entered, recording an ace or double fault respectively. The players appear in scoreboard order. A visually separated **I'm not sure how it ended** option records the selected point winner and leaves both ending and stroke unknown.
 
-Selecting a point winner or opening the racket menu leaves the score unchanged. Close or Android Back dismisses the menu without saving, retaining the winner selection. An unfinished selection survives an app restart. Change winner returns to the player choice and preserves any serve observations for the current point.
+Selecting a point winner or opening the More shot types menu leaves the score unchanged. Close or Android Back dismisses the menu without saving, retaining the winner selection. An unfinished selection survives an app restart. Change winner returns to the player choice and preserves any serve observations for the current point.
 
-In Score, serve & last shot mode, show one question at a time: first serve, second serve after a fault, return result, then return stroke if the return was in or missed. Serve choices use the server's colour and return choices use the receiver's colour. During return entry, show a compact completed Serve card above the active Return card. Keep read-only Serve and Return cards visible while choosing the point winner, classifying a missed return, and recording the last shot. Clear these references when the next point begins. A double fault or ace finishes the point immediately. A let keeps the current serve question open without recording a point.
+In Score, serve & last shot mode, show one question at a time: first serve, second serve after a fault, return result, then return stroke if the return was in or missed. Serve choices use the server's colour and return choices use the receiver's colour. Place the current question first. Below it, show compact rows for the recorded serve and return. Tap the pencil on a row to revisit that question. Replacing an answer clears any later choices that depend on it. Clear these references when the next point begins. A double fault or ace finishes the point immediately. A let keeps the current serve question open without recording a point.
 
-I'm not sure / didn't see on either serve advances to the return result while keeping the unobserved serve unknown. An unknown return result skips its stroke question and proceeds to the point winner. After a missed return's stroke, ask only whether the return was a forced or unforced error, with an unknown-error option. Back revisits the preceding question without saving a point; answering an earlier question again clears its dependent observations. Save the current question alongside observations so explicit unknown answers survive a restart.
+**Not sure** on either serve advances to the return result while keeping the unobserved serve unknown. **Skip to winner** skips both the serve and return questions. Both shortcuts preserve a first fault already entered. An unknown return result skips its stroke question and proceeds to the point winner. After a missed return's stroke, ask only whether the return was a forced or unforced error, with an unknown-error option. Back revisits the preceding question without saving a point; answering an earlier question again clears its dependent observations. Save the current question alongside observations so explicit unknown answers survive a restart.
 
 Support both entering serve details as play happens and filling them in after the rally. Save partial observations so an interruption does not erase work. Keep the next point ready after completion and provide clear save feedback.
 
@@ -43,13 +43,30 @@ Support both entering serve details as play happens and filling them in after th
 - Observer sees only the awarded outcome: record the point winner and leave stroke and cause unknown.
 - Observer disputes a line call: retain the awarded point, separately attach a disputed-call observation, and allow a note about who made the call.
 
-Exact button arrangements and tap counts will be tried on a phone before the interface is settled.
+### Design review for the evaluation branch
+
+The old stack of serve, return and winner cards could push the last shot choices below the fold. The current question now sits directly under the point number and progress strip. On a 390 × 844 screen with default text size, all three stroke rows and the unknown ending fit above the navigation bar. At larger text sizes the controls can wrap and scroll.
+
+| Situation | Taps | What to try |
+| --- | ---: | --- |
+| Score | 1 | Tap the winning player. |
+| Score & last shot | 2 | Tap the winning player, then a common stroke in the correct row. |
+| Detailed, first serve ace | 1 | Tap Ace. |
+| Detailed, double fault | 2 | Tap Fault, then Double fault. |
+| Detailed, first serve in and rally | 5 | Enter serve, return result, return stroke, point winner and common final stroke. |
+| Detailed, missed the start | 3 | Tap Skip to winner, then the player and a common final stroke. |
+
+Three practical questions for a courtside trial
+
+- Can you find the right player and stroke after looking away? Player order stays fixed. Lime and blue identify the player who hit the shot. The previous point names the player who made an error separately from the player who won.
+- Can you tell whether the next point has started? The point number advances when the point is saved. Partial answers only move the progress strip.
+- Can you correct a return quickly? Tap its row, enter a different result and check the serve remains intact. Try the same after a restart.
 
 ## Corrections and interruptions
 
 Switch server reverses the current service order until the observer switches it again. Normal game and tie-break rotation continues within that order, across set boundaries and app restarts. Save the actual server with each point so later switches do not change the service statistics of earlier points. The correction form's Next server choice always identifies the actual player, including while the order is switched.
 
-Undo must be immediately accessible. Earlier points can also be edited through a point history. Preview score and service-order consequences when changing an earlier winner, particularly across game and set boundaries.
+Between points, Undo reverses the latest saved action. During entry, Back revisits the preceding question. Undo is also hidden in History and Report while a question is in progress to avoid deleting both a draft and a saved action. Earlier points can also be edited through a point history. Preview score and service-order consequences when changing an earlier winner, particularly across game and set boundaries.
 
 Treat a point with a known winner but unknown details differently from a score jump over an unknown number of points. Neither should invent serve or shot statistics.
 
