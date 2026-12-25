@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { matchSummary } from '../storage/validateHistory.ts';
 import type { MatchRecord, PlayerProfile } from '../storage/model.ts';
+import { SectionTitle } from './ScreenTitle.tsx';
 import { Icon } from './Icon.tsx';
 import { Button, Card, Field, Heading, Notice, Row, Stack, T, useTheme, useContentWidth } from './kit.tsx';
 
@@ -16,25 +17,27 @@ export function PlayerSettings({ players, matches, busy, onRename, onDelete }: {
   const width = useContentWidth();
   const stacked = width < 480;
   return <Card>
-    <Row style={{ flexWrap: 'nowrap', gap: 10 }}>
-      <View style={{ padding: 8, borderRadius: 9, backgroundColor: c.soft }}><Icon name="players" color={c.accent} /></View>
-      <Text accessibilityRole="header" style={{ color: c.ink, fontSize: 18, lineHeight: 24, fontWeight: '700' }}>Players</Text>
-    </Row>
+    <SectionTitle icon="players" title="Players" />
     {players.length ? players.map((player, index) => {
       const count = matches.filter(match => match.players[0].id === player.id).length;
       return <View key={player.id} testID={`player-settings-${player.id}`} style={{
         flexDirection: stacked ? 'column' : 'row', alignItems: stacked ? 'stretch' : 'center', gap: stacked ? 8 : 12,
         borderTopWidth: index ? StyleSheet.hairlineWidth : 0, borderColor: c.line, paddingTop: index ? 12 : 0,
       }}>
-        <View style={{ flex: stacked ? undefined : 1, minWidth: 0, gap: 2 }}>
+        <View style={{ flex: stacked ? undefined : 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: c.soft, alignItems: 'center', justifyContent: 'center' }}>
+            <T bold style={{ color: c.accent }}>{Array.from(player.name.trim())[0]?.toUpperCase()}</T>
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
           <T bold>{player.name}</T>
           <T small muted>{count} {count === 1 ? 'saved match' : 'saved matches'}</T>
+          </View>
         </View>
         <Row style={{ gap: 6, justifyContent: 'flex-end' }}>
           <Button compact icon="edit" label={`Rename ${player.name}`} testID={`rename-player-${player.id}`}
-            style={{ paddingHorizontal: 10, backgroundColor: c.bg }} disabled={busy} onPress={() => onRename(player)}>Rename</Button>
+            style={{ paddingHorizontal: 12, flex: stacked ? 1 : undefined }} disabled={busy} onPress={() => onRename(player)}>Rename</Button>
           <Button compact label={`Delete ${player.name}`} testID={`delete-player-${player.id}`}
-            style={{ paddingHorizontal: 10, backgroundColor: c.bg }} disabled={busy} onPress={() => onDelete(player)}>
+            style={{ paddingHorizontal: 12, flex: stacked ? 1 : undefined }} disabled={busy} onPress={() => onDelete(player)}>
             <Row style={{ flexWrap: 'nowrap', justifyContent: 'center', gap: 5 }}>
               <Icon name="trash" color={c.error} size={15} /><T small bold style={{ color: c.error }}>Delete</T>
             </Row>

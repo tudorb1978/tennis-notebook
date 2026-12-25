@@ -2,8 +2,8 @@ import { useState } from 'react';
 import type { Backup } from '../storage/model.ts';
 import type { ReadIssue } from '../storage/library.ts';
 import type { BackupPartInfo } from '../storage/backup.ts';
-import { Icon } from './Icon.tsx';
-import { Button, Card, Heading, Notice, Row, Stack, T, useTheme } from './kit.tsx';
+import { SectionTitle } from './ScreenTitle.tsx';
+import { Button, Card, Heading, Notice, Stack, T } from './kit.tsx';
 
 export function issueCount(count: number) {
   return count === 1 ? '1 record could not be read.' : `${count} records could not be read.`;
@@ -17,11 +17,10 @@ export function BackupSettings({ issues, busy, onBackup, onRestore, onRecovery, 
   onRecovery: () => void;
   onRetry: () => void;
 }) {
-  const c = useTheme();
   const [expanded, setExpanded] = useState(false);
   const partial = issues.length > 0;
   return <Card>
-    <Row><Icon name="download" color={c.accent} /><T bold>Backup and restore</T></Row>
+    <SectionTitle icon="download" title="Backup and restore" />
     {partial ? <>
       <Notice error>{issueCount(issues.length)} The originals are still on this device. They are excluded from the records backup.</Notice>
       {issues.some(i => i.reason === 'newer') && <T small>Some matches need a newer version of Tennis Notebook. Update the app before trying again.</T>}
@@ -33,7 +32,7 @@ export function BackupSettings({ issues, busy, onBackup, onRestore, onRecovery, 
       </T>)}
       <Button compact disabled={busy} onPress={onRetry}>Check records again</Button>
     </> : <T small muted>Save a copy of your records before moving phones or uninstalling.</T>}
-    <Button icon="download" disabled={busy} onPress={onBackup}>{partial ? 'Back up readable records' : 'Back up all records'}</Button>
+    <Button primary icon="download" disabled={busy} onPress={onBackup}>{partial ? 'Back up readable records' : 'Back up all records'}</Button>
     {partial && <>
       <T small muted>Save the affected records separately for manual repair. This private file may include names and notes. Restore backup cannot open it.</T>
       <Button icon="download" disabled={busy} onPress={onRecovery}>Save recovery file</Button>

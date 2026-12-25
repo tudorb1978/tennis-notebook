@@ -4,6 +4,17 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 paths = {
+    "ball": "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z M4 16a10 10 0 0 0 9-13 M20 8a10 10 0 0 0-9 13",
+    "check": "M4 12l5 5L20 6",
+    "clock": "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z M12 7v5l3 2",
+    "swap": "M3 8h17m-4-4 4 4-4 4 M21 16H4m4-4-4 4 4 4",
+    "pause": "M6 5h3v14H6z M15 5h3v14h-3z",
+    "flag": "M5 21V4c5-4 9 4 15 0v10c-6 4-10-4-15 0",
+    "bolt": "M14 2 4 14h7l-1 8 10-12h-7z",
+    "more": "M5 11a1 1 0 1 1 0 2 1 1 0 1 1 0-2 M12 11a1 1 0 1 1 0 2 1 1 0 1 1 0-2 M19 11a1 1 0 1 1 0 2 1 1 0 1 1 0-2",
+    "arrow": "M4 12h16m-6-6 6 6-6 6",
+    "award": "M7 3h10v6a5 5 0 0 1-10 0z M7 5H3v2a5 5 0 0 0 5 5 M17 5h4v2a5 5 0 0 1-5 5 M12 14v5m-4 2h8",
+    "search": "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0z M15 15l6 6",
     "calendar": "M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z M7 3v4 M17 3v4 M3 10h18 M8 15h2 M14 15h2",
     "chart": "M4 19h16 M7 15v-4 M12 15V6 M17 15V9",
     "chevron-left": "M15 5l-7 7 7 7",

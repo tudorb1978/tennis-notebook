@@ -47,19 +47,18 @@ export function MatchReport({ record, projection, scoreboard, busy, onExportPDF,
   };
 
   return <Stack>
-    <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap', alignItems: 'flex-end' }}>
+    <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap', alignItems: 'center' }}>
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <Eyebrow>Match analysis</Eyebrow>
         <Heading>Match report</Heading>
       </View>
-      <Button compact icon="report" style={{ paddingHorizontal: 10 }} testID="match-pdf-export" disabled={busy} onPress={onExportPDF}>PDF report</Button>
+      <Button primary compact icon="download" style={{ paddingHorizontal: 10 }} testID="match-pdf-export" disabled={busy} onPress={onExportPDF}>PDF report</Button>
     </Row>
     <View accessibilityRole="toolbar" accessibilityLabel="Match report sections" style={{
-      flexDirection: 'row', gap: 4, padding: 4, borderRadius: 14, borderWidth: 1, borderColor: c.line, backgroundColor: c.card,
+      flexDirection: 'row', gap: 4, padding: 4, borderRadius: 16, backgroundColor: '#e3ebe6',
     }}>
       {([{ value: 'overview', label: 'Overview', icon: 'chart' }, { value: 'points', label: 'Point by point', icon: 'history' }] as const)
         .map(({ value, label, icon }) => <Button key={value} toggle compact icon={icon} selected={section === value}
-          testID={`match-report-${value}`} style={{ flex: 1, minWidth: 0, borderRadius: 10, borderColor: section === value ? c.accent : 'transparent' }}
+          testID={`match-report-${value}`} style={{ flex: 1, minWidth: 0, borderRadius: 12, borderColor: 'transparent', backgroundColor: section === value ? c.accent : 'transparent' }}
           onPress={() => switchSection(value)}>{label}</Button>)}
     </View>
     {section === 'overview' && scoreboard}

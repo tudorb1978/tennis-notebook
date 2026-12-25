@@ -36,7 +36,18 @@ function season() {
     const cards = list.locator('[data-testid^="match-card-"]');
     await expect(cards.first()).toBeVisible();
     assert.ok(await cards.count() < 100, 'The entire season should not mount at once');
+    await page.getByTestId('library-search').click();
+    const search = page.getByRole('textbox', { name: 'Search matches' });
+    await search.fill('opponent 249');
+    await expect(cards).toHaveCount(1);
+    await expect(search).toBeFocused();
+    await button('Alex').click();
+    await expect(cards).toHaveCount(0);
+    await expect(page.getByText('No matches found. Try another search.')).toBeVisible();
     await button('Sam').click();
+    await expect(cards).toHaveCount(1);
+    await button('Close search').click();
+    await expect(cards.nth(1)).toBeVisible();
     await expect(cards.first()).toContainText('Sam vs');
     await page.mouse.move(150, 620);
     await expect.poll(async () => {

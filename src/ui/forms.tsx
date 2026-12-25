@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import { isMatchDate, localDate } from '../domain/matchDates.ts';
 import { describeFormat } from '../domain/formatDescription.ts';
 import { matchDetailsFrom, currentServer, setupFormat } from '../application/matchCommands.ts';
@@ -10,8 +10,8 @@ import { correctCurrentStage, pointLabels } from '../domain/scoring.ts';
 import type { MatchScore, Pair, ScoreCorrection, Side } from '../domain/scoring.ts';
 import { matchNotesMaxLength } from '../storage/model.ts';
 import type { MatchRecord, PlayerProfile, RecordingMode } from '../storage/model.ts';
-import { Button, Card, Choices, Divider, Eyebrow, Field, Heading, Notice, playerBadgeColors, Row, Stack, T, useTheme } from './kit.tsx';
-import { CourtLines } from './CourtLines.tsx';
+import { Button, Card, Choices, Divider, Field, Heading, Notice, playerBadgeColors, Row, Stack, T, useTheme } from './kit.tsx';
+import { ScreenTitle, SectionTitle } from './ScreenTitle.tsx';
 import { Icon } from './Icon.tsx';
 
 export const modeOptions: { value: RecordingMode; label: string }[] = [{ value: 'score', label: 'Score' }, { value: 'endings', label: 'Score & last shot' }, { value: 'detailed', label: 'Score, serve & last shot' }];
@@ -81,7 +81,7 @@ export function MatchNotesEditor({ notes, busy, onSave }: { notes: string; busy:
     <Heading>Match notes</Heading>
     <Field label="Notes about the match" value={draft} onChange={setDraft} multiline maxLength={matchNotesMaxLength}
       placeholder="Overall observations, patterns or things to work on…" />
-    <Button primary disabled={busy} onPress={() => onSave(draft.trim())}>Save match notes</Button>
+    <Button primary icon="check" disabled={busy} onPress={() => onSave(draft.trim())}>Save match notes</Button>
   </Stack>;
 }
 
@@ -98,23 +98,16 @@ const modeDetails: Record<RecordingMode, string> = {
   detailed: 'Record serves, returns and how each point ended.',
 };
 
-function SetupSectionTitle({ icon, children }: { icon: 'players' | 'court' | 'sliders'; children: string }) {
-  const c = useTheme();
-  return <Row>
-    <Icon name={icon} color={c.accent} size={18} />
-    <T bold>{children}</T>
-  </Row>;
-}
-
 function SetupOption({ testID, title, detail, selected, disabled, onPress }: {
   testID: string; title: string; detail: string; selected: boolean; disabled: boolean; onPress: () => void;
 }) {
   const c = useTheme();
   return <Button testID={testID} label={title} selected={selected} toggle disabled={disabled} onPress={onPress}
-    style={{ backgroundColor: selected ? c.soft : c.bg, borderColor: selected ? c.accent : c.line, paddingVertical: 10 }}>
+    style={{ backgroundColor: selected ? c.soft : c.card, borderColor: selected ? c.accent : c.line, paddingVertical: 10 }}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-      <View style={{ width: 18, height: 18, borderRadius: 9, borderWidth: 1, borderColor: selected ? c.accent : c.sub, alignItems: 'center', justifyContent: 'center' }}>
-        {selected && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.accent }} />}
+      <View style={{ width: 21, height: 21, borderRadius: 11, borderWidth: 1, borderColor: selected ? c.accent : '#afc1b7',
+        backgroundColor: selected ? c.accent : c.card, alignItems: 'center', justifyContent: 'center' }}>
+        {selected && <Icon name="check" color={c.on} size={15} />}
       </View>
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <T bold style={{ fontSize: 14, lineHeight: 19 }}>{title}</T>
@@ -151,27 +144,23 @@ export function SetupForm({ players, event, preferredPlayerId, busy, onSave }: {
   const update = <K extends keyof SetupValues>(key: K, value: SetupValues[K]) => setValues(v => ({ ...v, [key]: value }));
 
   return <Stack>
-    <Card style={{ backgroundColor: c.court, borderColor: c.courtLine, overflow: 'hidden', padding: 18, gap: 5 }}>
-      <CourtLines opacity={0.45} />
-      <Eyebrow style={{ color: c.lime }}>Match setup</Eyebrow>
-      <Text accessibilityRole="header" style={{ fontSize: 28, lineHeight: 34, fontWeight: '700', letterSpacing: -0.7, color: c.courtInk }}>Ready for play</Text>
-      <T small style={{ color: c.courtSub }}>Choose the players, format and how much to record.</T>
-    </Card>
+    <ScreenTitle label="Match setup" title="New match" detail="Choose the first server when play starts." />
     {event && <Notice>Adding to {event.name}</Notice>}
     <Card>
-      <SetupSectionTitle icon="players">Players</SetupSectionTitle>
-      {players.length > 0 && <Choices label="Your player" value={values.playerId} options={[...players.map(p => ({ value: p.id, label: p.name })), { value: '', label: '+ New player' }]} onChange={v => update('playerId', v)} disabled={busy} />}
+      <SectionTitle icon="players" title="Players" />
+      {players.length > 0 && <Choices compact label="Your player" value={values.playerId} options={[...players.map(p => ({ value: p.id, label: p.name })), { value: '', label: '+ New player' }]} onChange={v => update('playerId', v)} disabled={busy} />}
       {!values.playerId && <Field label="Your player’s name" testID="new-player-name" value={values.playerName} onChange={v => update('playerName', v)} maxLength={80} />}
       <Field label="Opponent’s name" testID="opponent-name" value={values.opponent} onChange={v => update('opponent', v)} maxLength={80} />
       {attempted && missingName && <Notice error>Enter a name for each player.</Notice>}
     </Card>
-    <Card style={{ gap: 8 }}>
+    <Card style={{ gap: 10 }}>
+      <SectionTitle icon="calendar" title="Event" />
       {!event && <Field label="Tournament or group" value={values.group} onChange={v => update('group', v)} placeholder="Optional" />}
       <Button quiet label={extra ? 'Hide event and conditions' : 'Date, event and conditions'} onPress={() => setExtra(v => !v)} disabled={busy}
         style={{ paddingHorizontal: 0 }}>
         <Row style={{ flexWrap: 'nowrap' }}>
-          <Icon name="calendar" color={c.accent} size={18} />
-          <T small bold style={{ flex: 1 }}>{extra ? 'Hide event and conditions' : 'Date, event and conditions'}</T>
+          <T small bold style={{ color: c.accent }}>{values.date}</T>
+          <T small muted style={{ flex: 1 }}>{extra ? 'Hide event and conditions' : 'Date, event and conditions'}</T>
           <View style={{ transform: [{ rotate: extra ? '-90deg' : '90deg' }] }}>
             <Icon name="chevron-right" color={c.sub} size={16} />
           </View>
@@ -180,7 +169,7 @@ export function SetupForm({ players, event, preferredPlayerId, busy, onSave }: {
       {extra && <MatchContextFields values={values} update={details => setValues(previous => ({ ...previous, ...details }))} />}
     </Card>
     <Card>
-      <SetupSectionTitle icon="court">Match format</SetupSectionTitle>
+      <SectionTitle icon="court" title="Match format" />
       <View style={{ gap: 7 }}>
         {setupFormats.map(({ id, title, detail }) => <SetupOption key={id} testID={id} title={title} detail={detail}
           selected={values.preset === id} disabled={busy} onPress={() => update('preset', id)} />)}
@@ -190,13 +179,13 @@ export function SetupForm({ players, event, preferredPlayerId, busy, onSave }: {
       </View>
     </Card>
     <Card>
-      <SetupSectionTitle icon="sliders">Recording depth</SetupSectionTitle>
+      <SectionTitle icon="sliders" title="Recording depth" />
       <View style={{ gap: 7 }}>
         {modeOptions.map(({ value, label }) => <SetupOption key={value} testID={`recording-depth-${value}`} title={label} detail={modeDetails[value]}
           selected={values.mode === value} disabled={busy} onPress={() => update('mode', value)} />)}
       </View>
     </Card>
-    <Button primary testID="save-match" disabled={busy} onPress={save}>{busy ? 'Saving…' : 'Save match'}</Button>
+    <Button primary icon="check" style={{ minHeight: 56 }} testID="save-match" disabled={busy} onPress={save}>{busy ? 'Saving…' : 'Save match'}</Button>
   </Stack>;
 }
 

@@ -17,7 +17,7 @@ const output=process.env.TEST_OUTPUT||'/tmp';
   const { button, idle, points, noPointSaved, choose, pickWinner, serviceQuestion, openStart, correction, settingsBackup } = require('./recordingFixture.cjs')(() => page);
   const lightAppearance=async()=>{
     const newMatch=button('Start recording your first match');
-    await expect(newMatch).toHaveCSS('background-color','rgb(33, 74, 56)');
+    await expect(newMatch).toHaveCSS('background-color','rgb(17, 88, 68)');
     const background=await newMatch.evaluate(element=>{
       for(let ancestor=element.parentElement;ancestor;ancestor=ancestor.parentElement){
         const {width,height}=ancestor.getBoundingClientRect();
@@ -26,7 +26,7 @@ const output=process.env.TEST_OUTPUT||'/tmp';
       }
       return null;
     });
-    assert.equal(background,'rgb(244, 245, 237)');
+    assert.equal(background,'rgb(243, 246, 243)');
   };
   const pointSaved=async(score,context,winnerSide,next='Next point')=>{
     // React Native's web animation calculates elapsed time with Date.now().

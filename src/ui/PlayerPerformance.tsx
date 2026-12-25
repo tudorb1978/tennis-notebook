@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
-import { Text, View, useWindowDimensions } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
 import { isMatchDate, localDate, monthsBefore } from '../domain/matchDates.ts';
 import { performanceCountLabels, playerPerformance } from '../reports/playerPerformance.ts';
 import type { PlayerPerformanceReport } from '../reports/playerPerformance.ts';
 import { matchEventKey } from '../storage/matchGroups.ts';
 import type { MatchGroup } from '../storage/matchGroups.ts';
 import type { MatchRecord, PlayerProfile } from '../storage/model.ts';
-import { CourtLines } from './CourtLines.tsx';
+import { ScreenTitle, SectionTitle } from './ScreenTitle.tsx';
 import { Icon } from './Icon.tsx';
 import { Button, Card, Choices, Eyebrow, Field, Notice, Stack, T, useContentWidth, useTheme } from './kit.tsx';
 import { PressurePoints, StatsTable } from './Stats.tsx';
@@ -53,24 +53,12 @@ export function PlayerPerformance({ players, matches, playerId, event, hasEvents
   const eventLabel = event ? `Event · ${event.name}` : 'Event · All events';
 
   return <Stack>
-    <View style={{ backgroundColor: c.court, borderRadius: 20, padding: 18, overflow: 'hidden', gap: 10 }}>
-      <CourtLines opacity={0.8} />
-      <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: c.lime, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name="chart" size={19} color={c.limeInk} />
-      </View>
-      <View style={{ gap: 3 }}>
-        <Text accessibilityRole="header" style={{ color: c.courtInk, fontSize: 25, lineHeight: 30, fontWeight: '700', letterSpacing: -0.6 }}>Player performance</Text>
-        <T small style={{ color: c.courtSub }}>Review totals across matches.</T>
-      </View>
-    </View>
+    <ScreenTitle label="Analysis" title="Player performance" />
     <View testID="player-report-columns" style={{ flexDirection: columns ? 'row' : 'column', alignItems: 'flex-start', gap: 16 }}>
       <View testID="player-report-filters" style={{ width: columns ? 300 : '100%', minWidth: 0 }}>
         <Card>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Icon name="sliders" size={18} color={c.accent} />
-            <T bold>Report filters</T>
-          </View>
-          <Choices label="Player" value={playerId} options={players.map(player => ({ value: player.id, label: player.name }))} onChange={onPlayer} disabled={busy} />
+          <SectionTitle icon="sliders" title="Report filters" />
+          <Choices columns={2} label="Player" value={playerId} options={players.map(player => ({ value: player.id, label: player.name }))} onChange={onPlayer} disabled={busy} />
           {hasEvents && <Button label={eventLabel} disabled={busy} onPress={onChooseEvent} style={{ backgroundColor: c.bg }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
               <Icon name="calendar" size={17} color={c.accent} />
@@ -78,7 +66,7 @@ export function PlayerPerformance({ players, matches, playerId, event, hasEvents
               <Icon name="chevron-right" size={16} color={c.sub} />
             </View>
           </Button>}
-          <Choices<Period> label="Period" value={period} options={periods} onChange={setPeriod} disabled={busy} />
+          <Choices<Period> columns={2} label="Period" value={period} options={periods} onChange={setPeriod} disabled={busy} />
           {period === 'custom' && <View style={{ gap: 10, borderTopWidth: 1, borderColor: c.line, paddingTop: 10 }}>
             <Field label="From (YYYY-MM-DD)" value={customFrom} onChange={setCustomFrom} maxLength={10} />
             <Field label="To (YYYY-MM-DD)" value={customTo} onChange={setCustomTo} maxLength={10} />
@@ -94,7 +82,7 @@ export function PlayerPerformance({ players, matches, playerId, event, hasEvents
               <T small muted>{report.scope}</T>
               {performanceCountLabels(report).map((label, index) => <T key={label} small={index !== 0} bold={index === 0}
                 style={index === 0 ? { fontSize: 20, lineHeight: 26, letterSpacing: -0.4 } : { fontVariant: ['tabular-nums'] }}>{label}</T>)}
-              <Button icon="download" disabled={busy} onPress={() => onExport(report)} style={{ marginTop: 6, alignSelf: 'flex-start' }}>Export player PDF</Button>
+              <Button primary icon="download" disabled={busy} onPress={() => onExport(report)} style={{ marginTop: 6, alignSelf: 'flex-start' }}>Export player PDF</Button>
             </Card>
             <PressurePoints names={[report.name]} stats={[report.stats]} />
             <StatsTable name={report.name} stats={report.stats} />

@@ -296,7 +296,7 @@ try:
 
     tap(text='Pause', scroll=True)
     wait_for(text='Match paused')
-    tap(text='Match details')
+    tap(label='Match details')
     wait_for(resource='edit-opponent-name')
     replace_name('edit-opponent-name', 'Robin')
     tap(text='Save match details', scroll=True)
@@ -320,7 +320,7 @@ try:
     capture('tennis-native-report.png')
 
     tap(resource='back-to-matches')
-    tap(text='Player performance', scroll=True)
+    tap(label='Player performance', scroll=True)
     tap(text='Export player PDF', scroll=True)
     exercise_prepared_pdf('Player performance', 'player')
     wait_for(text='Export player PDF')

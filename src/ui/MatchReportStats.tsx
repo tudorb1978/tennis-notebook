@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { countRows, formattedRates, strokeMetrics, strokeRows } from '../reports/metrics.ts';
 import type { PlayerStats, summarisePoints } from '../domain/points.ts';
 import { pressurePointExplanation, pressurePointRows } from '../reports/report.ts';
-import { Icon } from './Icon.tsx';
+import { SectionTitle } from './ScreenTitle.tsx';
 import { Card, T, useTheme } from './kit.tsx';
 
 const sides = [0, 1] as const;
@@ -78,10 +78,21 @@ export function MatchReportStats({ names, stats, title, showPressure = false }: 
   const pressure = showPressure ? pressurePointRows(players) : [];
 
   return <Card style={{ gap: 14, padding: 12 }}>
-    <View style={styles.heading}>
-      <View style={[styles.icon, { backgroundColor: c.soft }]}><Icon name="chart" size={17} color={c.accent} /></View>
-      <T bold style={styles.title}>{title}</T>
-    </View>
+    <SectionTitle icon="chart" title={title} />
+    {coverage.points > 0 && <View style={{ gap: 8 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 6 }}>
+        {sides.map(side => <View key={side} style={{ flex: 1, alignItems: side ? 'flex-end' : 'flex-start' }}>
+          <Text numberOfLines={1} style={{ color: c.reportPlayers[side].ink, fontSize: 13, fontWeight: '600' }}>{names[side]}</Text>
+          <T bold style={{ color: c.reportPlayers[side].ink, fontSize: 23, lineHeight: 28 }}>
+            {Math.round(players[side].pointsWon / coverage.points * 100)}%
+          </T>
+        </View>)}
+      </View>
+      <View style={{ flexDirection: 'row', height: 9, borderRadius: 5, overflow: 'hidden' }}>
+        {sides.map(side => <View key={side} style={{ flex: players[side].pointsWon, backgroundColor: side === 0 ? '#69a144' : '#5285b7' }} />)}
+      </View>
+      <T small muted style={{ textAlign: 'center' }}>Share of recorded points won</T>
+    </View>}
     <SideBySideTable names={names} rows={rows} label="Metric" />
     {coverage.endings > 0 && <View style={styles.section}>
       <T bold>Shot breakdown</T>
@@ -101,16 +112,13 @@ export function MatchReportStats({ names, stats, title, showPressure = false }: 
 }
 
 const styles = StyleSheet.create({
-  frame: { borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
-  heading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  icon: { width: 33, height: 33, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 18, lineHeight: 24, flex: 1, minWidth: 0 },
-  section: { gap: 7 },
+  section: { gap: 8 },
+  frame: { borderRadius: 12, borderWidth: 1, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'stretch' },
   separator: { borderTopWidth: StyleSheet.hairlineWidth },
   metric: { flex: 1.3, minWidth: 0, paddingVertical: 8, paddingHorizontal: 7, alignSelf: 'center' },
   column: { flex: 1, minWidth: 0 },
-  player: { alignItems: 'center', justifyContent: 'center', padding: 4 },
+  player: { alignItems: 'center', justifyContent: 'center', padding: 7 },
   playerName: { fontSize: 13, lineHeight: 17, fontWeight: '700', textAlign: 'center' },
   value: { justifyContent: 'center', paddingVertical: 8, paddingHorizontal: 4 },
   number: { fontSize: 13, lineHeight: 19, fontWeight: '600', textAlign: 'center', fontVariant: ['tabular-nums'] },

@@ -1,6 +1,17 @@
 import { Image } from 'react-native';
 
 const icons = {
+  ball: require('../../assets/icons/ball.png'),
+  check: require('../../assets/icons/check.png'),
+  clock: require('../../assets/icons/clock.png'),
+  swap: require('../../assets/icons/swap.png'),
+  pause: require('../../assets/icons/pause.png'),
+  flag: require('../../assets/icons/flag.png'),
+  bolt: require('../../assets/icons/bolt.png'),
+  more: require('../../assets/icons/more.png'),
+  arrow: require('../../assets/icons/arrow.png'),
+  award: require('../../assets/icons/award.png'),
+  search: require('../../assets/icons/search.png'),
   calendar: require('../../assets/icons/calendar.png'),
   chart: require('../../assets/icons/chart.png'),
   'chevron-left': require('../../assets/icons/chevron-left.png'),

@@ -71,21 +71,19 @@ function Main() {
     <StatusBar style="dark" />
     {screen === 'match' && tab === 'record' && projection?.score.status === 'in-progress' && <AwakeWhileRecording />}
     <View style={layout.header}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <Image source={require('./assets/tennis-notebook-mark.png')} resizeMode="contain" style={{ width: 36, height: 36 }} accessible={false} />
-        {screen === 'home' || screen === 'loading'
-          ? <Image source={require('./assets/tennis-notebook-wordmark.png')} accessible accessibilityLabel="tennis-notebook"
-            resizeMode="contain" style={{ width: 114, height: 36, tintColor: c.ink }} />
-          : <Button quiet compact={showRecordingNotes} icon="chevron-left" testID="back-to-matches" disabled={busy} onPress={() => void home()}>Matches</Button>}
-      </View>
+      {screen === 'home' || screen === 'loading' ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Image source={require('./assets/tennis-notebook-mark.png')} resizeMode="contain" style={{ width: 37, height: 37 }} accessible={false} />
+        <Image source={require('./assets/tennis-notebook-wordmark.png')} accessible accessibilityLabel="Tennis Notebook"
+          resizeMode="contain" style={{ width: 114, height: 36, tintColor: c.ink }} />
+      </View> : <Button quiet compact icon="chevron-left" testID="back-to-matches" disabled={busy} onPress={() => void home()}>Matches</Button>}
       {busy ? <View accessibilityLiveRegion="polite"><T small muted>Saving…</T></View>
-        : screen === 'home' ? <Button icon="settings" compact style={{ paddingHorizontal: 10 }} disabled={!available} onPress={() => openPanel('settings')}>Settings</Button>
-        : screen === 'match' && record && <Row style={{ flex: 1, minWidth: 0, justifyContent: 'flex-end', gap: 4 }}>
-          {showRecordingNotes && <Button quiet compact onPress={openMatchNotes}>Match notes</Button>}
-          <Button quiet compact={showRecordingNotes} onPress={() => openPanel('match-details')}>Match details</Button>
+        : screen === 'home' ? <Button icon="settings" compact style={{ paddingHorizontal: 12, borderRadius: 16 }} disabled={!available} onPress={() => openPanel('settings')}>Settings</Button>
+        : screen === 'match' && record && <Row style={{ flex: 1, minWidth: 0, justifyContent: 'flex-end', gap: 6 }}>
+          {showRecordingNotes && <Button compact icon="note" label="Match notes" onPress={openMatchNotes} style={{ paddingHorizontal: 10 }}>Notes</Button>}
+          <Button quiet compact icon="sliders" label="Match details" onPress={() => openPanel('match-details')}>Details</Button>
         </Row>}
     </View>
-    {pinScore && <View style={{ width: '100%', maxWidth: 620, alignSelf: 'center', paddingHorizontal: 18, paddingBottom: 5 }}>{scoreboard}</View>}
+    {pinScore && <View style={{ width: '100%', maxWidth: 620, alignSelf: 'center', paddingHorizontal: layout.header.paddingHorizontal, paddingBottom: 3 }}>{scoreboard}</View>}
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       {screen === 'home' ? <View style={[layout.content, { flex: 1, paddingTop: 0, paddingBottom: 0 }]}>
         <Content testID="app-content" style={{ flex: 1 }}>
@@ -132,17 +130,17 @@ function Main() {
     </KeyboardAvoidingView>
     {screen === 'match' && <View style={layout.footer}><View style={layout.footerContent}>
       {canRecord && <Button testID="undo" label="Undo last action" quiet compact style={{ paddingHorizontal: 6 }} disabled={busy || !projection?.lastActionId} onPress={() => void undo()}>
-        <View style={{ alignItems: 'center', gap: 3 }}><Icon name="undo" color={c.sub} size={17} /><T small muted style={{ fontSize: 11, lineHeight: 15 }}>Undo</T></View>
+        <View style={{ alignItems: 'center', gap: 3 }}><Icon name="undo" color={c.sub} size={20} /><T small muted style={{ fontSize: 12, lineHeight: 16 }}>Undo</T></View>
       </Button>}
       {matchTabs.filter(({ value }) => canRecord || value !== 'record').map(({ value, label, icon }) => {
         const selected = tab === value;
-        const color = selected ? c.accent : c.sub;
+        const color = selected ? c.on : c.sub;
         return <Button key={value} testID={`tab-${value}`} label={label} toggle compact quiet selected={selected} disabled={busy}
-          style={{ flex: 1, paddingHorizontal: 6, backgroundColor: selected ? c.soft : 'transparent', borderColor: 'transparent' }}
+          style={{ flex: 1, paddingHorizontal: 6, backgroundColor: selected ? c.accent : 'transparent', borderColor: 'transparent' }}
           onPress={() => selectTab(value)}>
           <View style={{ alignItems: 'center', gap: 3 }}>
-            <Icon name={icon} color={color} size={17} />
-            <T small bold style={{ color, fontSize: 11, lineHeight: 15 }}>{label}</T>
+            <Icon name={icon} color={color} size={20} />
+            <T small bold style={{ color, fontSize: 12, lineHeight: 16 }}>{label}</T>
           </View>
         </Button>;
       })}

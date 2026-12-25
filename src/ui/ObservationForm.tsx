@@ -10,7 +10,7 @@ import { Button, Card, Choices, Content, Divider, Heading, playerBadgeColors, Ro
 import { revealFocusedInput, useKeyboardReveal } from './keyboard.ts';
 import { Icon } from './Icon.tsx';
 
-function NoteSectionTitle({ icon, title, detail }: { icon: 'court' | 'note' | 'players'; title: string; detail?: string }) {
+function NoteSectionTitle({ icon, title, detail }: { icon: 'court' | 'flag' | 'players'; title: string; detail?: string }) {
   const c = useTheme();
   return <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 9 }}>
     <View style={{ width: 32, height: 32, borderRadius: 9, backgroundColor: c.soft, alignItems: 'center', justifyContent: 'center' }}>
@@ -119,20 +119,26 @@ export function PointNotesEditor({ input, names, busy, errorBlock, onSave }: {
     {errorBlock}
     <View style={{ gap: 4 }}>
       <Heading>Point notes</Heading>
-      <T small muted>Mark what you noticed during this point.</T>
+      <T small muted>Choose any that apply. Tap again to clear.</T>
     </View>
     <PointNotesField value={observations.notes} onChange={notes => set('notes', notes)} />
     <Card style={{ padding: 12, gap: 9 }}>
       <NoteSectionTitle icon="court" title="Rally length" />
       <Row style={{ alignItems: 'stretch' }}>
-        {(['long', 'very-long'] as const).map(length => <Toggle key={length} label={rallyLengthLabels[length]}
-          style={{ flexGrow: 1, flexBasis: 136, maxWidth: '100%', paddingHorizontal: 8 }}
-          checked={rally === length} disabled={busy} onChange={checked => set('rallyLength', checked ? length : null)} />)}
+        {(['long', 'very-long'] as const).map(length => {
+          const selected = rally === length;
+          return <Button key={length} toggle selected={selected} label={rallyLengthLabels[length]} disabled={busy}
+            style={{ flex: 1, minWidth: 0, paddingHorizontal: 4, alignItems: 'center', gap: 2 }}
+            onPress={() => set('rallyLength', selected ? null : length)}>
+            <T small bold style={{ color: selected ? c.on : c.ink }}>{length === 'long' ? 'Long rally' : 'Very long rally'}</T>
+            <T small style={{ color: selected ? c.on : c.sub }}>Over {length === 'long' ? 15 : 25} shots</T>
+          </Button>;
+        })}
       </Row>
       {rally === 'legacy' && <T small muted>Previously marked as a long rally. Choose an estimate if you remember the length.</T>}
     </Card>
     <Card style={{ padding: 12, gap: 9 }}>
-      <NoteSectionTitle icon="note" title="Questionable or disputed call" />
+      <NoteSectionTitle icon="flag" title="Questionable or disputed call" />
       <View style={{ gap: 6 }}>
         <T small bold>Call made by</T>
         <Row style={{ flexWrap: 'nowrap', alignItems: 'stretch' }}>
@@ -163,7 +169,7 @@ export function PointNotesEditor({ input, names, busy, errorBlock, onSave }: {
         <Divider />
         <T small muted>Choose the player who showed each behaviour.</T>
         {playerNoteGroups.map(({ title, notes }) => <View key={title} style={{ gap: 6, marginTop: 4 }}>
-          <View style={{ ...gridRow, borderRadius: 8, paddingVertical: 6, backgroundColor: title === 'Positive' ? c.soft : c.bg }}>
+          <View style={{ ...gridRow, borderRadius: 8, paddingVertical: 6, backgroundColor: title === 'Positive' ? c.soft : '#faf0e5' }}>
             <T small bold style={{ flex: 1, paddingLeft: 8 }}>{title}</T>
             {([0, 1] as const).map(side => {
               const { backgroundColor, ink } = playerBadgeColors(c, side);
@@ -191,7 +197,7 @@ export function PointNotesEditor({ input, names, busy, errorBlock, onSave }: {
     </Stack></Content></ScrollView>
     <View style={layout.footer}>
       <View style={layout.footerContent}>
-        <Button primary style={{ flex: 1 }} testID="save-point-notes" disabled={busy}
+        <Button primary icon="check" style={{ flex: 1 }} testID="save-point-notes" disabled={busy}
           onPress={() => onSave({ ...input, observations })}>Save notes</Button>
       </View>
     </View>

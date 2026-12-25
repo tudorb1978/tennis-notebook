@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="960" viewBox="0 -80 260 320">
+  <defs>
+    <linearGradient id="paint" x2="1" y2=".6">
+      <stop stop-color="#115340"/><stop offset="1" stop-color="#228568"/>
+    </linearGradient>
+    <linearGradient id="shade">
+      <stop stop-color="#0d352d"/><stop offset=".53" stop-color="#0d352d" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="felt" cx=".28" cy=".22" r=".81">
+      <stop stop-color="#f7ffbf"/><stop offset=".55" stop-color="#daff66"/><stop offset=".9" stop-color="#acd841"/><stop offset="1" stop-color="#94c342"/>
+    </radialGradient>
+    <clipPath id="crop"><circle r="25"/></clipPath>
+  </defs>
+  <path fill="#124b3d" d="M0 240 170 -80H260V240Z"/>
+  <g transform="rotate(-29 178 79)">
+    <path fill="url(#paint)" d="M63 -140h260v430H63z"/>
+    <path fill="#0f664e" d="M85 -140h65v430H85z"/>
+    <path fill="#2d9273" d="M150 60h140v60H150z"/>
+    <g fill="none" stroke="#afd9ba" stroke-width="1.8" opacity=".85">
+      <path d="M63 -140v430m22-430v430m215-170H85m65 0V-140M85 0h215M150 60h150M63 142h240"/>
+    </g>
+    <path d="M63 142h240v180H63z" fill="#0d4035" opacity=".35"/>
+  </g>
+  <path fill="url(#shade)" d="M0 -80h260v320H0z"/>
+  <ellipse cx="203" cy="106" rx="31" ry="11" fill="#052b27" opacity=".36" transform="rotate(-26 203 106)"/>
+  <path d="M20 141C75 135 112 61 159 69" stroke="#d8fc92" stroke-width="1.6" stroke-dasharray="4 6" fill="none" opacity=".76"/>
+  <g transform="translate(186 73) rotate(29)">
+    <circle r="25" fill="url(#felt)"/>
+    <path d="M-19-23C-1-10-1 10-19 23 M19-23C1-10 1 10 19 23" stroke="#ffffe9" stroke-width="2.6" fill="none" clip-path="url(#crop)"/>
+  </g>
+</svg>
