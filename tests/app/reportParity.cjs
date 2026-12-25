@@ -114,7 +114,10 @@ function fixture() {
     }
     assert.doesNotMatch(summary, /Set 1 stats/);
     assert.doesNotMatch(detailed, /Match stats |Worked on consistency/);
-    for (const text of [sets, detailed, combined]) {
+    assert.doesNotMatch(detailed, /Set \d+ stats|Match tie-break stats|shot breakdown|Points by rally length|Unforced errors by type/i);
+    assert.match(detailed, /Point description · Set 1/);
+    assert.match(detailed, /Aim <deep> & wide/);
+    for (const text of [sets, combined]) {
       assert.equal(text.match(/Set 1 stats/g)?.length, 1);
       assert.match(text, /Set 1 stats · .*?In progress/);
       assert.match(text, /Set 1 shot breakdown/);
@@ -142,7 +145,7 @@ function fixture() {
     const player = await pdf('player', button('Export player PDF'));
     assert.match(player, /Total 20 3 0/);
     assert.match(player, /58% *\(23\/40\)/);
-    for (const text of [summary, sets, detailed, combined, player]) {
+    for (const text of [summary, sets, combined, player]) {
       assert.match(text, /Normal \(5-10\) 1 1 50% 2 5%/);
       assert.match(text, /Unknown rally length 19 19 50% 38 95% Total 20 20 50% 40 100%/);
       assert.match(text, /Backhand 0 0 0 2 2 66\.7% Serve 0 0 1 0 1 33\.3% Total 0 0 1 2 3 100% % by type 0% 0% 33\.3% 66\.7%/);

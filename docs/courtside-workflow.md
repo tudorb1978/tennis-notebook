@@ -124,5 +124,5 @@ Open **PDF report** from the match report. On a phone you can view or share the 
 
 - **Match stats summary** includes match statistics and match notes.
 - **Match & set stats summaries** adds statistics for each set played and any deciding match tie-break. It is available from the first set of a multi-set format.
-- **Point by point** shows scores, shots, point notes and adjustments in order, followed by each set’s statistics.
+- **Point by point** shows scores, shots, point notes and adjustments in order, without statistics tables.
 - **Full combined report** includes the match summary, observations and the point log with set statistics. For a single-set format, the match and set statistics are identical and appear once.

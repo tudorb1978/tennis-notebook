@@ -470,7 +470,7 @@ export async function createMatchPDF(record: MatchRecord, assets: ReportAssets, 
     if (variant === 'summary') return;
     const showPoints = variant === 'point-by-point' || variant === 'combined';
     // A single set has the same figures as the match summary already in the combined report.
-    const showSetStats = variant !== 'combined' || record.format.stages.length > 1;
+    const showSetStats = variant === 'match-and-sets' || (variant === 'combined' && record.format.stages.length > 1);
     const stages = buildPointByPoint(projection, names);
     const logIntro: TextBlock[] = [
       ['Point by point', 'heading', 4],
