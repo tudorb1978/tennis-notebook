@@ -12,7 +12,7 @@ module.exports = function recordingFixture(getPage) {
   const noPointSaved=()=>expect(getPage().getByTestId('point-saved-confirmation')).toHaveCount(0,{timeout:1000});
   const choose=async(label,value)=>{await getPage().getByText(label,{exact:true}).locator('..').getByRole('button',{name:value,exact:true}).click();};
   const pickWinner=side=>getPage().getByTestId(`point-winner-${side}`).click();
-  const serviceQuestion=async(step,missed=false)=>{
+  const serviceQuestion=async(step)=>{
     for(const name of ['first-serve','second-serve','return-result','return-stroke']){
       const question=getPage().getByTestId(`service-step-${name}`);
       if(name===step)await expect(question).toBeVisible();else await expect(question).toHaveCount(0);
@@ -21,10 +21,11 @@ module.exports = function recordingFixture(getPage) {
     await expect(getPage().getByTestId('skip-service-detail')).toHaveCount(step==='point-ending'?0:1);
     for(const side of [0,1]){
       const option=getPage().getByTestId(`point-winner-${side}`);
-      if(step==='point-ending'&&!missed)await expect(option).toBeVisible();else await expect(option).toHaveCount(0);
+      if(step==='point-ending')await expect(option).toBeVisible();else await expect(option).toHaveCount(0);
     }
+    await expect(getPage().locator('[data-testid^="missed-"]')).toHaveCount(step==='return-result'?9:0);
+    await expect(getPage().locator('[data-testid^="return-in-"]')).toHaveCount(step==='return-result'?3:0);
     if(step!=='point-ending'){
-      await expect(getPage().getByTestId('missed-unknown-unknown')).toHaveCount(0);
       await expect(getPage().locator('[data-testid^="ending-section-"]')).toHaveCount(0);
     }
   };

@@ -10,9 +10,8 @@ test('Skipping the serve still asks about the return without inventing service s
   assert.equal(skipped.serveStep, 'return-result');
   assert.deepEqual(skipped.observations, emptyObservations());
   assert.equal(serveEntryStep(JSON.parse(JSON.stringify(skipped))), 'return-result');
-  const returned = answerServeEntry(skipped, { ...skipped.observations, returnResult: 'in' });
-  assert.equal(returned.serveStep, 'return-stroke');
-  const finished = answerServeEntry(returned, { ...returned.observations, returnStroke: 'backhand' });
+  const finished = answerServeEntry(skipped, { ...skipped.observations, returnResult: 'in', returnStroke: 'backhand' });
+  assert.equal(finished.observations.returnStroke, 'backhand');
   assert.equal(finished.serveStep, 'point-ending');
   const point = recordPoint(createScore(presets['fast4-single'], 0), {
     type: 'ending', actor: 0, ending: 'winner', stroke: 'forehand', observations: finished.observations,
@@ -39,7 +38,7 @@ test('Skipping second serve preserves the first fault and unknown return results
 
 test('Changing an earlier answer clears dependent observations while Back alone preserves them', () => {
   const observations = { ...emptyObservations(), firstServe: 'fault', secondServe: 'in',
-    returnResult: 'error', returnStroke: 'backhand', notes: 'Keep this note.' } as const;
+    returnResult: 'in', returnStroke: 'backhand', notes: 'Keep this note.' } as const;
   const draft = { observations, serveStep: 'point-ending' as const };
   assert.equal(previousServeEntryStep(draft), 'return-result');
   assert.equal(draft.observations, observations);
@@ -49,8 +48,8 @@ test('Changing an earlier answer clears dependent observations while Back alone 
   assert.equal(first.observations.returnResult, 'unknown');
   assert.equal(first.observations.returnStroke, 'unknown');
   assert.equal(first.observations.notes, observations.notes);
-  const result = answerServeEntry({ ...draft, serveStep: 'return-result' }, { ...observations, returnResult: 'in' });
-  assert.equal(result.serveStep, 'return-stroke');
+  const result = answerServeEntry({ ...draft, serveStep: 'return-result' }, { ...observations, returnResult: 'in', returnStroke: 'unknown' });
+  assert.equal(result.serveStep, 'point-ending');
   assert.equal(result.observations.returnStroke, 'unknown');
   const skipped = skipServeEntry({ ...draft, serveStep: 'return-result' });
   assert.equal(skipped.observations.returnResult, 'unknown');
@@ -61,32 +60,43 @@ test('Legacy drafts resume conservatively and pending winner or shot choices ret
   const empty = { observations: emptyObservations() };
   assert.equal(serveEntryStep(empty), 'first-serve');
   assert.equal(serveEntryStep({ observations: { ...empty.observations, firstServe: 'in' } }), 'return-result');
-  assert.equal(serveEntryStep({ observations: { ...empty.observations, returnResult: 'error' } }), 'point-ending');
+  assert.equal(serveEntryStep({ observations: { ...empty.observations, returnResult: 'error' } }), 'return-result');
   assert.equal(serveEntryStep({ observations: { ...empty.observations, returnStroke: 'forehand' } }), 'point-ending');
   assert.equal(serveEntryStep({ ...empty, pending: { winner: 0 } }), 'point-ending');
   assert.equal(serveEntryStep({ ...empty, pending: { actor: 1, ending: 'forced-error' } }), 'point-ending');
 });
 
-test('Missed returns go directly to the combined ending, including a draft from the old stroke question', () => {
+test('A successful return goes straight to the winner, even if only the result was seen', () => {
   const observations = { ...emptyObservations(), firstServe: 'in' } as const;
-  const missed = answerServeEntry({ observations }, { ...observations, returnResult: 'error' });
-  assert.equal(missed.serveStep, 'point-ending');
-  assert.equal(serveEntryStep({ ...missed, serveStep: 'return-stroke' }), 'point-ending');
-  assert.equal(previousServeEntryStep(missed), 'return-result');
-  const changed = answerServeEntry({ ...missed, serveStep: 'return-result' }, { ...observations, returnResult: 'in' });
-  assert.equal(changed.serveStep, 'return-stroke');
-  assert.throws(() => missedReturnInput(changed.observations, 0, 'forced-error', 'forehand'));
+  for (const returnStroke of ['forehand', 'backhand', 'unknown'] as const) {
+    const result = answerServeEntry({ observations }, { ...observations, returnResult: 'in', returnStroke });
+    assert.equal(serveEntryStep(result), 'point-ending');
+    assert.equal(previousServeEntryStep(result), 'return-result');
+    assert.equal(result.observations.returnStroke, returnStroke);
+    const point = recordPoint(createScore(presets['fast4-single'], 0), {
+      type: 'winner-only', winner: 1, observations: result.observations,
+    }).point;
+    assert.equal(summarisePoints([point]).players[1].returnsIn, 1);
+  }
+});
+
+test('Older return drafts resume without awarding a point or repeating the serve', () => {
+  const observations = { ...emptyObservations(), firstServe: 'in' } as const;
+  for (const serveStep of ['return-stroke', 'point-ending'] as const) {
+    assert.equal(serveEntryStep({ observations: { ...observations, returnResult: 'in' }, serveStep }), 'point-ending');
+    assert.equal(serveEntryStep({ observations: { ...observations, returnResult: 'error' }, serveStep }), 'return-result');
+  }
 });
 
 test('Each missed return choice awards the actual server and records only known details', () => {
-  const observations = { ...emptyObservations(), firstServe: 'fault', secondServe: 'in', returnResult: 'error' } as const;
+  const observations = { ...emptyObservations(), firstServe: 'fault', secondServe: 'in', returnResult: 'in', returnStroke: 'backhand' } as const;
   for (const server of [0, 1] as const) {
     const receiver = server === 0 ? 1 : 0;
     for (const ending of ['unforced-error', 'forced-error', 'unknown'] as const) {
       for (const stroke of ['forehand', 'backhand', 'unknown'] as const) {
         const input = missedReturnInput(observations, server, ending, stroke);
         const { point } = recordPoint(createScore(presets['fast4-single'], 0), { ...input, actualServer: server });
-        assert.deepEqual(point.observations, { ...observations, returnStroke: stroke });
+        assert.deepEqual(point.observations, { ...observations, returnResult: 'error', returnStroke: stroke });
         assert.equal(point.winner, server);
         assert.equal(point.ending, ending);
         assert.equal(point.actor, ending === 'unknown' ? null : receiver);

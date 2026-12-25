@@ -8,14 +8,14 @@ import { validateFormat } from '../domain/scoring.ts';
 import type { MatchFormat, Side } from '../domain/scoring.ts';
 import { isMatchDate } from '../domain/matchDates.ts';
 import { serveEntrySteps } from '../domain/serveEntry.ts';
-import type { ServeEntryStep } from '../domain/serveEntry.ts';
+import type { StoredServeEntryStep } from '../domain/serveEntry.ts';
 
 export interface PlayerProfile { id: string; name: string; createdAt: string }
 export interface PlayerSnapshot { id: string | null; name: string }
 export type RecordingMode = 'score' | 'endings' | 'detailed';
 export const matchNotesMaxLength = 4000;
 export interface PendingEnding { actor: Side; ending: 'winner' | 'unforced-error' | 'forced-error' }
-export interface MatchDraft { observations: PointObservations; pending: PendingEnding | { winner: Side } | null; lets: number; actualServer?: Side | null; serveStep?: ServeEntryStep }
+export interface MatchDraft { observations: PointObservations; pending: PendingEnding | { winner: Side } | null; lets: number; actualServer?: Side | null; serveStep?: StoredServeEntryStep }
 interface MatchDetails {
   schemaVersion: 1;
   id: string;
@@ -77,7 +77,7 @@ export function validateMatch(value: unknown, purpose: 'read' | 'active' = 'read
   }
   if (!Array.isArray(value.events) || value.events.length > 20000) throw new Error('Invalid match history.');
   object(value.draft); object(value.draft.observations);
-  if (value.draft.serveStep !== undefined && !serveEntrySteps.includes(value.draft.serveStep as ServeEntryStep)) {
+  if (value.draft.serveStep !== undefined && !serveEntrySteps.includes(value.draft.serveStep as StoredServeEntryStep)) {
     throw new Error('Invalid serve entry step.');
   }
   if (value.draft.actualServer !== undefined && value.draft.actualServer !== null && value.draft.actualServer !== 0 && value.draft.actualServer !== 1) {

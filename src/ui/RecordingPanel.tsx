@@ -1,29 +1,28 @@
 import { View, Text, useWindowDimensions } from 'react-native';
 import { hasPointNotes } from '../domain/pointNotes.ts';
 import type { RecordingMode } from '../storage/model.ts';
-import type { ReturnError, ReturnStroke, ServeEntryStep } from '../domain/serveEntry.ts';
-import type { Side } from '../domain/scoring.ts';
+import type { ServeEntryStep } from '../domain/serveEntry.ts';
 import { other } from '../domain/scoring.ts';
 import { serveEntryStep } from '../domain/serveEntry.ts';
 import { endingNames, strokeNames } from '../reports/report.ts';
 import { Button, Card, Heading, PlayerBadge, playerBadgeColors, Row, Stack, T, useLayout, useTheme } from './kit.tsx';
 import { modeOptions } from './forms.tsx';
-import { OutcomeHelpButton } from './OutcomeGuide.tsx';
+import { ReturnRecordingCard } from './ReturnRecordingCard.tsx';
 import { LastShotCard } from './LastShotCard.tsx';
 import { ServeRecordingCard } from './ServeRecordingCard.tsx';
 import { ServeReturnSummary } from './ServeReturnSummary.tsx';
 import type { NotebookController } from '../application/useNotebook.ts';
 
-function PointProgress({ number, mode, step, pending, missed }: {
-  number: number; mode: RecordingMode; step: ServeEntryStep; pending: boolean; missed: boolean;
+function PointProgress({ number, mode, step, pending }: {
+  number: number; mode: RecordingMode; step: ServeEntryStep; pending: boolean;
 }) {
   const c = useTheme();
   const { width, fontScale } = useWindowDimensions();
   const detail = mode === 'detailed';
   const stages = mode === 'score' ? ['Score'] : !detail ? ['Winner', 'Shot']
-    : missed ? ['Serve', 'Return', 'Error'] : ['Serve', 'Return', 'Winner', 'Shot'];
+    : ['Serve', 'Return', 'Winner', 'Shot'];
   const current = pending ? stages.length - 1 : !detail ? 0 : step === 'point-ending' ? 2
-    : step === 'return-result' || step === 'return-stroke' ? 1 : 0;
+    : step === 'return-result' ? 1 : 0;
   return <Row style={{ paddingHorizontal: 3, gap: 10 }}>
     <Text accessibilityLiveRegion="polite" testID="point-number" style={{ color: c.accent, fontSize: 12, lineHeight: 18, letterSpacing: 0.7, fontWeight: '700' }}>
       {`POINT ${number}`}
@@ -37,44 +36,6 @@ function PointProgress({ number, mode, step, pending, missed }: {
       </View>)}
     </View>)}
   </Row>;
-}
-
-function MissedReturnCard({ receiver, name, busy, onHelp, onBack, onSave }: {
-  receiver: Side; name: string; busy: boolean; onHelp: () => void; onBack: () => void;
-  onSave: (ending: ReturnError, stroke: ReturnStroke) => void;
-}) {
-  const c = useTheme();
-  const { width, fontScale } = useWindowDimensions();
-  const { backgroundColor, borderColor, ink } = playerBadgeColors(c, receiver);
-  const narrow = width / fontScale < 315;
-  return <Card style={{ paddingHorizontal: 12, paddingTop: 5, paddingBottom: 12, gap: 10 }}>
-    <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
-      <PlayerBadge side={receiver} style={{ alignSelf: 'center' }}>{`${name} missed the return`}</PlayerBadge>
-      <Row style={{ gap: 2, flexWrap: 'nowrap' }}>
-        <OutcomeHelpButton onPress={onHelp} disabled={busy} />
-        <Button quiet compact icon="chevron-left" testID="service-back" disabled={busy} onPress={onBack}>Back</Button>
-      </Row>
-    </Row>
-    {(['unforced-error', 'forced-error', 'unknown'] as const).map(ending => {
-      const title = ending === 'unknown' ? 'Not sure which error' : endingNames[ending];
-      return <View key={ending} style={[{ gap: 5 }, ending === 'unknown' && { borderTopWidth: 1, borderColor: c.line, paddingTop: 10 }]}>
-        <T small bold style={{ fontSize: 14, color: ending === 'unknown' ? c.sub : ink }}>{title}</T>
-        <Row style={{ gap: 6, alignItems: 'stretch' }}>
-          {(['forehand', 'backhand', 'unknown'] as const).map(stroke => {
-            const unknown = stroke === 'unknown';
-            return <Button key={stroke} compact disabled={busy}
-              testID={`missed-${ending}-${stroke}`}
-              label={`${name}, ${title}, ${unknown ? 'unknown stroke' : strokeNames[stroke]}`}
-              onPress={() => onSave(ending, stroke)}
-              style={{ flexGrow: 1, flexBasis: narrow ? '46%' : '30%', paddingHorizontal: 2,
-                minHeight: 52, backgroundColor: unknown ? c.bg : backgroundColor, borderColor: unknown ? c.line : borderColor }}>
-              <T small bold style={{ textAlign: 'center', color: unknown ? c.sub : ink }}>{unknown ? 'Unknown stroke' : strokeNames[stroke]}</T>
-            </Button>;
-          })}
-        </Row>
-      </View>;
-    })}
-  </Card>;
 }
 
 function PreviousPoint({ state }: { state: Pick<NotebookController, 'record' | 'projection' | 'busy' | 'openPointPanel'> }) {
@@ -140,15 +101,14 @@ export function RecordingPanel({ state }: { state: RecordingState }) {
     <PreviousPoint state={state} />
   </Stack>;
   const detailed = record.mode === 'detailed';
-  const missed = detailed && serviceStep === 'point-ending' && obs.returnResult === 'error';
   const names = [record.players[0].name, record.players[1].name] as const;
-  const showServe = detailed && (serviceStep === 'return-result' || serviceStep === 'return-stroke' || serviceStep === 'point-ending');
+  const showServe = detailed && (serviceStep === 'return-result' || serviceStep === 'point-ending');
   const serviceReference = showServe && pointServer !== undefined
     ? <ServeReturnSummary observations={obs} names={names} server={pointServer} lets={record.draft.lets}
-        busy={busy} showReturn={serviceStep === 'point-ending' && !missed} onChange={revisitService} />
+        busy={busy} showReturn={serviceStep === 'point-ending'} onChange={revisitService} />
     : null;
   const progress = <PointProgress number={projection.points.length + 1} mode={record.mode} step={serviceStep}
-    pending={!!pending} missed={missed} />;
+    pending={!!pending} />;
   if (pending) {
     const winner = 'winner' in pending ? pending.winner : pending.ending === 'winner' ? pending.actor : other(pending.actor);
     return <View style={{ gap: 8 }}>
@@ -170,23 +130,24 @@ export function RecordingPanel({ state }: { state: RecordingState }) {
       {serviceReference}
     </View>;
   }
-  const missedReturner = missed && pointServer !== undefined ? other(pointServer) : null;
   const serviceQuestion = record.mode === 'detailed' && serviceStep !== 'point-ending';
   const serviceBack = record.mode === 'detailed' ? <Button quiet compact icon="chevron-left" testID="service-back"
     disabled={busy} onPress={stepBack}>Back</Button> : null;
   return <View style={{ gap: 11 }}>
     {progress}
-    {serviceQuestion && pointServer !== undefined && <ServeRecordingCard
+    {serviceQuestion && pointServer !== undefined && (serviceStep === 'return-result' ? <ReturnRecordingCard
+      receiver={other(pointServer)} name={names[other(pointServer)]} busy={busy}
+      onHelp={() => setGuideOpen(true)} onBack={stepBack} onMiss={state.recordMissedReturn}
+      onIn={returnStroke => void saveDraft({ ...obs, returnResult: 'in', returnStroke })}
+      onSkip={() => void skipServiceDetail()}
+    /> : <ServeRecordingCard
       step={serviceStep} names={names} server={pointServer}
       observations={obs} lets={record.draft.lets} busy={busy}
       onObservations={saveDraft} onEnding={saveServiceEnding} onSkip={() => void skipServiceDetail()}
       onStepBack={stepBack} onSkipToWinner={skipToWinner}
       onLet={() => void addLet()}
-    />}
-    {!serviceQuestion && (missedReturner !== null ? <MissedReturnCard
-      receiver={missedReturner} name={names[missedReturner]} busy={busy}
-      onHelp={() => setGuideOpen(true)} onBack={stepBack} onSave={state.recordMissedReturn}
-    /> : <Card style={{ padding: 14, gap: 12 }}>
+    />)}
+    {!serviceQuestion && <Card style={{ padding: 14, gap: 12 }}>
       <Row style={{ justifyContent: 'space-between' }}>
         <Row style={{ flex: 1, flexWrap: 'nowrap' }}>
           <T bold style={{ fontSize: 19, flex: 1, minWidth: 0 }}>Who won the point?</T>
@@ -203,7 +164,7 @@ export function RecordingPanel({ state }: { state: RecordingState }) {
           ><T bold style={{ color: ink, fontSize: 18, textAlign: 'center' }}>{name}</T></Button>;
         })}
       </View>
-    </Card>)}
+    </Card>}
     {serviceReference}
     <PreviousPoint state={state} />
     <View style={{ marginTop: 5, borderTopWidth: 1, borderColor: c.line, paddingTop: 6 }}>

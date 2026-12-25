@@ -3,10 +3,11 @@ import { other } from './scoring.ts';
 import type { Side } from './scoring.ts';
 
 export const serveEntrySteps = ['first-serve', 'second-serve', 'return-result', 'return-stroke', 'point-ending'] as const;
-export type ServeEntryStep = typeof serveEntrySteps[number];
+export type StoredServeEntryStep = typeof serveEntrySteps[number];
+export type ServeEntryStep = Exclude<StoredServeEntryStep, 'return-stroke'>;
 interface EntryDraft {
   observations: PointObservations;
-  serveStep?: ServeEntryStep;
+  serveStep?: StoredServeEntryStep;
   pending?: unknown;
 }
 interface EntryUpdate { observations: PointObservations; serveStep: ServeEntryStep }
@@ -14,12 +15,13 @@ interface EntryUpdate { observations: PointObservations; serveStep: ServeEntrySt
 // Unknown is a real answer. The saved cursor distinguishes it from an unanswered question.
 export function serveEntryStep(draft: EntryDraft): ServeEntryStep {
   if (draft.pending) return 'point-ending';
-  // Older drafts can still be on the separate stroke question after a miss.
-  if (draft.observations.returnResult === 'error' && (!draft.serveStep || draft.serveStep === 'return-stroke')) return 'point-ending';
-  if (draft.serveStep) return draft.serveStep;
   const obs = draft.observations;
-  if (obs.returnStroke !== 'unknown') return 'point-ending';
-  if (obs.returnResult !== 'unknown') return 'return-stroke';
+  // Honour Back before interpreting any observations left by an earlier answer.
+  if (draft.serveStep === 'first-serve' || draft.serveStep === 'second-serve' || draft.serveStep === 'return-result') return draft.serveStep;
+  // A miss awaiting classification in an older draft needs the combined choices.
+  if (obs.returnResult === 'error') return 'return-result';
+  if (draft.serveStep === 'point-ending' || draft.serveStep === 'return-stroke') return 'point-ending';
+  if (obs.returnResult !== 'unknown' || obs.returnStroke !== 'unknown') return 'point-ending';
   if (obs.firstServe === 'in' || obs.secondServe === 'in') return 'return-result';
   return obs.firstServe === 'fault' ? 'second-serve' : 'first-serve';
 }
@@ -36,10 +38,9 @@ export function answerServeEntry(draft: EntryDraft, observations: PointObservati
       observations: { ...observations, returnResult: 'unknown', returnStroke: 'unknown' }, serveStep: 'return-result',
     };
     case 'return-result': return {
-      observations: { ...observations, returnStroke: 'unknown' },
-      serveStep: observations.returnResult === 'in' ? 'return-stroke' : 'point-ending',
+      observations: observations.returnResult === 'in' ? observations : { ...observations, returnStroke: 'unknown' },
+      serveStep: 'point-ending',
     };
-    case 'return-stroke':
     case 'point-ending': return { observations, serveStep: 'point-ending' };
   }
 }
@@ -57,8 +58,7 @@ export function skipServeEntry(draft: EntryDraft): EntryUpdate {
     case 'return-result': return {
       observations: { ...obs, returnResult: 'unknown', returnStroke: 'unknown' }, serveStep: 'point-ending',
     };
-    case 'return-stroke':
-    case 'point-ending': return { observations: { ...obs, returnStroke: 'unknown' }, serveStep: 'point-ending' };
+    case 'point-ending': return { observations: obs, serveStep: 'point-ending' };
   }
 }
 
@@ -67,8 +67,7 @@ export function previousServeEntryStep(draft: EntryDraft): ServeEntryStep {
     case 'first-serve':
     case 'second-serve': return 'first-serve';
     case 'return-result': return draft.observations.firstServe === 'fault' ? 'second-serve' : 'first-serve';
-    case 'return-stroke': return 'return-result';
-    case 'point-ending': return draft.observations.returnResult === 'in' ? 'return-stroke' : 'return-result';
+    case 'point-ending': return 'return-result';
   }
 }
 
@@ -78,8 +77,7 @@ export type ReturnStroke = Exclude<PointObservations['returnStroke'], 'other'>;
 // The missed return is also the last shot. Save the two facts in one point,
 // even when the observer saw the stroke but cannot classify the error.
 export function missedReturnInput(obs: PointObservations, server: Side, ending: ReturnError, stroke: ReturnStroke): PointInput {
-  if (obs.returnResult !== 'error') throw new Error('A missed return is required.');
-  const observations = { ...obs, returnStroke: stroke };
+  const observations: PointObservations = { ...obs, returnResult: 'error', returnStroke: stroke };
   return ending === 'unknown'
     ? { type: 'winner-only', winner: server, observations }
     : { type: 'ending', actor: other(server), ending, stroke, observations };
