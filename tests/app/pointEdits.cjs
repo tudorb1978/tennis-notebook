@@ -74,7 +74,7 @@ const { expect } = require(pw + '/test');
     await tap(id('return-in-backhand'));
     await expect(id('shot-1-winner-forehand')).toBeInViewport({ ratio: 1 });
     await tap(id('reference-return'));
-    await expect(id('missed-unforced-error-forehand')).toHaveCSS('background-color', 'rgb(223, 235, 245)');
+    await expect(id('missed-unforced-error-forehand')).toHaveCSS('background-color', 'rgb(221, 242, 211)');
     await tap(id('missed-unforced-error-forehand'));
     await expect(page.getByText('Unforced error · Forehand', { exact: true })).toBeVisible();
     await score('15', '0');

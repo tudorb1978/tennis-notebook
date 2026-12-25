@@ -69,12 +69,27 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     if(['forehand','backhand'].includes(shot))await directShot(actor,type,shot);
     else{await moreShots(actor,type);await rareShot(shot);}
   };
+  const outcomeColours=[
+    ['rgb(188, 236, 201)','rgb(255, 217, 213)','rgb(255, 232, 186)'],
+    ['rgb(251, 224, 217)','rgb(221, 242, 211)','rgb(191, 235, 224)'],
+  ];
+  const serveColours=async server=>{
+    const [winner,unforced]=outcomeColours[server];
+    for(const id of ['first-ace','second-ace'])await expect(page.getByTestId(id)).toHaveCSS('background-color',winner);
+    await expect(page.getByTestId('second-double-fault')).toHaveCSS('background-color',unforced);
+    await expect(page.getByTestId('first-fault')).toHaveCSS('background-color','rgb(255, 255, 255)');
+  };
+  const returnColours=async receiver=>{
+    const [,unforced,forced]=outcomeColours[receiver];
+    for(const [error,colour] of [['unforced-error',unforced],['forced-error',forced]]){
+      const row='missed-'+error+'-';
+      for(const stroke of ['forehand','backhand'])await expect(page.getByTestId(row+stroke)).toHaveCSS('background-color',colour);
+      await expect(page.getByTestId(row+'unknown')).toHaveCSS('border-top-color',colour);
+    }
+    await expect(page.getByTestId('missed-unknown-forehand')).toHaveCSS('background-color','rgb(243, 246, 243)');
+  };
   const shotChoices=async()=>{
     const outcomes=['winner','unforced-error','forced-error'];
-    const colours=[
-      ['rgb(188, 236, 201)','rgb(255, 217, 213)','rgb(255, 232, 186)'],
-      ['rgb(251, 224, 217)','rgb(221, 242, 211)','rgb(191, 235, 224)'],
-    ];
     const sections=[0,1].flatMap(side=>outcomes.map(ending=>`ending-section-${side}-${ending}`));
     const displayed=page.locator('[data-testid^="ending-section-"]');
     await expect(displayed).toHaveCount(sections.length);
@@ -85,7 +100,7 @@ const output=process.env.TEST_OUTPUT||'/tmp';
       for(const shot of ['forehand','backhand']){
         const option=page.getByTestId(`shot-${side}-${ending}-${shot}`);
         await expect(option).toBeVisible();
-        await expect(option).toHaveCSS('background-color',colours[side][outcomes.indexOf(ending)]);
+        await expect(option).toHaveCSS('background-color',outcomeColours[side][outcomes.indexOf(ending)]);
         const box=await option.boundingBox();
         assert.ok(box.width>=48&&box.height>=48);
       }
@@ -336,9 +351,14 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     for (const label of ['First serve in','First serve ace','First serve fault','Second serve in','Second serve ace','Double fault'])
       await expect(button(label)).toBeVisible();
     await captureService('first-serve');
+    await serveColours(0);
     await expect(page.getByTestId('first-in')).toHaveCSS('background-color','rgb(224, 242, 174)');
     await otherServer.click();await serviceQuestion('first-serve');
     await expect(page.getByTestId('first-in')).toHaveCSS('background-color','rgb(223, 235, 245)');
+    await serveColours(1);
+    await page.getByTestId('first-in').click();await serviceQuestion('return-result');
+    await returnColours(0);
+    await button('Edit serve').click();await serviceQuestion('first-serve');
     await page.getByTestId('first-fault').click();await serviceQuestion('second-serve');
     await captureService('second-serve');
     await expect(page.getByTestId('first-in')).toHaveCount(0);
@@ -347,6 +367,7 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     await expect(page.getByTestId('second-in')).toHaveCSS('background-color','rgb(224, 242, 174)');
     await page.getByTestId('service-back').click();await serviceQuestion('first-serve');
     await page.getByTestId('skip-service-detail').click();await serviceQuestion('return-result');
+    await returnColours(1);
     await expect(page.getByTestId('return-in-forehand')).toHaveCSS('background-color','rgb(223, 235, 245)');
     await page.reload({waitUntil:'domcontentloaded'});await serviceQuestion('return-result');await noPointSaved();
     await page.getByTestId('skip-service-detail').click();await serviceQuestion('point-ending');await points('30','15');
