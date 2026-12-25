@@ -69,13 +69,13 @@ Three practical questions for a courtside trial
 
 ## Corrections and interruptions
 
-Switch server reverses the current service order until the observer switches it again. Normal game and tie-break rotation continues within that order, across set boundaries and app restarts. Save the actual server with each point so later switches do not change the service statistics of earlier points. The correction form's Next server choice always identifies the actual player, including while the order is switched.
+Switch server reverses the current service order until the observer switches it again. Normal game and tie-break rotation continues within that order, across set boundaries and app restarts. Save the actual server with each point so later switches do not change the service statistics of earlier points. The Next server choice in Adjust score always identifies the actual player, including while the order is switched.
 
 Between points, Undo reverses the latest saved action. On Return and Last shot, use the progress bar to correct earlier choices. The only on-screen Back button during point entry is on the second serve after a first fault. Undo is also hidden in History and Report while a question is in progress to avoid deleting both a draft and a saved action. Earlier points can also be edited through a point history. Preview score and service-order consequences when changing an earlier winner, particularly across game and set boundaries.
 
 Treat a point with a known winner but unknown details differently from a score jump over an unknown number of points. Neither should invent serve or shot statistics.
 
-A score correction records the new score and enough service context to continue accurately. Ask for the next server or tie-break service position when it cannot be reconstructed. Keep an explanation of the correction in the match history.
+Use **Adjust score** to follow the scoreboard, the score called by the players or a referee’s decision. Choose who serves next. The reason for the adjustment appears in match history.
 
 Support suspension and resumption separately from finishing. Retirement, abandonment, walkover, and normal completion need distinct outcomes; an unfinished score alone must not imply a winner. Store a reason and awarded winner where applicable.
 

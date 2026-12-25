@@ -38,7 +38,7 @@ function validateAction(event: MatchEvent, ids: Set<string>) {
     case 'undo':
       break;
     case 'correction':
-      if (typeof event.reason !== 'string' || !event.reason.trim()) throw new Error('Missing correction reason.');
+      if (typeof event.reason !== 'string' || !event.reason.trim()) throw new Error('Missing reason for the score adjustment.');
       validateCorrection(event.correction);
       break;
     case 'lifecycle':

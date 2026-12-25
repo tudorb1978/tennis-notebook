@@ -96,7 +96,7 @@ export function replayMatch(format: MatchFormat, firstServer: Side, events: read
       const target = pointsById.get(event.targetId);
       if (!target) throw new Error('The point being edited is no longer available.');
       if (target.index < lastCorrectionIndex && pointWinner(target.input) !== pointWinner(event.input)) {
-        throw new Error('Undo the later score correction before changing this point’s winner.');
+        throw new Error('Undo the later score adjustment before changing this point’s winner.');
       }
       target.input = event.input;
       // Old points sometimes relied on the schedule. Keep their original server
@@ -111,7 +111,7 @@ export function replayMatch(format: MatchFormat, firstServer: Side, events: read
     } else if (event.type === 'delete-point') {
       const target = livePoints.at(-1);
       if (!target || target.id !== event.targetId) throw new Error('Only the latest recorded point can be deleted.');
-      if (target.index < lastCorrectionIndex) throw new Error('Undo the later score correction before deleting this point.');
+      if (target.index < lastCorrectionIndex) throw new Error('Undo the later score adjustment before deleting this point.');
       livePoints.pop();
       pointsById.delete(target.id);
     }
@@ -128,7 +128,7 @@ export function replayMatch(format: MatchFormat, firstServer: Side, events: read
       points.push(recorded.point);
       pointEntries.push({ id: event.id, input, point: recorded.point });
     } else if (event.type === 'correction') {
-      if (!event.reason.trim()) throw new Error('A score correction needs a reason.');
+      if (!event.reason.trim()) throw new Error('A score adjustment needs a reason.');
       score = correctCurrentStage(score, event.correction);
       hasScoreCorrections = true;
     } else if (event.type === 'lifecycle') score = changeLifecycle(score, event.action);

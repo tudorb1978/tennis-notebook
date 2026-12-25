@@ -263,9 +263,9 @@ export function validateCorrection(correction: ScoreCorrection) {
   }
 }
 
-/** Correct the active set or match tie-break. Completed stage results stay intact. */
+/** Adjust the active set or match tie-break. Completed stage results stay intact. */
 export function correctCurrentStage(score: MatchScore, correction: ScoreCorrection): MatchScore {
-  if (!score.current || !['in-progress', 'suspended'].includes(score.status)) throw new Error('Only an active match stage can be corrected.');
+  if (!score.current || !['in-progress', 'suspended'].includes(score.status)) throw new Error('Only an active match stage can be adjusted.');
   validateCorrection(correction);
   const { games, points, nextServer } = correction;
   const rules = score.format.stages[score.current.index]!;
@@ -274,16 +274,16 @@ export function correctCurrentStage(score: MatchScore, correction: ScoreCorrecti
     if (games[0] !== 0 || games[1] !== 0) throw new Error('A match tie-break has no games.');
     phase = 'match-tie-break';
   } else {
-    if ([0, 1].some(s => hasWon(games, s as Side, rules.gamesToWin, rules.winBy))) throw new Error('The correction would already end this set.');
+    if ([0, 1].some(s => hasWon(games, s as Side, rules.gamesToWin, rules.winBy))) throw new Error('This score would already end this set.');
     if (rules.tieBreakAt !== null && Math.max(...games) > rules.tieBreakAt) throw new Error('Games exceed the set tie-break trigger.');
     phase = rules.tieBreakAt !== null && games[0] === rules.tieBreakAt && games[1] === rules.tieBreakAt ? 'set-tie-break' : 'game';
   }
   if (phase === 'game') {
     const margin = (rules as SetRules).deuce === 'advantage' ? 2 : 1;
-    if ([0, 1].some(s => hasWon(points, s as Side, 4, margin))) throw new Error('The correction would already end this game.');
+    if ([0, 1].some(s => hasWon(points, s as Side, 4, margin))) throw new Error('This score would already end this game.');
   } else {
     const tie = rules.tieBreak!;
-    if ([0, 1].some(s => hasWon(points, s as Side, tie.pointsToWin, tie.winBy, tie.cap))) throw new Error('The correction would already end this tie-break.');
+    if ([0, 1].some(s => hasWon(points, s as Side, tie.pointsToWin, tie.winBy, tie.cap))) throw new Error('This score would already end this tie-break.');
   }
   const pointTotal = points[0] + points[1];
   const first = tieBreakServer(0, pointTotal) === nextServer ? 0 : 1;

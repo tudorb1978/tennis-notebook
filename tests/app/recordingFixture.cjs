@@ -44,7 +44,7 @@ module.exports = function recordingFixture(getPage) {
     await expect(getPage().getByTestId('start-match')).toBeDisabled();
   };
   const correction=async(games,score,nextServer='Jamie',expectedServer)=>{
-    await button('Correct score').click();
+    await button('Adjust score').click();
     if(expectedServer)await expect(getPage().getByText('Next server',{exact:true}).locator('..').getByRole('button',{name:expectedServer,exact:true})).toHaveAttribute('aria-pressed','true');
     for(let i=0;i<2;i++)await getPage().getByRole('textbox',{name:`${i?'Jamie':'Alex'} games`,exact:true}).fill(String(games[i]));
     if(games[0]===3&&games[1]===3){
@@ -54,7 +54,7 @@ module.exports = function recordingFixture(getPage) {
       // Scope to the two correction cards, excluding the scoreboard column heading.
       for(let i=0;i<2;i++)await labels.nth(i+1).locator('..').getByRole('button',{name:['0','15','30','40','Ad'][score[i]],exact:true}).click();
     }
-    await choose('Next server',nextServer);await getPage().getByTestId('apply-correction').click();await expect(getPage().getByRole('button',{name:'Apply correction',exact:true})).toHaveCount(0);await idle();await noPointSaved();
+    await choose('Next server',nextServer);await button('Apply adjustment').click();await expect(button('Apply adjustment')).toHaveCount(0);await idle();await noPointSaved();
   };
   const settingsBackup=async()=>{
     const pending=getPage().waitForEvent('download');

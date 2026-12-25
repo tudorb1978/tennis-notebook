@@ -86,7 +86,7 @@ export function PlayerPerformance({ players, matches, playerId, event, hasEvents
             </Card>
             <PressurePoints names={[report.name]} stats={[report.stats]} />
             <StatsTable name={report.name} stats={report.stats} />
-            {report.hasScoreCorrections && <Notice>Some matches contain score corrections. Statistics use recorded observations only.</Notice>}
+            {report.hasScoreCorrections && <Notice>Some match scores were adjusted. Statistics use recorded observations only.</Notice>}
             {report.noteSummary.map(section => <Card key={section.title} style={{ gap: 7 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Icon name="note" size={18} color={c.accent} />

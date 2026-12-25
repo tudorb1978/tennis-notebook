@@ -182,7 +182,7 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     await moreShots(0,'forced-error');await expect(page.getByTestId('stroke-serve')).toHaveCount(0);
     await closeMore();await points('0','0');
     const otherServer=page.getByTestId('toggle-point-server');
-    await expect(otherServer.locator('..').getByRole('button',{name:'Correct score',exact:true})).toBeVisible();
+    await expect(otherServer.locator('..').getByRole('button',{name:'Adjust score',exact:true})).toBeVisible();
     await otherServer.click();await expect(page.getByText('Jamie serving · order switched',{exact:true})).toBeVisible();
     await otherServer.click();await expect(page.getByText('Alex serving',{exact:true})).toBeVisible();
     await otherServer.click();await expect(page.getByText('Jamie serving · order switched',{exact:true})).toBeVisible();
@@ -555,7 +555,7 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     await record(1,'winner','forehand');await points('0','0');
     await pointSaved('0–4','Set 2 to Jamie',1,'Match tie-break next');
     // The deciding match tie-break has no game fields.
-    await button('Correct score').click();await page.getByRole('textbox',{name:'Alex points',exact:true}).fill('9');await page.getByRole('textbox',{name:'Jamie points',exact:true}).fill('9');await choose('Next server','Alex');await page.getByTestId('apply-correction').click();await idle();await points('9','9');
+    await button('Adjust score').click();await page.getByRole('textbox',{name:'Alex points',exact:true}).fill('9');await page.getByRole('textbox',{name:'Jamie points',exact:true}).fill('9');await choose('Next server','Alex');await page.getByTestId('apply-correction').click();await idle();await points('9','9');
     await expect(alexStakes).toHaveCount(0);await expect(jamieStakes).toHaveCount(0);
     await record(0,'winner','forehand');await points('10','9');
     await pointSaved('10–9','Match tie-break',0);

@@ -145,11 +145,11 @@ export function Scoreboard({ record, score, timing, toggleServer, correctScore, 
           <T small style={{ color: overridden ? c.highlight : c.courtInk, textAlign: 'center', flexShrink: 1 }}>Switch server</T>
         </View>
       </Button>
-      {correctScore && <Button quiet compact label="Correct score" disabled={busy} onPress={correctScore}
+      {correctScore && <Button quiet compact label="Adjust score" disabled={busy} onPress={correctScore}
         style={{ flex: 1.25, paddingHorizontal: 0 }}>
         <View style={{ ...row, justifyContent: 'center' }}>
           {showControlIcons && <Icon name="edit" size={15} color={c.courtInk} />}
-          <T small style={{ color: c.courtInk, textAlign: 'center', flexShrink: 1 }}>Correct score</T>
+          <T small style={{ color: c.courtInk, textAlign: 'center', flexShrink: 1 }}>Adjust score</T>
         </View>
       </Button>}
       {onPause && <Button quiet compact label="Pause" disabled={busy} onPress={onPause}

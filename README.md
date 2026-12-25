@@ -38,7 +38,7 @@ The first native trial device is an Android phone. Phone and tablet layouts shar
 
 ## Current stage
 
-The Android application implements Quick endings with stroke selection, four match presets, player profiles, offline match history and recovery, serve and return observations, stroke statistics, point details and edits, undo, active-stage score corrections, suspension, retirement, and abandonment. It includes JSON backup/restore and PDF/CSV report exports.
+The Android application implements Quick endings with stroke selection, four match presets, player profiles, offline match history and recovery, serve and return observations, stroke statistics, point details and edits, undo, active-stage score adjustments, suspension, retirement, and abandonment. It includes JSON backup/restore and PDF/CSV report exports.
 
 SQLite saves each recording action before the app advances the score. Pending stroke selections and serve observations are also persisted. The existing JavaScript and Flutter projects remain reference material.
 

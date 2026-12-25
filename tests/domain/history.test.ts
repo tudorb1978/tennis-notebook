@@ -162,7 +162,7 @@ test('Only the latest live point can be deleted and a later active correction bl
     id: 'checkpoint', type: 'correction', correction: { games: [2, 1], points: [3, 2], nextServer: 1 }, reason: 'Missed points',
   });
   assert.equal(replayMatch(format, 0, corrected).canDeleteLastPoint, false);
-  assert.throws(() => appendEvent(format, 0, corrected, deleteC), /later score correction/);
+  assert.throws(() => appendEvent(format, 0, corrected, deleteC), /later score adjustment/);
   const correctionUndone = undoLast(format, 0, corrected, 'undo-correction');
   assert.equal(replayMatch(format, 0, correctionUndone).canDeleteLastPoint, true);
   const deleted = appendEvent(format, 0, correctionUndone, deleteC);

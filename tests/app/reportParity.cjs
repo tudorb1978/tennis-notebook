@@ -52,7 +52,8 @@ function fixture() {
     await (await pick).setFiles({ name: 'parity.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(fixture())) });
     await button('Import new records').click();
     await button(/^Alex vs Jamie, In progress/).click();
-    await button('Correct score').click();
+    await button('Adjust score').click();
+    await expect(page.getByRole('heading', { name: 'Adjust score', exact: true })).toBeVisible();
     await page.getByRole('textbox', { name: 'Alex games' }).fill('');
     await page.getByTestId('apply-correction').click();
     await expect(page.getByRole('alert')).toBeVisible();

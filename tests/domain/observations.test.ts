@@ -93,7 +93,7 @@ test('Editing a stroke or annotation updates reports, and undo restores its prev
 });
 test('Changing a point winner before a correction requires reconciliation', () => {
   const events: MatchEvent[] = [{ id: 'point', type: 'point', input: { type: 'winner-only', winner: 0 } }, { id: 'correction', type: 'correction', correction: { games: [1, 1], points: [0, 0], nextServer: 0 }, reason: 'Missed points' }];
-  assert.throws(() => appendEvent(format, 0, events, { id: 'edit', type: 'edit-point', targetId: 'point', input: { type: 'winner-only', winner: 1 } }), /later score correction/);
+  assert.throws(() => appendEvent(format, 0, events, { id: 'edit', type: 'edit-point', targetId: 'point', input: { type: 'winner-only', winner: 1 } }), /later score adjustment/);
 });
 test('An edit that would end the match before later recorded points is rejected', () => {
   const events: MatchEvent[] = [{ id: 'correction', type: 'correction', correction: { games: [3, 0], points: [3, 2], nextServer: 0 }, reason: 'Current score' }, { id: 'a', type: 'point', input: { type: 'winner-only', winner: 1 } }, { id: 'b', type: 'point', input: { type: 'winner-only', winner: 0 } }];

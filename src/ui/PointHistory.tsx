@@ -31,7 +31,7 @@ export function PointHistory({ state }: { state: PointControls & Pick<NotebookCo
       <Heading>Point history</Heading>
       <T small muted>{projection.points.length} points recorded · Newest first</T>
     </View>
-    {projection.hasScoreCorrections && <Notice>The score includes manual corrections. These do not create shot statistics.</Notice>}
+    {projection.hasScoreCorrections && <Notice>The score was adjusted. Statistics use recorded points only.</Notice>}
     {[...projection.pointEntries].reverse().map(({ id, point }, index) => <Card key={id} style={{ gap: 5 }}>
       <Row style={{ justifyContent: 'space-between' }}>
         <Eyebrow>Point {projection.points.length - index} · Stage {point.context.stage + 1}</Eyebrow>
@@ -52,7 +52,7 @@ export function PointHistory({ state }: { state: PointControls & Pick<NotebookCo
     {!projection.points.length && <Card><T muted>Recorded points will appear here.</T></Card>}
     {actions.length > 0 && <Card style={{ gap: 7 }}>
       <T bold>Score and match actions</T>
-      {actions.map(event => <T small muted key={event.id}>{event.type === 'correction' ? `Score correction · ${event.reason}` : event.type === 'lifecycle'
+      {actions.map(event => <T small muted key={event.id}>{event.type === 'correction' ? `Score adjustment · ${event.reason}` : event.type === 'lifecycle'
         ? { suspend: 'Match paused', resume: 'Match resumed', retire: 'Match ended by retirement', abandon: 'Match abandoned' }[event.action.type]
         : event.type === 'edit-point' ? 'Point details edited' : event.type === 'delete-point' ? 'Point deleted' : 'Action undone'}</T>)}
     </Card>}

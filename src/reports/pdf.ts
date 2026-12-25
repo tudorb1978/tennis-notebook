@@ -425,7 +425,7 @@ export function createMatchPDF(record: MatchRecord, assets: ReportAssets, varian
     const status = score.winner !== null ? `${record.players[score.winner].name} wins${score.status === 'retired' ? ' by retirement' : ''}` : score.status === 'abandoned' ? 'Abandoned without a winner' : score.status === 'suspended' ? 'Match paused' : 'In progress';
     const times = timingLabels(timing);
     summary(resultParts(score), [`${status} · ${record.format.name}`, ...(times.length ? [times.join(' · ')] : [])]);
-    if (hasScoreCorrections) group([['The score includes manual corrections. Statistics use recorded points only.', 'caption', 10]]);
+    if (hasScoreCorrections) group([['The score was adjusted. Statistics use recorded points only.', 'caption', 10]]);
     if (variant !== 'point-by-point') {
       statsTable('Match stats', names, stats.players);
       if (stats.coverage.endings > 0) strokeTable(names, stats.players);
@@ -474,7 +474,7 @@ export function createPlayerPerformancePDF(report: PlayerPerformanceReport, asse
     const [volume, result] = performanceCountLabels(report);
     summary(volume, [result]);
     playerTable('Stroke breakdown', report.stats);
-    if (report.hasScoreCorrections) group([['Some matches contain score corrections. Statistics use recorded observations only.', 'caption', 10]]);
+    if (report.hasScoreCorrections) group([['Some match scores were adjusted. Statistics use recorded observations only.', 'caption', 10]]);
     pressurePoints([report.name], [report.stats]);
     notesSummary(report.noteSummary);
   });

@@ -20,7 +20,7 @@ In Score & last shot mode, find the player who hit the last shot. Tap Forehand o
 2. Close and reopen the app during a game. Try the same while the More shot types menu is open.
 3. Under Previous point or in History, use Edit point to correct a stroke and Add notes for observations, questionable calls, and disputes. Undo reverses the latest saved change.
 4. Switch to Score, serve & last shot. Follow the single active question from serve to return, then finish the point. Try Not sure on a serve to enter the return, then try Skip to last shot on another point to skip both questions. Use Back to revisit a choice, and reopen the app during an unfinished return to check recovery.
-5. If the players have the service order wrong, tap Switch server once. The switched order stays in place across points, games, sets and tie-breaks, including after reopening the app. Tap it again to switch back. Correct score is next to it; choose the player who will actually serve next. Missing points affect the official score without inventing stroke statistics.
+5. If the players have the service order wrong, tap Switch server once. The switched order stays in place across points, games, sets and tie-breaks, including after reopening the app. Tap it again to switch back. Tap Adjust score to match the score in use on court and choose who serves next. Only recorded points contribute to statistics.
 6. Use Pause and Resume recording for a break in play. The clock starts at Start match, and the finished match report shows playing time with pauses deducted. Use Finish early for retirement or abandonment.
 7. Return to Matches. Open Event stats beside an event or Performance from the match list. Choose a player and date range, then export the filtered report as a PDF.
 
@@ -38,7 +38,7 @@ PDF report and Export points CSV are available from a match's Report tab. Sharin
 
 ## Current scope
 
-The first build supports singles and the four match formats, profiles for tracked players, opponents stored with each match, tournament/date grouping, surface and conditions, three recording depths, stroke statistics, serve/return observations, notes and call tags, history, edits, undo, active-stage score corrections, suspension, retirement, abandonment, backups, and report exports.
+The first build supports singles and the four match formats, profiles for tracked players, opponents stored with each match, tournament/date grouping, surface and conditions, three recording depths, stroke statistics, serve/return observations, notes and call tags, history, edits, undo, active-stage score adjustments, suspension, retirement, abandonment, backups, and report exports.
 
 It does not yet include accounts, cloud synchronization, coach access, timed formats, doubles service order, editing completed set scores, automatic change-of-ends reminders, or a custom format editor. Those remain separate work from testing the core recording experience.
 

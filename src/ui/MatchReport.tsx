@@ -62,7 +62,7 @@ export function MatchReport({ record, projection, scoreboard, busy, onExportPDF,
           onPress={() => switchSection(value)}>{label}</Button>)}
     </View>
     {section === 'overview' && scoreboard}
-    {projection.hasScoreCorrections && <Notice>Manual score corrections leave gaps in point-based statistics.</Notice>}
+    {projection.hasScoreCorrections && <Notice>The score was adjusted. Statistics use recorded points only.</Notice>}
     {section === 'points' ? <MatchReportPoints stages={stages} names={names} initialFilter={initialFilter}
       renderActions={number => {
         const entry = projection.pointEntries[number - 1];

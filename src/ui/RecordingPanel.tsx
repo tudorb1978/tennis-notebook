@@ -131,7 +131,7 @@ function PreviousPoint({ state }: { state: Pick<NotebookController, 'record' | '
       <Button quiet compact icon="trash" label="Delete last point" style={{ flex: 1 }} disabled={busy || !projection?.canDeleteLastPoint}
         onPress={() => openPointPanel('delete-point', last.id)}>Delete</Button>
     </View>
-    {!projection?.canDeleteLastPoint && <T small muted>Undo the later score correction to delete this point.</T>}
+    {!projection?.canDeleteLastPoint && <T small muted>Undo the later score adjustment to delete this point.</T>}
   </Card>;
 }
 

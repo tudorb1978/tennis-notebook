@@ -25,10 +25,10 @@ The model also supports alternative point targets, winning margins, and tie-brea
 
 Ordinary games alternate server. Tie-breaks use one serve by the first server, then two serves by each player in turn. After a set tie-break, its first receiver serves the first game of the next set. Entering the deciding match tie-break preserves the service order from the preceding set.
 
-Score corrections require the next server. For a tie-break correction, the engine reconstructs the position in the service sequence from the point total and specified next server.
+Score adjustments require the next server. For a tie-break adjustment, the engine reconstructs the position in the service sequence from the point total and specified next server.
 
 ## Current implementation boundaries
 
-The app implements the four presets, scoring and service transitions, active-stage corrections, editing earlier point observations, detailed serve observations, suspension and resumption, retirement, abandonment, replay, and undo. Correcting an earlier completed set, timed formats, doubles service order, and change-of-ends reminders remain future implementation work.
+The app implements the four presets, scoring and service transitions, active-stage adjustments, editing earlier point observations, detailed serve observations, suspension and resumption, retirement, abandonment, replay, and undo. Correcting an earlier completed set, timed formats, doubles service order, and change-of-ends reminders remain future implementation work.
 
-Stroke is required for observed winners and errors. Explicit unseen strokes and winner-only records remain distinguishable. Aces count as serve winners. Double faults count as unforced serve errors and also have their own tally. Manual score corrections flag incomplete point coverage and do not invent shot observations.
+Stroke is required for observed winners and errors. Explicit unseen strokes and winner-only records remain distinguishable. Aces count as serve winners. Double faults count as unforced serve errors and also have their own tally. Manual score adjustments flag incomplete point coverage and do not invent shot observations.
