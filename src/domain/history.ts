@@ -3,6 +3,8 @@ import type { CurrentStage, LifecycleAction, MatchFormat, MatchScore, ScoreCorre
 import { decidePoint, sameDecision } from './pointDecision.ts';
 import { pointWinner, recordPoint, summarisePoints } from './points.ts';
 import type { PointInput, RecordedPoint } from './points.ts';
+import { checkAfterPoint, serverReasons } from './serviceOrder.ts';
+import type { ServerCheck, ServerReason } from './serviceOrder.ts';
 
 export type MatchEvent = { readonly id: string; readonly recordedAt?: string } & (
   | { readonly type: 'point'; readonly input: PointInput }
@@ -10,6 +12,7 @@ export type MatchEvent = { readonly id: string; readonly recordedAt?: string } &
       readonly inferredServers?: readonly { id: string; server: Side }[] }
   | { readonly type: 'delete-point'; readonly targetId: string }
   | { readonly type: 'correction'; readonly correction: ScoreCorrection; readonly reason: string }
+  | { readonly type: 'server-change'; readonly from: Side; readonly reason: ServerReason }
   | { readonly type: 'lifecycle'; readonly action: LifecycleAction }
   | { readonly type: 'undo'; readonly targetId: string }
 );
@@ -57,12 +60,19 @@ export interface MatchTiming {
   readonly runningSinceMs: number | null;
 }
 
-export interface ScoreAdjustment {
+export type MatchAdjustment = {
   readonly id: string;
   readonly afterPointCount: number;
   readonly before: CurrentStage;
-  readonly after: CurrentStage;
-  readonly reason: string;
+} & (
+  | { readonly type: 'correction'; readonly after: CurrentStage; readonly reason: string }
+  | { readonly type: 'server-change'; readonly from: Side; readonly reason: ServerReason }
+);
+
+export function validateServerChange(event: Extract<MatchEvent, { type: 'server-change' }>) {
+  if ((event.from !== 0 && event.from !== 1) || typeof event.reason !== 'string' || !Object.prototype.hasOwnProperty.call(serverReasons, event.reason)) {
+    throw new Error('Invalid server change.');
+  }
 }
 
 export interface MatchProjection {
@@ -70,7 +80,8 @@ export interface MatchProjection {
   readonly points: readonly RecordedPoint[];
   readonly pointEntries: readonly { id: string; input: PointInput; point: RecordedPoint }[];
   readonly stats: ReturnType<typeof summarisePoints>;
-  readonly scoreAdjustments: readonly ScoreAdjustment[];
+  readonly adjustments: readonly MatchAdjustment[];
+  readonly serverCheck: ServerCheck | null;
   readonly hasScoreCorrections: boolean;
   readonly canDeleteLastPoint: boolean;
   readonly lastActionId: string | null;
@@ -81,7 +92,8 @@ export function replayMatch(format: MatchFormat, firstServer: Side, events: read
   let score = createScore(format, firstServer);
   const points: RecordedPoint[] = [];
   const pointEntries: { id: string; input: PointInput; point: RecordedPoint }[] = [];
-  const scoreAdjustments: ScoreAdjustment[] = [];
+  const adjustments: MatchAdjustment[] = [];
+  let serverCheck: ServerCheck | null = null;
   let endedAt: string | null = null;
   const startedAtMs = startedAt === undefined ? NaN : Date.parse(startedAt);
   let lastChangeMs = startedAtMs;
@@ -133,6 +145,7 @@ export function replayMatch(format: MatchFormat, firstServer: Side, events: read
       const { input } = entry;
       if (score.status === 'completed') throw new Error(`The match would end before point ${points.length + 1}. Check the later points first.`);
       const recorded = recordPoint(score, input);
+      serverCheck = checkAfterPoint(event.id, score.current!, recorded.score.current);
       score = recorded.score;
       points.push(recorded.point);
       pointEntries.push({ id: event.id, input, point: recorded.point });
@@ -142,7 +155,13 @@ export function replayMatch(format: MatchFormat, firstServer: Side, events: read
       // when no point was recorded between consecutive adjustments.
       const before = score.current;
       score = correctCurrentStage(score, event.correction);
-      scoreAdjustments.push({ id: event.id, afterPointCount: points.length, before: before!, after: score.current!, reason: event.reason });
+      adjustments.push({ type: event.type, id: event.id, afterPointCount: points.length, before: before!, after: score.current!, reason: event.reason });
+      serverCheck = { id: event.id, reason: 'score-adjustment' };
+    } else if (event.type === 'server-change') {
+      validateServerChange(event);
+      if (!score.current || score.status !== 'in-progress') throw new Error('Only switch servers during play.');
+      adjustments.push({ ...event, afterPointCount: points.length, before: score.current });
+      serverCheck = null;
     } else if (event.type === 'lifecycle') score = changeLifecycle(score, event.action);
     else if (event.type !== 'edit-point' && event.type !== 'delete-point') throw new Error('Unexpected match event.');
 
@@ -160,7 +179,8 @@ export function replayMatch(format: MatchFormat, firstServer: Side, events: read
     playingMs: timingComplete ? lastChangeMs - startedAtMs - pausedMs : null,
     runningSinceMs: timingComplete && score.status === 'in-progress' ? lastChangeMs : null,
   };
-  return { score, points, pointEntries, stats: summarisePoints(points), scoreAdjustments, hasScoreCorrections: scoreAdjustments.length > 0,
+  return { score, points, pointEntries, stats: summarisePoints(points), adjustments, serverCheck,
+    hasScoreCorrections: adjustments.some(entry => entry.type === 'correction'),
     canDeleteLastPoint: (livePoints.at(-1)?.index ?? -1) > lastCorrectionIndex, lastActionId: active.at(-1)?.id ?? null, timing };
 }
 

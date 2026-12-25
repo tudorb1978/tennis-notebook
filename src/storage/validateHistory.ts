@@ -1,4 +1,4 @@
-import { ReplayError, replayMatch } from '../domain/history.ts';
+import { ReplayError, replayMatch, validateServerChange } from '../domain/history.ts';
 import type { StartedMatchRecord } from './model.ts';
 import type { MatchEvent, MatchProjection } from '../domain/history.ts';
 import { validateObservations, validatePointShape } from '../domain/points.ts';
@@ -36,6 +36,9 @@ function validateAction(event: MatchEvent, ids: Set<string>) {
       break;
     case 'delete-point':
     case 'undo':
+      break;
+    case 'server-change':
+      validateServerChange(event);
       break;
     case 'correction':
       if (typeof event.reason !== 'string' || !event.reason.trim()) throw new Error('Missing reason for the score adjustment.');

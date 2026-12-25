@@ -141,6 +141,8 @@ const { expect } = require(pw + '/test');
 
     // Alex wins the first set 4–0. Jamie then wins the first point of set two.
     for (let i = 2; i < 16; i++) await tap(id('point-winner-0'));
+    await expect(id('confirm-server')).toContainText('Start of set 2');
+    await tap(id('confirm-server-0'));
     await tap(id('point-winner-1'));
     await score('0', '15');
     await tap(id('tab-history'));
@@ -178,6 +180,7 @@ const { expect } = require(pw + '/test');
         await expect(customReason).toHaveCount(0);
       }
       await tap(button('Apply adjustment'));
+      await tap(id('confirm-server-0'));
     }
     await tap(button('Adjust score'));
     await tap(button('Other'));
@@ -185,6 +188,7 @@ const { expect } = require(pw + '/test');
     await capture('adjustment-reasons');
     await tap(button('Apply adjustment'));
     await expect(button('Apply adjustment')).toHaveCount(0);
+    await tap(id('confirm-server-0'));
     await page.reload({ waitUntil: 'domcontentloaded' });
     await tap(id('tab-history'));
     for (const reason of [...reasons, 'Missed two points']) {

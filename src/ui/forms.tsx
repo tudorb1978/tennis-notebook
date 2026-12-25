@@ -2,11 +2,11 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { isMatchDate, localDate } from '../domain/matchDates.ts';
 import { describeFormat } from '../domain/formatDescription.ts';
-import { matchDetailsFrom, currentServer, setupFormat } from '../application/matchCommands.ts';
+import { matchDetailsFrom, scoreAdjustment, setupFormat } from '../application/matchCommands.ts';
 import type { MatchDetails, MatchDetailsValues, SetupValues } from '../application/matchCommands.ts';
 import type { MatchGroup } from '../storage/matchGroups.ts';
 import type { PresetId } from '../domain/presets.ts';
-import { correctCurrentStage, pointLabels } from '../domain/scoring.ts';
+import { pointLabels } from '../domain/scoring.ts';
 import type { MatchScore, Pair, ScoreCorrection, Side } from '../domain/scoring.ts';
 import { matchNotesMaxLength } from '../storage/model.ts';
 import type { MatchRecord, PlayerProfile, RecordingMode } from '../storage/model.ts';
@@ -242,7 +242,6 @@ export function CorrectionForm({ record, score, busy, onSave }: { record: MatchR
   const [games, setGames] = useState(current.games.map(String));
   const [points, setPoints] = useState(current.phase === 'game'
     ? pointLabels(score).map(v => String(pointChoices.indexOf(v))) : current.points.map(String));
-  const [server, setServer] = useState(currentServer(record, current.server));
   const [reason, setReason] = useState<typeof adjustmentReasons[number]>(adjustmentReasons[0]);
   const [otherReason, setOtherReason] = useState('');
   const [error, setError] = useState('');
@@ -252,21 +251,20 @@ export function CorrectionForm({ record, score, busy, onSave }: { record: MatchR
     return values.map((v, i) => i === index ? value : v);
   };
   const save = () => {
-    const correction = { games: scorePair(games), points: scorePair(points), nextServer: server };
-    try { correctCurrentStage(score, correction); }
+    let correction: ScoreCorrection;
+    try { correction = scoreAdjustment(score, { games: scorePair(games), points: scorePair(points) }); }
     catch (e) { setError(e instanceof Error ? e.message : 'Check both scores.'); return; }
     setError('');
     onSave(correction, reason === 'Other' ? otherReason.trim() || reason : reason);
   };
   return <Stack>
     <Heading>Adjust score</Heading>
-    <T muted>Enter the score being used on court and choose who serves next. Only recorded points count towards statistics.</T>
+    <T muted>Enter the score being used on court. You’ll confirm the next server after applying the adjustment. Only recorded points count towards statistics.</T>
     {record.players.map((player, i) => <PlayerScoreInput key={i} name={player.name}
       games={rules.kind === 'set' ? games[i]! : null} points={points[i]!} tieBreak={tie}
       onGames={value => { setGames(change(games, i, value)); setPoints(['0', '0']); }}
       onPoints={value => setPoints(change(points, i, value))}
     />)}
-    <Choices<Side> label="Next server" value={server} options={record.players.map((p, i) => ({ value: i as Side, label: p.name }))} onChange={setServer} />
     <Choices label="Reason" columns={2} compact disabled={busy} value={reason} onChange={setReason}
       options={adjustmentReasons.map(label => ({ value: label, label }))} />
     {reason === 'Other' && <Field label="Other reason (optional)" placeholder="What happened?"

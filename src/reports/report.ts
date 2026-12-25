@@ -1,5 +1,5 @@
 import { replayMatch } from '../domain/history.ts';
-import type { MatchTiming } from '../domain/history.ts';
+import type { MatchProjection, MatchTiming } from '../domain/history.ts';
 import type { PlayerStats, RecordedPoint } from '../domain/points.ts';
 import { playerNoteLabels, questionableCallSources, rallyLengthLabels, rallyLengthOf } from '../domain/pointNotes.ts';
 import { callSourceLabel } from './pointNotes.ts';
@@ -69,6 +69,14 @@ export function timingLabels(timing: MatchTiming | null): string[] {
   }
   return labels;
 }
+export function adjustmentSummary({ adjustments, hasScoreCorrections }: MatchProjection) {
+  const changes = adjustments.filter(entry => entry.type === 'server-change').length;
+  return [
+    hasScoreCorrections ? 'The score was adjusted. Statistics use recorded points only.' : '',
+    changes ? `Service order changed ${changes === 1 ? 'once' : changes + ' times'}.` : '',
+  ].filter(Boolean).join(' ');
+}
+
 export function replayMatchForReport(record: MatchRecord) {
   if (record.firstServer === null) throw new Error('Start the match before opening a report.');
   return replayMatch(record.format, record.firstServer, record.events, record.timingStartedAt);

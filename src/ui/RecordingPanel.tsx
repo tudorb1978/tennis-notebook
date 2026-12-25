@@ -2,11 +2,13 @@ import { Pressable, View, Text, useWindowDimensions } from 'react-native';
 import { hasPointNotes } from '../domain/pointNotes.ts';
 import type { RecordingMode } from '../storage/model.ts';
 import type { ServeEntryStep } from '../domain/serveEntry.ts';
+import { serverReasons } from '../domain/serviceOrder.ts';
+import type { ServerCheck } from '../domain/serviceOrder.ts';
 import { other } from '../domain/scoring.ts';
 import type { Side } from '../domain/scoring.ts';
 import { serveEntryStep } from '../domain/serveEntry.ts';
 import { endingNames, strokeNames } from '../reports/report.ts';
-import { Button, Card, Heading, playerBadgeColors, Row, Stack, T, useLayout, useTheme } from './kit.tsx';
+import { Button, Card, Eyebrow, Heading, playerBadgeColors, Row, Stack, T, useLayout, useTheme } from './kit.tsx';
 import { modeOptions } from './forms.tsx';
 import { ReturnRecordingCard } from './ReturnRecordingCard.tsx';
 import { Icon } from './Icon.tsx';
@@ -100,6 +102,43 @@ function WinnerButtons({ names, busy, scoreOnly, onWinner }: {
   </View>;
 }
 
+function ConfirmServer({ check, setNumber, names, busy, onSelect }: {
+  check: ServerCheck; setNumber: number; names: readonly [string, string]; busy: boolean; onSelect: (side: Side) => void;
+}) {
+  const c = useTheme();
+  const reason = check.reason === 'new-set' ? `Start of set ${setNumber}`
+    : check.reason === 'set-tie-break' ? `Set ${setNumber} tie-break` : serverReasons[check.reason];
+  return <View testID="confirm-server" accessibilityLiveRegion="polite">
+    <Card style={{ gap: 15 }}>
+      <View style={{ gap: 7 }}>
+        <Row style={{ gap: 6 }}>
+          <Icon name="ball" color={c.accent} size={18} />
+          <Eyebrow style={{ color: c.accent }}>{reason}</Eyebrow>
+        </Row>
+        <Heading>Who serves next?</Heading>
+        <T muted>Tap the player who’s about to serve on court, even if it’s the other player’s turn.</T>
+      </View>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {([0, 1] as const).map(side => {
+          const { backgroundColor, borderColor, ink } = playerBadgeColors(c, side);
+          return <Button key={side} testID={`confirm-server-${side}`} label={`Confirm ${names[side]} serves next`}
+            disabled={busy} onPress={() => onSelect(side)}
+            style={{ flex: 1, minWidth: 0, minHeight: 88, backgroundColor, borderColor, paddingHorizontal: 6 }}>
+            <View style={{ alignItems: 'center', gap: 4, maxWidth: '100%' }}>
+              <T bold style={{ fontSize: 18, lineHeight: 23, textAlign: 'center', color: ink }}>{names[side]}</T>
+              <T small style={{ color: ink }}>{side === 0 ? 'Your player' : 'Opponent'}</T>
+            </View>
+          </Button>;
+        })}
+      </View>
+      <Row style={{ flexWrap: 'nowrap', gap: 8, paddingTop: 12, borderTopColor: c.line, borderTopWidth: 1 }}>
+        <Icon name="swap" color={c.sub} size={18} />
+        <T small muted style={{ flex: 1 }}>You can use <Text style={{ fontWeight: '700' }}>Switch server</Text> on the scoreboard at any time.</T>
+      </Row>
+    </Card>
+  </View>;
+}
+
 function PreviousPoint({ state }: { state: Pick<NotebookController, 'record' | 'projection' | 'busy' | 'openPointPanel'> }) {
   const c = useTheme();
   const { projection, record, busy, openPointPanel } = state;
@@ -136,7 +175,7 @@ function PreviousPoint({ state }: { state: Pick<NotebookController, 'record' | '
 }
 
 type RecordingState = Pick<NotebookController,
-  'record' | 'projection' | 'busy' | 'canRecord' | 'pointServer' | 'openPointPanel' | 'resumeMatch' |
+  'record' | 'projection' | 'busy' | 'canRecord' | 'serverCheck' | 'confirmServer' | 'pointServer' | 'openPointPanel' | 'resumeMatch' |
   'selectPointDetail' | 'recordShot' | 'recordMissedReturn' | 'setGuideOpen' | 'stepBack' | 'skipToLastShot' | 'revisitService' |
   'saveDraft' | 'saveServiceEnding' | 'skipServiceDetail' | 'choosePointWinner' |
   'openPanel'>;
@@ -163,6 +202,12 @@ export function RecordingPanel({ state }: { state: RecordingState }) {
   </Stack>;
   const detailed = record.mode === 'detailed';
   const names = [record.players[0].name, record.players[1].name] as const;
+  if (state.serverCheck && score.current) return <Stack>
+    <ConfirmServer check={state.serverCheck} setNumber={score.current.index + 1} names={names}
+      busy={busy} onSelect={side => void state.confirmServer(side)} />
+    <PreviousPoint state={state} />
+    <Button quiet compact icon="flag" disabled={busy} onPress={() => openPanel('finish')}>Finish early</Button>
+  </Stack>;
   const showServe = detailed && (serviceStep === 'return-result' || serviceStep === 'point-ending');
   const serviceReference = showServe && pointServer !== undefined
     ? <ServeReturnSummary observations={obs} names={names} server={pointServer}

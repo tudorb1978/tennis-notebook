@@ -1,7 +1,8 @@
 import type { MatchProjection } from '../domain/history.ts';
 import { summarisePoints } from '../domain/points.ts';
 import type { RecordedPoint } from '../domain/points.ts';
-import { stagePointLabels } from '../domain/scoring.ts';
+import { serverReasons } from '../domain/serviceOrder.ts';
+import { other, stagePointLabels } from '../domain/scoring.ts';
 import type { CurrentStage, Side } from '../domain/scoring.ts';
 import { pointNoteDetails } from './pointNotes.ts';
 import type { PointNoteDetail } from './pointNotes.ts';
@@ -25,7 +26,15 @@ export interface ScoreAdjustmentEntry {
   reason: string;
 }
 
-type ReportRow = PointByPointEntry | ScoreAdjustmentEntry;
+export interface ServerChangeEntry {
+  id: string;
+  from: string;
+  to: string;
+  score: string;
+  reason: string;
+}
+
+type ReportRow = PointByPointEntry | ScoreAdjustmentEntry | ServerChangeEntry;
 
 export interface PointByPointStage {
   title: string;
@@ -76,7 +85,7 @@ function adjustmentScore(stage: CurrentStage): string {
 }
 
 export function buildPointByPoint(projection: MatchProjection, names: readonly [string, string]): PointByPointStage[] {
-  const { score, points, scoreAdjustments } = projection;
+  const { score, points, adjustments } = projection;
   const buckets = score.format.stages.map(() => ({
     recorded: [] as RecordedPoint[],
     rows: [] as ReportRow[],
@@ -84,9 +93,13 @@ export function buildPointByPoint(projection: MatchProjection, names: readonly [
   // Include the gap after the final point and the one before the first.
   let nextAdjustment = 0;
   for (let index = 0; index <= points.length; index++) {
-    while (scoreAdjustments[nextAdjustment]?.afterPointCount === index) {
-      const { id, before, after, reason } = scoreAdjustments[nextAdjustment++]!;
-      buckets[before.index]!.rows.push({ id, scoreBefore: adjustmentScore(before), scoreAfter: adjustmentScore(after), reason });
+    while (adjustments[nextAdjustment]?.afterPointCount === index) {
+      const change = adjustments[nextAdjustment++]!;
+      const { id, before } = change;
+      const scoreBefore = adjustmentScore(before);
+      buckets[before.index]!.rows.push(change.type === 'server-change'
+        ? { id, score: scoreBefore, from: names[change.from], to: names[other(change.from)], reason: serverReasons[change.reason] }
+        : { id, scoreBefore, scoreAfter: adjustmentScore(change.after), reason: change.reason });
     }
     const point = points[index];
     if (!point) break;

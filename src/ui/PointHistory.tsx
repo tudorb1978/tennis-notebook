@@ -1,4 +1,6 @@
 import { View } from 'react-native';
+import { other } from '../domain/scoring.ts';
+import { serverReasons } from '../domain/serviceOrder.ts';
 import { hasPointNotes } from '../domain/pointNotes.ts';
 import type { PointObservations } from '../domain/points.ts';
 import { pointEndingLabel, pointScoreBefore } from '../reports/report.ts';
@@ -52,7 +54,9 @@ export function PointHistory({ state }: { state: PointControls & Pick<NotebookCo
     {!projection.points.length && <Card><T muted>Recorded points will appear here.</T></Card>}
     {actions.length > 0 && <Card style={{ gap: 7 }}>
       <T bold>Score and match actions</T>
-      {actions.map(event => <T small muted key={event.id}>{event.type === 'correction' ? `Score adjustment · ${event.reason}` : event.type === 'lifecycle'
+      {actions.map(event => <T small muted key={event.id}>{event.type === 'correction' ? `Score adjustment · ${event.reason}`
+        : event.type === 'server-change' ? `Server change · ${names[event.from]} → ${names[other(event.from)]} · ${serverReasons[event.reason]}`
+        : event.type === 'lifecycle'
         ? { suspend: 'Match paused', resume: 'Match resumed', retire: 'Match ended by retirement', abandon: 'Match abandoned' }[event.action.type]
         : event.type === 'edit-point' ? 'Point details edited' : event.type === 'delete-point' ? 'Point deleted' : 'Action undone'}</T>)}
     </Card>}

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import type { PointByPointEntry, PointByPointStage, ScoreAdjustmentEntry } from '../reports/pointByPoint.ts';
+import type { PointByPointEntry, PointByPointStage, ScoreAdjustmentEntry, ServerChangeEntry } from '../reports/pointByPoint.ts';
 import { Icon } from './Icon.tsx';
 import { Button, Card, Row, Stack, T, useTheme, useContentWidth } from './kit.tsx';
 
@@ -94,22 +94,24 @@ export function MatchReportPoints({ stages, names, renderStats, renderActions, i
   </Stack>;
 }
 
-function ReportAdjustment({ adjustment, stacked }: { adjustment: ScoreAdjustmentEntry; stacked: boolean }) {
+function ReportAdjustment({ adjustment, stacked }: { adjustment: ScoreAdjustmentEntry | ServerChangeEntry; stacked: boolean }) {
   const c = useTheme();
+  const server = 'from' in adjustment;
   const score = (label: string, value: string) => <View style={{ flex: stacked ? undefined : 1 }}>
     <T small muted>{label}</T>
     <T bold style={{ fontVariant: ['tabular-nums'] }}>{value}</T>
   </View>;
-  return <View testID="report-adjustment" style={{ backgroundColor: c.soft, padding: 12, gap: 6,
+  return <View testID={server ? "report-server-change" : "report-adjustment"} style={{ backgroundColor: c.soft, padding: 12, gap: 6,
     borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.line }}>
     <Row style={{ gap: 6 }}>
-      <Icon name="edit" color={c.accent} size={16} />
-      <T small bold style={{ color: c.accent }}>Score adjustment</T>
+      <Icon name={server ? "swap" : "edit"} color={c.accent} size={16} />
+      <T small bold style={{ color: c.accent }}>{server ? 'Server change' : 'Score adjustment'}</T>
+      {server && <T small muted>· {adjustment.score}</T>}
     </Row>
     <View style={{ flexDirection: stacked ? 'column' : 'row', alignItems: stacked ? 'stretch' : 'center', gap: 6, maxWidth: 390 }}>
-      {score('Before', adjustment.scoreBefore)}
+      {score(server ? 'Expected' : 'Before', server ? adjustment.from : adjustment.scoreBefore)}
       {!stacked && <Icon name="arrow" color={c.sub} size={18} />}
-      {score('After', adjustment.scoreAfter)}
+      {score(server ? 'On court' : 'After', server ? adjustment.to : adjustment.scoreAfter)}
     </View>
     <T small><Text style={{ fontWeight: '700' }}>Reason</Text> · {adjustment.reason}</T>
   </View>;

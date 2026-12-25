@@ -3,7 +3,7 @@ import { Text, View, useWindowDimensions } from 'react-native';
 import type { MatchProjection } from '../domain/history.ts';
 import { buildPointByPoint } from '../reports/pointByPoint.ts';
 import { pointNoteSummary } from '../reports/pointNotes.ts';
-import { timingLabels } from '../reports/report.ts';
+import { adjustmentSummary, timingLabels } from '../reports/report.ts';
 import type { MatchRecord } from '../storage/model.ts';
 import { Icon } from './Icon.tsx';
 import { Button, Card, Divider, Eyebrow, Heading, Notice, Row, Stack, T, useContentWidth, useTheme } from './kit.tsx';
@@ -62,7 +62,7 @@ export function MatchReport({ record, projection, scoreboard, busy, onExportPDF,
           onPress={() => switchSection(value)}>{label}</Button>)}
     </View>
     {section === 'overview' && scoreboard}
-    {projection.hasScoreCorrections && <Notice>The score was adjusted. Statistics use recorded points only.</Notice>}
+    {projection.adjustments.length > 0 && <Notice>{adjustmentSummary(projection)}</Notice>}
     {section === 'points' ? <MatchReportPoints stages={stages} names={names} initialFilter={initialFilter}
       renderActions={number => {
         const entry = projection.pointEntries[number - 1];

@@ -35,6 +35,7 @@ interface MatchDetails {
   format: MatchFormat;
   mode: RecordingMode;
   serverOrderSwitched?: boolean;
+  confirmedServerFor?: string;
   events: readonly MatchEvent[];
   draft: MatchDraft;
 }
@@ -76,6 +77,7 @@ export function validateMatch(value: unknown, purpose: 'read' | 'active' = 'read
     throw new Error('Invalid service order setting.');
   }
   if (!Array.isArray(value.events) || value.events.length > 20000) throw new Error('Invalid match history.');
+  if (value.confirmedServerFor !== undefined) text(value.confirmedServerFor, 200, true);
   object(value.draft); object(value.draft.observations);
   if (value.draft.serveStep !== undefined && !serveEntrySteps.includes(value.draft.serveStep as StoredServeEntryStep)) {
     throw new Error('Invalid serve entry step.');

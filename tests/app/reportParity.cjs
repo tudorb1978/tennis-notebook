@@ -65,12 +65,18 @@ function fixture() {
     await button('Cancel').click();
     console.log('PASS Invalid score stays in the editor without a retry prompt');
 
+    await page.getByTestId('toggle-point-server').click();
     await page.getByTestId('tab-report').click();
     await expect(page.getByLabel('Alex, First serves in: 58% (23/40)', { exact: true })).toBeVisible();
     await expect(page.getByLabel('Jamie, First serves in: not recorded', { exact: true })).toBeVisible();
     await expect(page.getByTestId('shot-serve-0-winners')).toHaveText('1');
     await expect(page.getByTestId('shot-serve-0-unforcedErrors')).toHaveText('1');
     await page.getByTestId('match-report-points').click();
+    const change = page.getByTestId('report-server-change');
+    await expect(change).toHaveCount(1);
+    for (const label of ['Server change', 'Alex', 'Jamie', 'Manual switch', '1–1 · 40–40']) await expect(change).toContainText(label);
+    await change.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: path.join(output, 'server-change.png') });
     const adjustment = page.getByTestId('report-adjustment');
     await expect(adjustment).toHaveCount(1);
     await expect(adjustment).toContainText('0–0 · 30–15');
@@ -84,6 +90,9 @@ function fixture() {
     await button('PDF report').click();
     const combined = await pdf('combined', button(/^Combined report\./));
     for (const text of [detailed, combined]) {
+      assert.match(text, /Service order changed once/);
+      assert.equal(text.match(/Server change/g)?.length, 1);
+      assert.match(text, /Server change · Alex → Jamie · 1-1 · 40-40 Reason · Manual switch/);
       assert.equal(text.match(/Score adjustment/g)?.length, 1);
       assert.match(text, /3 0-0 15-15 W .*Score adjustment · Before 0-0 · 30-15 → After 1-1 · 15-0 Reason · Dispute \/ referee decision 4 1-1 15-0 L/);
     }

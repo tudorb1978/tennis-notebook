@@ -14,7 +14,7 @@ const output=process.env.TEST_OUTPUT||'/tmp';
   let context=await browser.newContext({viewport:{width:412,height:915},acceptDownloads:true});
   let page=await context.newPage();const errors=[];
   const wire=()=>{page.on('pageerror',e=>errors.push(e.message));page.on('console',message=>{if(message.type()==='error'&&/Unexpected text node|must be rendered within a <Text>/i.test(message.text()))errors.push(message.text());});};wire();
-  const { button, idle, points, noPointSaved, choose, pickWinner, serviceQuestion, openStart, correction, settingsBackup } = require('./recordingFixture.cjs')(() => page);
+  const { button, idle, points, noPointSaved, choose, pickWinner, serviceQuestion, openStart, correction, confirmServer, settingsBackup } = require('./recordingFixture.cjs')(() => page);
   const lightAppearance=async()=>{
     const newMatch=button('Start recording your first match');
     await expect(newMatch).toHaveCSS('background-color','rgb(17, 88, 68)');
@@ -549,13 +549,15 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     await pointSaved('7–6','Set 1 · Tie-break at 3–3',0);
     await record(0,'winner','overhead');await points('0','0');
     await pointSaved('4–3[6]','Set 1 to Alex',0,'Next set');
+    await confirmServer('Alex','Start of set 2');
     await correction([0,3],[0,3]);await expect(jamieStakes).toHaveText('Jamie · Set point');
     await otherServer.click();await expect(jamieStakes).toHaveText('Jamie · Set point · Break point');
     await otherServer.click();await expect(jamieStakes).toHaveText('Jamie · Set point');
     await record(1,'winner','forehand');await points('0','0');
     await pointSaved('0–4','Set 2 to Jamie',1,'Match tie-break next');
+    await confirmServer('Alex','Match tie-break');
     // The deciding match tie-break has no game fields.
-    await button('Adjust score').click();await page.getByRole('textbox',{name:'Alex points',exact:true}).fill('9');await page.getByRole('textbox',{name:'Jamie points',exact:true}).fill('9');await choose('Next server','Alex');await page.getByTestId('apply-correction').click();await idle();await points('9','9');
+    await button('Adjust score').click();await page.getByRole('textbox',{name:'Alex points',exact:true}).fill('9');await page.getByRole('textbox',{name:'Jamie points',exact:true}).fill('9');await page.getByTestId('apply-correction').click();await confirmServer('Alex','Score adjustment');await points('9','9');
     await expect(alexStakes).toHaveCount(0);await expect(jamieStakes).toHaveCount(0);
     await record(0,'winner','forehand');await points('10','9');
     await pointSaved('10–9','Match tie-break',0);

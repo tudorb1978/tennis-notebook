@@ -84,7 +84,7 @@ test('Consecutive and trailing adjustments keep their order, exclude undo and ne
     { id: 'undo', type: 'undo', targetId: 'd' },
   ];
   const [stage] = buildPointByPoint(replayMatch(presets['normal-best-of-three'], 0, events), names);
-  assert.deepEqual(stage?.rows.map(row => 'number' in row ? row.number : [row.scoreBefore, row.scoreAfter, row.reason]), [
+  assert.deepEqual(stage?.rows.map(row => 'number' in row ? row.number : 'from' in row ? row : [row.scoreBefore, row.scoreAfter, row.reason]), [
     1,
     ['0–0 · 15–0', '2–1 · 40–40', 'Different score on court'],
     ['2–1 · 40–40', '2–1 · Ad–40', 'I made a mistake'],
@@ -93,4 +93,21 @@ test('Consecutive and trailing adjustments keep their order, exclude undo and ne
   ]);
   assert.equal(stage?.points.length, 2);
   assert.deepEqual(stage?.stats.players.map(player => player.pointsWon), [1, 1]);
+});
+
+test('Server changes share the adjustment timeline and do not alter set statistics or point numbers', () => {
+  const events: MatchEvent[] = [
+    { id: 'a', type: 'correction', correction: { games: [3, 0], points: [3, 0], nextServer: 1 }, reason: 'Other' },
+    { id: 'b', type: 'server-change', from: 1, reason: 'score-adjustment' },
+    { id: 'c', type: 'point', input: { type: 'ace', actor: 0, actualServer: 0 } },
+    { id: 'd', type: 'server-change', from: 1, reason: 'new-set' },
+    { id: 'e', type: 'point', input: { type: 'ace', actor: 0, actualServer: 0 } },
+    { id: 'f', type: 'server-change', from: 0, reason: 'manual' },
+    { id: 'undo', type: 'undo', targetId: 'f' },
+  ];
+  const stages = buildPointByPoint(replayMatch(format, 0, events), names);
+  assert.deepEqual(stages.map(stage => stage.rows.map(row => 'number' in row ? row.number : row.id)), [['a', 'b', 1], ['d', 2]]);
+  assert.deepEqual(stages[0]?.rows[1], { id: 'b', from: 'Harry', to: 'Stefan', score: '3–0 · 40–0', reason: 'Score adjustment' });
+  assert.deepEqual(stages[1]?.rows[0], { id: 'd', from: 'Harry', to: 'Stefan', score: '0–0 · 0–0', reason: 'New set' });
+  assert.deepEqual(stages.map(stage => stage.stats.players.map(player => player.aces)), [[1, 0], [1, 0]]);
 });

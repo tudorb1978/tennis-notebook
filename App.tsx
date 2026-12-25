@@ -65,9 +65,9 @@ function Main() {
     && height >= 720 && fontScale <= 1.3;
   const showRecordingNotes = tab === 'record' && canRecord;
   const scoreboard = record && projection && <Scoreboard
-    record={record} score={projection.score} timing={projection.timing} showPointStakes={tab === 'record'} reportView={tab === 'report'} busy={busy}
+    record={record} score={projection.score} timing={projection.timing} awaitingServer={!!state.serverCheck} showPointStakes={tab === 'record' && !state.serverCheck} reportView={tab === 'report'} busy={busy}
     onPause={tab === 'record' && projection.score.status === 'in-progress' ? () => void state.pauseMatch() : undefined}
-    toggleServer={tab === 'record' ? togglePointServer : undefined}
+    toggleServer={tab === 'record' && !state.serverCheck ? togglePointServer : undefined}
     correctScore={tab === 'record' && !record.draft.pending ? () => openPanel('correct') : undefined}
     savedPoint={savedPoint?.matchId === record.id ? savedPoint : null}
     onSavedPointDone={dismissSavedPoint}

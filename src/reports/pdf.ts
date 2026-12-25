@@ -6,7 +6,7 @@ import type { PlayerStats } from '../domain/points.ts';
 import { pointNoteSummary } from './pointNotes.ts';
 import { buildPointByPoint } from './pointByPoint.ts';
 import type { PointByPointEntry, PointByPointStage } from './pointByPoint.ts';
-import { pressurePointExplanation, pressurePointGroups, replayMatchForReport, resultParts, timingLabels } from './report.ts';
+import { adjustmentSummary, pressurePointExplanation, pressurePointGroups, replayMatchForReport, resultParts, timingLabels } from './report.ts';
 import type { ResultPart } from './report.ts';
 import { performanceCountLabels } from './playerPerformance.ts';
 import type { PlayerPerformanceReport } from './playerPerformance.ts';
@@ -349,7 +349,8 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
       const { cells, details } = adjustment ? {
         cells: [],
         details: [
-          [`Score adjustment · Before ${row.scoreBefore} → After ${row.scoreAfter}`, 'tableTotal'],
+          ['from' in row ? `Server change · ${row.from} → ${row.to} · ${row.score}`
+            : `Score adjustment · Before ${row.scoreBefore} → After ${row.scoreAfter}`, 'tableTotal'],
           [`Reason · ${row.reason}`, 'tableBody'],
         ] as TextBlock[],
       } : pointContent(row);
@@ -439,14 +440,14 @@ export function createMatchPDF(record: MatchRecord, assets: ReportAssets, varian
   const title = `${record.players[0].name} vs ${record.players[1].name}`;
   return createReportPDF(title, reportKinds[variant], assets, ({ group, summary, statsTable, strokeTable, pressurePoints, matchNotes, notesSummary, pointTable }) => {
     const projection = replayMatchForReport(record);
-    const { score, stats, points, hasScoreCorrections, timing } = projection;
+    const { score, stats, points, timing } = projection;
     const names = [record.players[0].name, record.players[1].name] as const;
     const metadata = [record.date, record.group, record.round, record.venue, record.surface, record.courtSetting, record.conditions].filter(Boolean).join(' · ');
     group([[title, 'title', 5], [metadata, 'body', 14]]);
     const status = score.winner !== null ? `${record.players[score.winner].name} wins${score.status === 'retired' ? ' by retirement' : ''}` : score.status === 'abandoned' ? 'Abandoned without a winner' : score.status === 'suspended' ? 'Match paused' : 'In progress';
     const times = timingLabels(timing);
     summary(resultParts(score), [`${status} · ${record.format.name}`, ...(times.length ? [times.join(' · ')] : [])]);
-    if (hasScoreCorrections) group([['The score was adjusted. Statistics use recorded points only.', 'caption', 10]]);
+    if (projection.adjustments.length) group([[adjustmentSummary(projection), 'caption', 10]]);
     if (variant !== 'point-by-point') {
       statsTable('Match stats', names, stats.players);
       if (stats.coverage.endings > 0) strokeTable(names, stats.players);

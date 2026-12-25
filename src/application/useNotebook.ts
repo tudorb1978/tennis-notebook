@@ -7,6 +7,7 @@ import type { PointInput, PointObservations, Stroke } from '../domain/points.ts'
 import { activeProjection, matchSummary } from '../storage/validateHistory.ts';
 import { missedReturnInput, serveEntryStep } from '../domain/serveEntry.ts';
 import type { ReturnError, ReturnStroke, ServiceEnding } from '../domain/serveEntry.ts';
+import { other } from '../domain/scoring.ts';
 import type { LifecycleAction, ScoreCorrection, Side } from '../domain/scoring.ts';
 import { encodeBackup } from '../storage/backup.ts';
 import { recoveryFile } from '../storage/library.ts';
@@ -24,7 +25,7 @@ import type { MatchPDFVariant } from '../reports/pdf.ts';
 import { pointSavedSummary } from '../reports/pointSaved.ts';
 import type { PointSavedSummary } from '../reports/pointSaved.ts';
 import type { NotebookDependencies, NotebookRepository, PreparedPDF } from './ports.ts';
-import { appendMatchEvent, backDraftService, canRecordMatch, changeDraftObservations, correctionForServerOrder, createMatch, currentServer, preparePointInput, selectPointDetail as changePointDetail, selectStrokeInput, serviceEndingInput, revisitDraftService, skipDraftService, skipDraftToLastShot, toggleDraftServer, undoMatch } from './matchCommands.ts';
+import { appendMatchEvent, backDraftService, canRecordMatch, changeDraftObservations, pendingServerCheck, createMatch, currentServer, preparePointInput, selectPointDetail as changePointDetail, selectStrokeInput, serviceEndingInput, revisitDraftService, skipDraftService, skipDraftToLastShot, selectServer, undoMatch } from './matchCommands.ts';
 import type { MatchDetailsValues, SetupValues } from './matchCommands.ts';
 
 type Screen = 'loading' | 'home' | 'setup' | 'match' | 'player-report';
@@ -236,7 +237,8 @@ export function useNotebook(dependencies: NotebookDependencies) {
   // Keep it hidden while the recorder can still correct a step.
   const enteringPoint = Boolean(record?.draft.pending || (record?.mode === 'detailed'
     && serveEntryStep(record.draft) !== 'first-serve'));
-  const canStepBack = enteringPoint && screen === 'match' && tab === 'record' && projection?.score.status === 'in-progress';
+  const serverCheck = record && projection ? pendingServerCheck(record, projection) : null;
+  const canStepBack = !serverCheck && enteringPoint && screen === 'match' && tab === 'record' && projection?.score.status === 'in-progress';
   const showUndo = canRecord && !enteringPoint;
   const stepBack = () => {
     if (!canStepBack) return;
@@ -244,16 +246,16 @@ export function useNotebook(dependencies: NotebookDependencies) {
     else void backServiceDetail();
   };
   const scheduledServer = projection?.score.current?.server;
-  const pointServer = record && scheduledServer !== undefined
+  const pointServer = !serverCheck && record && scheduledServer !== undefined
     ? currentServer(record, scheduledServer) : undefined;
   const endingDraft = record?.draft.pending && !('winner' in record.draft.pending) ? record.draft.pending : null;
   const strokeMenuOpen = screen === 'match' && tab === 'record' && projection?.score.status === 'in-progress'
-    && endingDraft !== null && panel === null && !guideOpen;
+    && !serverCheck && endingDraft !== null && panel === null && !guideOpen;
   const allowServeStroke = !!record && !!endingDraft && pointServer !== undefined &&
     canChooseServe(endingDraft.actor, endingDraft.ending, pointServer, record.draft.observations);
+  const confirmServer = (side: Side) => mutate(match => selectServer(match, side, dependencies.createId()), notifyEntrySaved);
   const togglePointServer = () => {
-    if (scheduledServer === undefined) return;
-    void mutate(match => toggleDraftServer(match, scheduledServer));
+    if (pointServer !== undefined) void confirmServer(other(pointServer));
   };
   const selectedEntry = panel && 'id' in panel ? projection?.pointEntries.find(p => p.id === panel.id) : undefined;
   // No library or event picker is visible while recording. Group once on return.
@@ -411,8 +413,8 @@ export function useNotebook(dependencies: NotebookDependencies) {
   };
   const correctScore = (correction: ScoreCorrection, reason: string) => {
     if (!record) return;
-    return addEvent({ id: dependencies.createId(), type: 'correction', correction: correctionForServerOrder(record, correction), reason },
-      () => setPanel(null), true);
+    return addEvent({ id: dependencies.createId(), type: 'correction', correction, reason },
+      () => { setPanel(null); notifyEntrySaved(); }, true);
   };
   const finishMatch = (kind: 'retire' | 'abandon', player: Side) => addLifecycle(
     kind === 'retire' ? { type: 'retire', player } : { type: 'abandon' },
@@ -459,7 +461,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
   return {
     screen, players, matches, issues, record, panel, guideOpen, busy, error: failure?.message ?? '', notice, savedPoint, entrySavedVersion,
     filter, setupEvent, reportPlayerId, reportEventKey, projection, canRecord, tab,
-    pointServer, endingDraft, strokeMenuOpen, allowServeStroke, selectedEntry, groups, events, reportEvent,
+    pointServer, serverCheck, confirmServer, endingDraft, strokeMenuOpen, allowServeStroke, selectedEntry, groups, events, reportEvent,
     available: repository.current !== null, canRetrySave: !!failure?.retry, canReload: !!failure?.reload,
     setFilter, setReportPlayerId, setReportEventKey, selectTab, openPanel, setPanel, setGuideOpen, setError, setNotice,
     dismissSavedPoint, home, openMatch, closePanel, handleBack, togglePointServer,

@@ -3,8 +3,8 @@ import { activeProjection, matchSummary } from '../../src/storage/validateHistor
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  appendMatchEvent, backDraftService, canRecordMatch, changeDraftObservations, correctionForServerOrder, createMatch,
-  preparePointInput, selectPointDetail, selectStrokeInput, serviceEndingInput, skipDraftService, toggleDraftServer, undoMatch,
+  appendMatchEvent, backDraftService, canRecordMatch, changeDraftObservations, createMatch, pendingServerCheck, scoreAdjustment,
+  preparePointInput, selectPointDetail, selectStrokeInput, serviceEndingInput, skipDraftService, selectServer, undoMatch,
 } from '../../src/application/matchCommands.ts';
 import type { CommandRuntime, SetupValues } from '../../src/application/matchCommands.ts';
 import { replayMatch } from '../../src/domain/history.ts';
@@ -129,15 +129,15 @@ test('Serve draft commands preserve recovery data and explicitly skipped answers
   assert.equal(skipDraftService(selectPointDetail(original, { winner: 0 })).draft.pending, null);
   assert.equal(original.draft.pending, null);
   assert.equal(original.draft.serveStep, 'first-serve');
-  const switched = toggleDraftServer(fixture(), 0);
+  const switched = selectServer(fixture(), 1, 'switch');
   assert.equal(switched.serverOrderSwitched, true);
   assert.equal(switched.draft.actualServer, null);
-  assert.equal(toggleDraftServer(switched, 0).serverOrderSwitched, false);
+  assert.equal(selectServer(switched, 0, 'back').serverOrderSwitched, false);
 });
 
 test('A server switch persists across saved points and a game until it is explicitly switched back', () => {
   const original = fixture();
-  let match = toggleDraftServer(original, 0);
+  let match = selectServer(original, 1, 'switch');
   for (let i = 0; i < 4; i++) {
     match = savePoint(match, serviceEndingInput(match, 'first-ace', 1), `ace-${i}`);
     assert.equal(match.serverOrderSwitched, true);
@@ -155,7 +155,7 @@ test('A server switch persists across saved points and a game until it is explic
   assert.equal(projection.points.at(-1)!.server, 0);
   assert.equal(projection.stats.players[0].aces, 1);
   assert.equal(match.serverOrderSwitched, true);
-  const restored = toggleDraftServer(match, projection.score.current!.server);
+  const restored = selectServer(match, projection.score.current!.server, 'back');
   assert.equal(restored.serverOrderSwitched, false);
   assert.equal(preparePointInput(restored, { type: 'winner-only', winner: 0 }).actualServer, 1);
   assert.equal(original.serverOrderSwitched, undefined);
@@ -166,17 +166,18 @@ test('A persistent switch follows baseline service rotation through set and tie-
   let match: MatchRecord = { ...fixture(), format: presets['fast4-match-tiebreak'], serverOrderSwitched: true };
   match = appendMatchEvent(match, {
     id: 'first-set-score', type: 'correction', reason: 'Current score',
-    correction: correctionForServerOrder(match, { games: [3, 0], points: [3, 0], nextServer: 0 }),
+    correction: scoreAdjustment(activeProjection(match).score, { games: [3, 0], points: [3, 0] }),
   });
   match = savePoint(match, serviceEndingInput(match, 'first-ace', 0), 'first-set-ace');
   let projection = replayMatch(match.format, match.firstServer!, match.events);
   assert.equal(projection.score.current!.index, 1);
+  assert.equal(pendingServerCheck(match, projection)?.reason, 'new-set');
   assert.equal(projection.score.current!.server, 0);
   assert.equal(preparePointInput(match, { type: 'winner-only', winner: 1 }).actualServer, 1);
 
   match = appendMatchEvent(match, {
     id: 'second-set-score', type: 'correction', reason: 'Current score',
-    correction: correctionForServerOrder(match, { games: [3, 3], points: [6, 6], nextServer: 1 }),
+    correction: scoreAdjustment(activeProjection(match as StartedMatchRecord).score, { games: [3, 3], points: [6, 6] }),
   });
   assert.equal(preparePointInput(match, { type: 'winner-only', winner: 1 }).actualServer, 1);
   match = savePoint(match, { type: 'winner-only', winner: 1 }, 'tie-seven-six');
@@ -198,7 +199,7 @@ test('A persistent switch follows baseline service rotation through set and tie-
 });
 
 test('Undo, delete and edit retain the switch and historical service attribution', () => {
-  let match = toggleDraftServer(fixture(), 0);
+  let match = selectServer(fixture(), 1, 'switch');
   match = savePoint(match, serviceEndingInput(match, 'first-ace', 1), 'ace');
   match = savePoint(match, serviceEndingInput(match, 'double-fault', 1), 'double-fault');
   const undone = undoMatch(match, 'undo-double-fault');
@@ -213,7 +214,7 @@ test('Undo, delete and edit retain the switch and historical service attribution
   assert.equal(deleted.serverOrderSwitched, true);
   assert.deepEqual(replayMatch(deleted.format, deleted.firstServer!, deleted.events).stats, projection.stats);
 
-  const switchedBack = toggleDraftServer(deleted, projection.score.current!.server);
+  const switchedBack = selectServer(deleted, projection.score.current!.server, 'back');
   const edited = appendMatchEvent(switchedBack, {
     id: 'edit', type: 'edit-point', targetId: 'ace',
     input: { type: 'double-fault', actor: 1, actualServer: 1 },
@@ -235,7 +236,7 @@ test('Legacy pending server overrides retain the current side when promoted acro
   assert.deepEqual(saved.draft, emptyDraft());
   assert.equal(preparePointInput(saved, { type: 'winner-only', winner: 0 }).actualServer, 1);
   assert.equal(undoMatch({ ...legacy, events: [point] }, 'legacy-undo').serverOrderSwitched, true);
-  assert.equal(toggleDraftServer(legacy, 0).serverOrderSwitched, false);
+  assert.equal(selectServer(legacy, 0, 'back').serverOrderSwitched, false);
 
   const explicit: MatchRecord = { ...legacy, serverOrderSwitched: false };
   assert.equal(preparePointInput(explicit, { type: 'winner-only', winner: 0 }).actualServer, 1);
@@ -334,4 +335,40 @@ test('The library reuses validated summaries until history changes or a record i
   assert(edited.firstServer !== null);
   assert.deepEqual(matchSummary(edited).score.current?.points, [0, 1]);
   assert.deepEqual(matchSummary(restored).score.current?.points, [1, 0]);
+});
+
+test('Confirming the next server survives a restart and only a changed order creates an undoable action', () => {
+  const start = fixture();
+  const correction = scoreAdjustment(activeProjection(start).score, { games: [2, 3], points: [3, 1] });
+  assert.equal(correction.nextServer, 1);
+  const adjusted = appendMatchEvent(start, { id: 'adjust', type: 'correction', correction, reason: 'Different score on court' }) as StartedMatchRecord;
+  assert.equal(pendingServerCheck(adjusted, activeProjection(adjusted))?.reason, 'score-adjustment');
+  const confirmed = structuredClone(selectServer(adjusted, 1, 'unused')) as StartedMatchRecord;
+  validateMatch(confirmed);
+  assert.equal(pendingServerCheck(confirmed, activeProjection(confirmed)), null);
+  assert.deepEqual(confirmed.events, adjusted.events);
+  const tied = savePoint(confirmed, { type: 'winner-only', winner: 0 }, 'tie') as StartedMatchRecord;
+  assert.equal(pendingServerCheck(tied, activeProjection(tied))?.reason, 'set-tie-break');
+  const switched = selectServer(tied, 1, 'change') as StartedMatchRecord;
+  assert.equal(pendingServerCheck(switched, activeProjection(switched)), null);
+  assert.equal(preparePointInput(switched, point.input).actualServer, 1);
+  assert.deepEqual(switched.events.at(-1), { id: 'change', type: 'server-change', from: 0, reason: 'set-tie-break' });
+  const restored = undoMatch(switched, 'undo-change') as StartedMatchRecord;
+  assert.equal(pendingServerCheck(restored, activeProjection(restored))?.reason, 'set-tie-break');
+  assert.equal(restored.serverOrderSwitched, false);
+  assert.deepEqual(activeProjection(restored).adjustments, activeProjection(tied).adjustments);
+  const earlier = undoMatch(restored, 'undo-point') as StartedMatchRecord;
+  assert.equal(pendingServerCheck(earlier, activeProjection(earlier)), null);
+});
+
+test('A score adjustment follows the existing service rotation through games and tie-break turns', () => {
+  const match = fixture();
+  const first = activeProjection(match).score;
+  const tie = scoreAdjustment(first, { games: [3, 3], points: [2, 3] });
+  assert.equal(tie.nextServer, 1);
+  const shifted = appendMatchEvent(match, { type: 'correction', correction: tie, id: 'move', reason: 'Other' }) as StartedMatchRecord;
+  const score = activeProjection(shifted).score;
+  assert.equal(scoreAdjustment(score, { games: [3, 3], points: [3, 4] }).nextServer, 0);
+  assert.equal(scoreAdjustment(score, { games: [3, 3], points: [1, 1] }).nextServer, 1);
+  assert.equal(scoreAdjustment(score, { games: [2, 2], points: [2, 0] }).nextServer, 0);
 });

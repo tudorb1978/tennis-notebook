@@ -1,14 +1,14 @@
 import { activeProjection } from '../storage/validateHistory.ts';
 import { prepareAppend, undoLast } from '../domain/history.ts';
-import type { MatchEvent } from '../domain/history.ts';
+import type { MatchEvent, MatchProjection } from '../domain/history.ts';
 import { decidePoint } from '../domain/pointDecision.ts';
 import { clearReturn, doubleFaultObservations } from '../domain/points.ts';
 import type { PointInput, PointObservations, Stroke } from '../domain/points.ts';
 import { presets } from '../domain/presets.ts';
 import type { PresetId } from '../domain/presets.ts';
-import { other } from '../domain/scoring.ts';
+import { correctCurrentStage } from '../domain/scoring.ts';
 import type { MatchScore, ScoreCorrection, Side } from '../domain/scoring.ts';
-import { effectiveServer } from '../domain/serviceOrder.ts';
+import { effectiveServer, scheduledAfterAdjustment } from '../domain/serviceOrder.ts';
 import { answerServeEntry, previousServeEntryStep, serveInObservations, skipServeEntry, skipToLastShot } from '../domain/serveEntry.ts';
 import type { ServiceEnding } from '../domain/serveEntry.ts';
 import type { MatchGroup } from '../storage/matchGroups.ts';
@@ -83,10 +83,15 @@ export function appendMatchEvent(match: MatchRecord, event: MatchEvent, clearDra
 
 export function undoMatch(match: MatchRecord, id: string): MatchRecord {
   if (match.firstServer === null) throw new Error('Start the match before recording play.');
-  if (!canRecordMatch(activeProjection(match).score.status)) {
+  const projection = activeProjection(match);
+  if (!canRecordMatch(projection.score.status)) {
     throw new Error('Finished matches cannot be undone.');
   }
-  return { ...preserveLegacyServerOrder(match), events: undoLast(match.format, match.firstServer, match.events, id), draft: emptyDraft() };
+  const previous = preserveLegacyServerOrder(match);
+  const last = projection.adjustments.at(-1);
+  const undoSwitch = last?.type === 'server-change' && last.id === projection.lastActionId;
+  return { ...previous, ...(undoSwitch ? { serverOrderSwitched: !previous.serverOrderSwitched } : {}),
+    events: undoLast(match.format, match.firstServer, match.events, id), draft: emptyDraft() };
 }
 
 export function changeDraftObservations(match: MatchRecord, observations: PointObservations): MatchRecord {
@@ -115,9 +120,22 @@ export function selectPointDetail(match: MatchRecord, pending: MatchDraft['pendi
   return { ...match, draft: { ...match.draft, pending } };
 }
 
-export function toggleDraftServer(match: MatchRecord, scheduledServer: Side): MatchRecord {
-  const current = currentServer(match, scheduledServer);
-  return { ...match, serverOrderSwitched: other(current) !== scheduledServer, draft: { ...match.draft, actualServer: null } };
+export function pendingServerCheck(match: MatchRecord, projection: MatchProjection) {
+  const check = projection.serverCheck;
+  return projection.score.status === 'in-progress' && check && check.id !== match.confirmedServerFor ? check : null;
+}
+
+/** Remember confirmations separately so Undo still reaches the last point or score adjustment. */
+export function selectServer(match: MatchRecord, side: Side, id: string): MatchRecord {
+  if (match.firstServer === null) throw new Error('Start the match before selecting a server.');
+  const projection = activeProjection(match);
+  const scheduled = projection.score.current?.server;
+  if (scheduled === undefined || projection.score.status !== 'in-progress') throw new Error('Only switch servers during play.');
+  const check = pendingServerCheck(match, projection);
+  const from = currentServer(match, scheduled);
+  if (side === from) return check ? { ...match, confirmedServerFor: check.id } : match;
+  const updated = appendMatchEvent(match, { type: 'server-change', id, from, reason: check?.reason ?? 'manual' });
+  return { ...updated, serverOrderSwitched: side !== scheduled, draft: { ...match.draft, actualServer: null } };
 }
 
 /** The rules schedule a server. Switches and draft overrides describe who actually serves. */
@@ -146,9 +164,9 @@ export function preparePointInput(match: MatchRecord, input: PointInput, current
   return { ...input, actualServer: input.actualServer ?? currentServer(match, score.current.server) };
 }
 
-/** The form selects an actual player; the scoring engine stores its baseline service order. */
-export function correctionForServerOrder(match: MatchRecord, correction: ScoreCorrection): ScoreCorrection {
-  return { ...correction, nextServer: effectiveServer(correction.nextServer, persistentServerOrder(match)) };
+export function scoreAdjustment(score: MatchScore, values: Omit<ScoreCorrection, 'nextServer'>): ScoreCorrection {
+  const after = correctCurrentStage(score, { ...values, nextServer: 0 });
+  return { ...values, nextServer: scheduledAfterAdjustment(score.current!, after.current!) };
 }
 
 export function selectStrokeInput(match: MatchRecord, value: Stroke, allowServeStroke: boolean): PointInput | null {

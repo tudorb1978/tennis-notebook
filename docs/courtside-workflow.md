@@ -69,15 +69,17 @@ Three practical questions for a courtside trial
 
 ## Corrections and interruptions
 
-Switch server reverses the current service order until the observer switches it again. Normal game and tie-break rotation continues within that order, across set boundaries and app restarts. Save the actual server with each point so later switches do not change the service statistics of earlier points. The Next server choice in Adjust score always identifies the actual player, including while the order is switched.
+At the start of each new set, set tie-break or match tie-break, and after a score adjustment, **Who serves next?** asks you to confirm the server before recording another point. Tap the player preparing to serve on court, even when the players have the order mixed up. You can pause or leave the match and answer when you return.
+
+**Switch server** reverses the service order until you switch it again. Normal game and tie-break rotation continues within that order across set boundaries and app restarts. A switch affects future points only. Confirming the expected server leaves the order unchanged.
 
 Between points, Undo reverses the latest saved action. On Return and Last shot, use the progress bar to correct earlier choices. The only on-screen Back button during point entry is on the second serve after a first fault. Undo is also hidden in History and Report while a question is in progress to avoid deleting both a draft and a saved action. Earlier points can also be edited through a point history. Preview score and service-order consequences when changing an earlier winner, particularly across game and set boundaries.
 
 Treat a point with a known winner but unknown details differently from a score jump over an unknown number of points. Neither should invent serve or shot statistics.
 
-Use **Adjust score** to follow the score on court and choose who serves next. The reason defaults to **Different score on court**. You can also select **Dispute / referee decision**, **I made a mistake** or **Other**. With **Other**, you can type a reason or leave it blank. Match history shows the typed reason if provided, otherwise the selected option.
+Use **Adjust score** to follow the score on court. After applying the adjustment, confirm who serves next. The reason defaults to **Different score on court**. You can also select **Dispute / referee decision**, **I made a mistake** or **Other**. With **Other**, you can type a reason or leave it blank. Match history shows the typed reason if provided, otherwise the selected option.
 
-In **Point by point → All points**, each adjustment appears where it happened, with the scores before and after and the reason. The **Point-by-point** and **Combined** PDFs include the same entries. Adjustments leave point numbers and statistics unchanged. Undoing an adjustment removes its entry from the report.
+In **Point by point → All points**, each adjustment appears where it happened, with the scores before and after and the reason. A **Server change** row shows the expected server, the player selected on court, the score and what prompted the switch. Routine service rotations and confirmations of the existing order leave no extra rows. The **Point-by-point** and **Combined** PDFs include the same entries. Adjustments leave point numbers and statistics unchanged. Undoing an adjustment removes its entry from the report.
 
 Support suspension and resumption separately from finishing. Retirement, abandonment, walkover, and normal completion need distinct outcomes; an unfinished score alone must not imply a winner. Store a reason and awarded winner where applicable.
 

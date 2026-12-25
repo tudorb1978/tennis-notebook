@@ -33,13 +33,14 @@ function MatchClock({ playingMs, runningSinceMs }: { playingMs: number; runningS
   </Text>;
 }
 
-export function Scoreboard({ record, score, timing, toggleServer, correctScore, onPause, showPointStakes, reportView, busy, savedPoint, onSavedPointDone }: {
+export function Scoreboard({ record, score, timing, awaitingServer, toggleServer, correctScore, onPause, showPointStakes, reportView, busy, savedPoint, onSavedPointDone }: {
   record: MatchRecord;
   score: MatchScore;
   timing: MatchTiming | null;
   toggleServer: (() => void) | undefined;
   correctScore: (() => void) | undefined;
   onPause?: (() => void) | undefined;
+  awaitingServer: boolean;
   showPointStakes: boolean;
   reportView: boolean;
   busy: boolean;
@@ -64,7 +65,7 @@ export function Scoreboard({ record, score, timing, toggleServer, correctScore, 
     else { columns.push({ label: `Set ${score.current.index + 1}`, values: score.current.games.map(String) as [string, string], large: false }); columns.push({ label: 'Points', values: pointLabels(score), large: true }); }
   }
   const overridden = persistentServerOrder(record, score.current?.server);
-  const serving = score.status === 'in-progress' && !reportView
+  const serving = score.status === 'in-progress' && !reportView && !awaitingServer
     ? currentServer(record, score.current!.server) : null;
   const stakes = showPointStakes ? pointStakes(score, serving ?? undefined) : null;
   const status = serving !== null
@@ -132,19 +133,19 @@ export function Scoreboard({ record, score, timing, toggleServer, correctScore, 
       </View>;
       })}
     </View>}
-    {serving === null && <View style={{ ...row, marginTop: 3, borderTopWidth: 1, borderColor: c.courtLine, paddingTop: 7 }}>
+    {serving === null && !awaitingServer && <View style={{ ...row, marginTop: 3, borderTopWidth: 1, borderColor: c.courtLine, paddingTop: 7 }}>
       <Icon name={score.winner !== null ? 'award' : score.status === 'suspended' ? 'pause' : 'ball'} color={c.highlight} size={17} />
       <T small bold style={{ color: c.courtInk, flex: 1 }}>{status}</T>
     </View>}
-    {serving !== null && toggleServer && <View style={{ ...row, marginTop: 2, borderTopWidth: 1, borderColor: c.courtLine, gap: 0 }}>
-      <Button quiet compact testID="toggle-point-server" disabled={busy} onPress={toggleServer}
+    {onPause && <View style={{ ...row, marginTop: 2, borderTopWidth: 1, borderColor: c.courtLine, gap: 0 }}>
+      {toggleServer && <Button quiet compact testID="toggle-point-server" disabled={busy} onPress={toggleServer}
         label={overridden ? 'Switch server back to the original order' : 'Switch server for the rest of the match'}
         style={{ flex: 1.25, paddingHorizontal: 0 }}>
         <View style={{ ...row, justifyContent: 'center' }}>
           {showControlIcons && <Icon name="swap" size={16} color={overridden ? c.highlight : c.courtInk} />}
           <T small style={{ color: overridden ? c.highlight : c.courtInk, textAlign: 'center', flexShrink: 1 }}>Switch server</T>
         </View>
-      </Button>
+      </Button>}
       {correctScore && <Button quiet compact label="Adjust score" disabled={busy} onPress={correctScore}
         style={{ flex: 1.25, paddingHorizontal: 0 }}>
         <View style={{ ...row, justifyContent: 'center' }}>
