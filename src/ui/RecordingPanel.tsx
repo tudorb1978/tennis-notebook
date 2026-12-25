@@ -22,8 +22,8 @@ const stages = [
   { name: 'Last shot', target: null },
 ] as const;
 
-function PointProgress({ number, mode, step, busy, onHelp, onBack, onRevisit }: {
-  number: number; mode: RecordingMode; step: ServeEntryStep; busy: boolean; onHelp: () => void; onBack: () => void;
+function PointProgress({ number, mode, step, busy, onHelp, onRevisit }: {
+  number: number; mode: RecordingMode; step: ServeEntryStep; busy: boolean; onHelp: () => void;
   onRevisit: NotebookController['revisitService'];
 }) {
   const c = useTheme();
@@ -67,7 +67,6 @@ function PointProgress({ number, mode, step, busy, onHelp, onBack, onRevisit }: 
       {mode === 'endings' && pointNumber}
       <T bold style={{ flexGrow: 1, flexBasis: wrap ? '65%' : 0, fontSize: 16, lineHeight: 20 }}>Last shot of the rally</T>
       <OutcomeHelpButton disabled={busy} onPress={onHelp} />
-      {mode === 'detailed' && <Button quiet compact icon="chevron-left" testID="service-back" disabled={busy} onPress={onBack}>Back</Button>}
     </Row>}
   </View>;
 }
@@ -174,12 +173,12 @@ export function RecordingPanel({ state }: { state: RecordingState }) {
   const gap = !lastShot ? 11 : detailed ? 5 : 7;
   return <View style={{ gap }}>
     <PointProgress number={projection.points.length + 1} mode={record.mode} step={serviceStep}
-      busy={busy} onHelp={() => setGuideOpen(true)} onBack={stepBack} onRevisit={revisitService} />
+      busy={busy} onHelp={() => setGuideOpen(true)} onRevisit={revisitService} />
     {lastShot && ([0, 1] as const).map(side => <LastShotCard key={side} name={names[side]} side={side}
       busy={busy} onShot={recordShot} onMore={(actor, ending) => void selectPointDetail({ actor, ending })} />)}
     {serviceQuestion && pointServer !== undefined && (serviceStep === 'return-result' ? <ReturnRecordingCard
       receiver={other(pointServer)} name={names[other(pointServer)]} busy={busy}
-      onHelp={() => setGuideOpen(true)} onBack={stepBack} onMiss={state.recordMissedReturn}
+      onHelp={() => setGuideOpen(true)} onMiss={state.recordMissedReturn}
       onIn={returnStroke => void saveDraft({ ...obs, returnResult: 'in', returnStroke })}
       onSkip={() => void skipServiceDetail()}
     /> : <ServeRecordingCard

@@ -367,7 +367,7 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     for(const label of ['Second serve','Return result','Return stroke'])await expect(observedChoice(label,'Not sure')).toHaveAttribute('aria-pressed','true');
     await button('Cancel').click();await undoTemporaryPoint();
 
-    // Back preserves the observation; answering an earlier question again clears stale later details.
+    // Revisiting a step preserves the observation; answering an earlier question again clears stale later details.
     await page.getByTestId('first-fault').click();await serviceQuestion('second-serve');
     await page.getByTestId('second-in').click();await serviceQuestion('return-result');
     const progress=page.getByTestId('point-progress');
@@ -380,7 +380,7 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     assert.deepEqual(await progress.boundingBox(),returnBar);
     await expect(progress.getByText('Last shot',{exact:true})).toHaveCSS('font-weight','700');
     await expect(page.getByTestId('reference-return')).toContainText('Return in · Forehand');
-    await page.getByTestId('entry-back').click();await serviceQuestion('return-result');
+    await button('Edit return').click();await serviceQuestion('return-result');
     await button('In, stroke unknown').click();await serviceQuestion('point-ending');
     await expect(page.getByTestId('reference-return')).not.toContainText('Forehand');
     await pickWinner(0);await points('40','15');
@@ -393,9 +393,9 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     await expect(page.getByTestId('return-in-backhand')).toHaveCSS('background-color','rgb(223, 235, 245)');
     await page.getByTestId('return-in-backhand').click();await serviceQuestion('point-ending');
     await captureService('point-ending');
-    await page.getByTestId('service-back').click();await serviceQuestion('return-result');
+    await button('Edit return').click();await serviceQuestion('return-result');
     await page.getByTestId('skip-service-detail').click();await serviceQuestion('point-ending');
-    await page.getByTestId('service-back').click();await serviceQuestion('return-result');
+    await button('Edit return').click();await serviceQuestion('return-result');
     await page.getByTestId('skip-service-detail').click();await serviceQuestion('point-ending');
     await pickWinner(0);await points('40','15');
     await button('Edit point').click();
@@ -444,14 +444,12 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     await page.getByTestId('skip-service-detail').click();await serviceQuestion('point-ending');
     await openMore(1,'forced-error');await expect(page.getByTestId('stroke-serve')).toHaveCount(0);await points('15','30');await closeMore();
     await openMore(1,'winner');await expect(page.getByTestId('stroke-serve')).toHaveCount(0);await closeMore();
-    await page.getByTestId('service-back').click();await serviceQuestion('return-result');
-    await page.getByTestId('service-back').click();await serviceQuestion('first-serve');
+    await button('Edit return').click();await serviceQuestion('return-result');
+    await button('Edit serve').click();await serviceQuestion('first-serve');
     await page.getByTestId('first-fault').click();await serviceQuestion('second-serve');
     await page.getByTestId('second-in').click();await serviceQuestion('return-result');
     await page.getByTestId('return-in-backhand').click();await serviceQuestion('point-ending');
-    for(const step of ['return-result','second-serve','first-serve']){
-      await page.getByTestId('service-back').click();await serviceQuestion(step);
-    }
+    await button('Edit serve').click();await serviceQuestion('first-serve');
     await page.getByTestId('first-ace').click();await points('15','40');
     await button('Edit point').click();
     await expect(observedChoice('First serve','In')).toHaveAttribute('aria-pressed','true');
@@ -469,7 +467,7 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     await expect(page.getByText('Not sure how it ended?')).toHaveCount(0);
     await button('In, stroke unknown').click();await serviceQuestion('point-ending');await expect(rallyEnding).toBeVisible();
     await expect(page.getByTestId('reference-return')).toContainText('Return in');
-    await page.getByTestId('service-back').click();await serviceQuestion('return-result');
+    await button('Edit return').click();await serviceQuestion('return-result');
     await page.getByTestId('missed-forced-error-backhand').click();await points('0','0');
     await otherServer.click();await page.getByTestId('first-in').click();await serviceQuestion('return-result');
     await expect(page.getByText('Missed return',{exact:true})).toBeVisible();

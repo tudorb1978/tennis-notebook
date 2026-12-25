@@ -232,8 +232,8 @@ export function useNotebook(dependencies: NotebookDependencies) {
     [record?.format, record?.firstServer, record?.events, record?.timingStartedAt]);
   const canRecord = canRecordMatch(projection?.score.status);
   const tab = selectedTab === 'record' && !canRecord ? 'report' : selectedTab;
-  // During entry, Back walks the draft. Undo acts on the saved history and
-  // would also clear the current draft, so never present both in that slot.
+  // Undo acts on saved history and would also clear the current draft.
+  // Keep it hidden while the recorder can still correct a step.
   const enteringPoint = Boolean(record?.draft.pending || (record?.mode === 'detailed'
     && serveEntryStep(record.draft) !== 'first-serve'));
   const canStepBack = enteringPoint && screen === 'match' && tab === 'record' && projection?.score.status === 'in-progress';
@@ -465,7 +465,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
     dismissSavedPoint, home, openMatch, closePanel, handleBack, togglePointServer,
     showSetup, showPlayerReport, saveSetup, startMatch, exportBackup, exportPart, exportRecovery, recheckLibrary, restore, renamePlayer, deletePlayer,
     openPointPanel, openMatchNotes, saveSelectedPoint, saveWithoutReturn, selectPointDetail, stroke, saveServiceEnding,
-    saveDraft, recordMissedReturn, skipServiceDetail, skipToLastShot, revisitService, canStepBack, stepBack, showUndo, undo,
+    saveDraft, recordMissedReturn, skipServiceDetail, skipToLastShot, revisitService, stepBack, showUndo, undo,
     pauseMatch: () => addLifecycle({ type: 'suspend' }), resumeMatch: () => addLifecycle({ type: 'resume' }),
     reloadSavedRecords, retrySave, showMatchDetails, saveMatchDetails, deleteMatch, saveMatchNotes,
     changeRecordingMode, correctScore, finishMatch, deleteSelectedPoint, importBackup,

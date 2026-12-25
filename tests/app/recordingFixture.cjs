@@ -23,6 +23,8 @@ module.exports = function recordingFixture(getPage) {
     await expect(progress.getByTestId('current-stage')).toHaveAttribute('aria-label',stage+', current');
     const completed=step==='point-ending'?2:step==='return-result'?1:0;
     await expect(progress.getByRole('button')).toHaveCount(completed);
+    await expect(getPage().getByText('Back',{exact:true})).toHaveCount(step==='second-serve'?1:0);
+    if(completed)await expect(getPage().getByTestId('undo')).toHaveCount(0);
     await expect(getPage().getByTestId('service-choices')).toHaveCount(step==='point-ending'?0:1);
     await expect(getPage().getByTestId('skip-service-detail')).toHaveCount(step==='point-ending'?0:1);
     for(const side of [0,1]){

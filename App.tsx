@@ -36,7 +36,7 @@ function Main() {
     entrySavedVersion, filter, setupEvent, reportPlayerId, projection, canRecord, tab, strokeMenuOpen,
     groups, events, reportEvent, available, canRetrySave, canReload, setFilter, setReportPlayerId,
     selectTab, openPanel, dismissSavedPoint, home, openMatch, handleBack, togglePointServer, showSetup,
-    showPlayerReport, saveSetup, openMatchNotes, undo, canStepBack, stepBack, reloadSavedRecords, retrySave, exportPlayerPDF,
+    showPlayerReport, saveSetup, openMatchNotes, undo, reloadSavedRecords, retrySave, exportPlayerPDF,
     exportMatchCSV
   } = state;
   const layout = useLayout({ wide: screen === 'home' || screen === 'player-report' || (screen === 'match' && tab === 'report') });
@@ -130,9 +130,6 @@ function Main() {
       </ScrollView>}
     </KeyboardAvoidingView>
     {screen === 'match' && <View style={layout.footer}><View style={layout.footerContent}>
-      {canStepBack && <Button testID="entry-back" label="Back one step" quiet compact disabled={busy} onPress={stepBack}>
-        <View style={{ alignItems: 'center', gap: 3 }}><Icon name="chevron-left" color={c.sub} size={20} /><T small muted style={{ fontSize: 12, lineHeight: 16 }}>Back</T></View>
-      </Button>}
       {state.showUndo && <Button testID="undo" label="Undo last action" quiet compact style={{ paddingHorizontal: 6 }} disabled={busy || !projection?.lastActionId} onPress={() => void undo()}>
         <View style={{ alignItems: 'center', gap: 3 }}><Icon name="undo" color={c.sub} size={20} /><T small muted style={{ fontSize: 12, lineHeight: 16 }}>Undo</T></View>
       </Button>}

@@ -6,8 +6,8 @@ import { Button, Card, PlayerBadge, Row, T, playerBadgeColors, useTheme } from '
 import { Icon } from './Icon.tsx';
 import { OutcomeHelpButton } from './OutcomeGuide.tsx';
 
-export function ReturnRecordingCard({ receiver, name, busy, onHelp, onBack, onIn, onMiss, onSkip }: {
-  receiver: Side; name: string; busy: boolean; onHelp: () => void; onBack: () => void;
+export function ReturnRecordingCard({ receiver, name, busy, onHelp, onIn, onMiss, onSkip }: {
+  receiver: Side; name: string; busy: boolean; onHelp: () => void;
   onIn: (stroke: ReturnStroke) => void;
   onMiss: (ending: ReturnError, stroke: ReturnStroke) => void;
   onSkip: () => void;
@@ -45,7 +45,6 @@ export function ReturnRecordingCard({ receiver, name, busy, onHelp, onBack, onIn
           <Icon name="check" size={19} color={c.accent} />
           <T bold>Return in</T>
           <View style={{ flex: 1, minWidth: 0 }}><PlayerBadge side={receiver}>{name}</PlayerBadge></View>
-          <Button quiet compact icon="chevron-left" testID="service-back" disabled={busy} onPress={onBack}>Back</Button>
         </Row>
         {strokeRow('in')}
       </Card>

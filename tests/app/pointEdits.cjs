@@ -61,7 +61,7 @@ const { expect } = require(pw + '/test');
 
     await tap(id('skip-to-last-shot'));
     await expect(id('undo')).toHaveCount(0);
-    await tap(id('entry-back'));
+    await tap(button('Edit return'));
     await expect(id('return-in-forehand')).toBeVisible();
     await tap(id('reference-serve'));
     await tap(id('first-fault'));
@@ -86,14 +86,17 @@ const { expect } = require(pw + '/test');
       await expect(id('undo')).toHaveCount(0);
     }
     await tap(id('tab-record'));
-    await tap(id('entry-back'));
+    await tap(id('service-back'));
     await expect(id('first-in')).toBeVisible();
     await score('15', '0');
     await tap(id('undo'));
     await score('0', '0');
     console.log('PASS Skipping, reloading and correcting a draft before saving a single point');
 
-    for (const step of ['first-fault', 'second-in', 'service-back', 'second-double-fault']) await tap(id(step));
+    await tap(id('first-fault'));
+    await tap(id('second-in'));
+    await tap(button('Edit serve'));
+    await tap(id('second-double-fault'));
     await score('0', '15');
     await winnerOnly('Jamie');
     await score('0', '15');
@@ -107,7 +110,7 @@ const { expect } = require(pw + '/test');
     await tap(button('Edit point'));
     await expect(choice('Return result', 'Missed')).toHaveAttribute('aria-pressed', 'true');
     await tap(button('Cancel'));
-    console.log('PASS Back to double fault and removing shot details keep the correct point winner');
+    console.log('PASS Correcting a serve to a double fault and removing shot details keep the correct point winner');
 
     for (const step of ['skip-service-detail', 'skip-service-detail', 'shot-0-winner-forehand']) await tap(id(step));
     await tap(button('Edit point'));
