@@ -5,6 +5,7 @@ import fontkit from '@pdf-lib/fontkit';
 import { pointDetailTables, countRows, formattedRates, strokeMetrics, strokeRows, strokeValues } from './metrics.ts';
 import type { PlayerStats } from '../domain/points.ts';
 import { pointNoteSummary } from './pointNotes.ts';
+import { availableMatchPDFs, type MatchPDFVariant } from './matchPDFOptions.ts';
 import { buildPointByPoint } from './pointByPoint.ts';
 import type { PointByPointEntry, PointByPointStage } from './pointByPoint.ts';
 import { adjustmentSummary, pressurePointExplanation, pressurePointGroups, replayMatchForReport, resultParts, timingLabels } from './report.ts';
@@ -19,7 +20,7 @@ export interface ReportAssets {
   mark: Uint8Array;
   wordmark: Uint8Array;
 }
-export type MatchPDFVariant = 'summary' | 'point-by-point' | 'combined';
+export type { MatchPDFVariant } from './matchPDFOptions.ts';
 type TextRole = 'title' | 'lead' | 'heading' | 'subheading' | 'body' | 'caption' | 'tableHeader' | 'tableBody' | 'tableTotal' | 'pointResult'
   | 'positive' | 'negative' | 'rally';
 type TextBlock = readonly [text: string, role: TextRole, gapAfter?: number];
@@ -31,7 +32,7 @@ interface ReportWriter {
   playerTable: (name: string, stats: PlayerStats) => void;
   statsTable: (title: string, names: readonly [string, string], stats: readonly [PlayerStats, PlayerStats]) => void;
   strokeTable: (names: readonly [string, string], stats: readonly [PlayerStats, PlayerStats], title?: string) => void;
-  pointDetails: (name: string, stats: PointDetailStats) => void;
+  pointDetails: (name: string, stats: PointDetailStats, stage?: string) => void;
   pressurePoints: (names: readonly string[], stats: readonly PlayerStats[]) => void;
   matchNotes: (notes: string) => void;
   notesSummary: (summary: ReturnType<typeof pointNoteSummary>) => void;
@@ -285,9 +286,10 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
     const labels = strokeMetrics.map(metric => metric.fullLabel.replace(' ', '\n'));
     groupedTable(title, 'Stroke', names, labels, rows, { footerRows: 1 });
   }
-  function pointDetails(name: string, stats: PointDetailStats) {
+  function pointDetails(name: string, stats: PointDetailStats, stage?: string) {
     for (const table of pointDetailTables(stats)) {
-      groupedTable(table.title, table.label, [name], table.columns, table.rows, { detail: table.detail, footerRows: table.footerRows });
+      const heading = stage ? `${table.title} · ${stage}` : table.title;
+      groupedTable(heading, table.label, [name], table.columns, table.rows, { detail: table.detail, footerRows: table.footerRows });
     }
   }
   function pressurePoints(names: readonly string[], stats: readonly PlayerStats[]) {
@@ -437,15 +439,11 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
   return doc.save();
 }
 
-const reportKinds: Record<MatchPDFVariant, string> = {
-  summary: 'MATCH STATS SUMMARY',
-  'point-by-point': 'POINT-BY-POINT REPORT',
-  combined: 'COMBINED MATCH REPORT',
-};
-
-export function createMatchPDF(record: MatchRecord, assets: ReportAssets, variant: MatchPDFVariant = 'combined'): Promise<Uint8Array> {
+export async function createMatchPDF(record: MatchRecord, assets: ReportAssets, variant: MatchPDFVariant = 'combined'): Promise<Uint8Array> {
+  const option = availableMatchPDFs(record.format).find(item => item.variant === variant);
+  if (!option) throw new Error('This PDF is unavailable for the selected match format.');
   const title = `${record.players[0].name} vs ${record.players[1].name}`;
-  return createReportPDF(title, reportKinds[variant], assets, ({ group, summary, statsTable, strokeTable, pointDetails, pressurePoints, matchNotes, notesSummary, pointTable }) => {
+  return createReportPDF(title, option.title.toUpperCase(), assets, ({ group, summary, statsTable, strokeTable, pointDetails, pressurePoints, matchNotes, notesSummary, pointTable }) => {
     const projection = replayMatchForReport(record);
     const { score, stats, points, timing } = projection;
     const names = [record.players[0].name, record.players[1].name] as const;
@@ -470,29 +468,30 @@ export function createMatchPDF(record: MatchRecord, assets: ReportAssets, varian
     }
 
     if (variant === 'summary') return;
+    const showPoints = variant === 'point-by-point' || variant === 'combined';
+    // A single set has the same figures as the match summary already in the combined report.
+    const showSetStats = variant !== 'combined' || record.format.stages.length > 1;
     const stages = buildPointByPoint(projection, names);
     const logIntro: TextBlock[] = [
       ['Point by point', 'heading', 4],
       [`Scores are shown before each point, with ${names[0]} first. Green W and blue L show whether ${names[0]} won or lost the point.`, 'caption', 8],
     ];
-    if (!stages.length) {
-      group([...logIntro, ['No points recorded yet.', 'body']]);
-      return;
-    }
+    if (showPoints && !stages.length) group([...logIntro, ['No points recorded yet.', 'body']]);
     for (const [index, stage] of stages.entries()) {
       const count = stage.points.length === 1 ? '1 recorded point' : `${stage.points.length} recorded points`;
-      const intro: TextBlock[] = [
+      const status = stage.status === 'completed' ? '' : stage.status === 'in-progress' ? 'In progress' : stage.status === 'paused' ? 'Paused' : 'Unfinished';
+      if (showPoints) pointTable(stage, [
         ...(index === 0 ? logIntro : []),
         [stage.title, 'heading', 4],
-        [stage.status === 'completed' ? count : `${count} · ${stage.status === 'in-progress' ? 'In progress' : stage.status === 'paused' ? 'Paused' : 'Unfinished'}`, 'caption', 7],
-      ];
-      pointTable(stage, intro);
-      if (stage.points.length) {
-        statsTable(`${stage.title} stats`, names, stage.stats.players);
+        [status ? `${count} · ${status}` : count, 'caption', 7],
+      ]);
+      if (showSetStats && stage.points.length) {
+        const heading = [`${stage.title} stats`, stage.score + stage.setTieBreak, status].filter(Boolean).join(' · ');
+        statsTable(heading, names, stage.stats.players);
         if (stage.stats.coverage.endings > 0) {
           strokeTable(names, stage.stats.players, `${stage.title} shot breakdown`);
         }
-        pointDetails(names[0], stage.stats.details);
+        pointDetails(names[0], stage.stats.details, stage.title);
       }
     }
   });

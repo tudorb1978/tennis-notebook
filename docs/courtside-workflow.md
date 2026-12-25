@@ -90,7 +90,7 @@ Treat a point with a known winner but unknown details differently from a score j
 
 Use **Adjust score** to follow the score on court. After applying the adjustment, confirm who serves next. The reason defaults to **Different score on court**. You can also select **Dispute / referee decision**, **I made a mistake** or **Other**. With **Other**, you can type a reason or leave it blank. Match history shows the typed reason if provided, otherwise the selected option.
 
-In **Point by point → All points**, each adjustment appears where it happened, with the scores before and after and the reason. A **Server change** row shows the expected server, the player selected on court, the score and what prompted the switch. Routine service rotations and confirmations of the existing order leave no extra rows. The **Point-by-point** and **Combined** PDFs include the same entries. Adjustments leave point numbers and statistics unchanged. Undoing an adjustment removes its entry from the report.
+In **Point by point → All points**, each adjustment appears where it happened, with the scores before and after and the reason. A **Server change** row shows the expected server, the player selected on court, the score and what prompted the switch. Routine service rotations and confirmations of the existing order leave no extra rows. The **Point by point** and **Full combined report** PDFs include the same entries. Adjustments leave point numbers and statistics unchanged. Undoing an adjustment removes its entry from the report.
 
 Support suspension and resumption separately from finishing. Retirement, abandonment, walkover, and normal completion need distinct outcomes; an unfinished score alone must not imply a winner. Store a reason and awarded winner where applicable.
 
@@ -117,3 +117,12 @@ Cloud backup, device synchronization, coach invitations, and richer longitudinal
 - Which additional stroke categories and serve or return details are needed beyond the initial choices.
 - The preferred balance between input during the rally and after the point.
 - Whether doubles is needed in the first usable version.
+
+## Match PDF exports
+
+Open **PDF report** from the match report. On a phone you can view or share the PDF. The browser downloads it directly.
+
+- **Match stats summary** includes match statistics and match notes.
+- **Match & set stats summaries** adds statistics for each set played and any deciding match tie-break. It is available from the first set of a multi-set format.
+- **Point by point** shows scores, shots, point notes and adjustments in order, followed by each set’s statistics.
+- **Full combined report** includes the match summary, observations and the point log with set statistics. For a single-set format, the match and set statistics are identical and appear once.

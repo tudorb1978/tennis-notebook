@@ -98,11 +98,31 @@ function fixture() {
     await adjustment.scrollIntoViewIfNeeded();
     await page.screenshot({ path: path.join(output, 'score-adjustment.png') });
     await button('PDF report').click();
-    const summary = await pdf('summary', button(/^Stats summary\./));
+    const summary = await pdf('summary', button(/^Match stats summary\./));
     await button('PDF report').click();
-    const detailed = await pdf('points', button(/^Point-by-point\./));
+    const sets = await pdf('match-and-sets', button(/^Match & set stats summaries\./));
     await button('PDF report').click();
-    const combined = await pdf('combined', button(/^Combined report\./));
+    const detailed = await pdf('points', button(/^Point by point\./));
+    await button('PDF report').click();
+    const combined = await pdf('combined', button(/^Full combined report\./));
+    for (const text of [summary, sets, combined]) {
+      assert.match(text, /Match stats /);
+      assert.match(text, /Worked on consistency\./);
+    }
+    for (const text of [summary, sets]) {
+      assert.doesNotMatch(text, /Point description|Point by point|Aim <deep> & wide/);
+    }
+    assert.doesNotMatch(summary, /Set 1 stats/);
+    assert.doesNotMatch(detailed, /Match stats |Worked on consistency/);
+    for (const text of [sets, detailed, combined]) {
+      assert.equal(text.match(/Set 1 stats/g)?.length, 1);
+      assert.match(text, /Set 1 stats · .*?In progress/);
+      assert.match(text, /Set 1 shot breakdown/);
+      assert.match(text, /Points by rally length · Set 1/);
+      assert.match(text, /Unforced errors by type · Set 1/);
+      assert.doesNotMatch(text, /Set 2 stats/);
+    }
+    console.log('PASS Multi-set exports include only played sets, even during the first set');
     for (const text of [detailed, combined]) {
       assert.match(text, /Service order changed once/);
       assert.equal(text.match(/Server change/g)?.length, 1);
@@ -115,14 +135,14 @@ function fixture() {
     assert.equal(combined.match(/Serve 1 1 0 0 0 0/g)?.length, 2);
     assert.equal(combined.match(/Total 20 3 0 17 0 0/g)?.length, 2);
     assert.match(combined, /Aim <deep> & wide/);
-    assert.match(combined, /Worked on consistency\./);
+    assert.equal(sets.match(/Points by rally length/g)?.length, 2);
     await page.getByTestId('back-to-matches').click();
     await button('Event performance').click();
     await expect(page.getByText('23/40 · 58%', { exact: true })).toBeVisible();
     const player = await pdf('player', button('Export player PDF'));
     assert.match(player, /Total 20 3 0/);
     assert.match(player, /58% *\(23\/40\)/);
-    for (const text of [summary, detailed, combined, player]) {
+    for (const text of [summary, sets, detailed, combined, player]) {
       assert.match(text, /Normal \(5-10\) 1 1 50% 2 5%/);
       assert.match(text, /Unknown rally length 19 19 50% 38 95% Total 20 20 50% 40 100%/);
       assert.match(text, /Backhand 0 0 0 2 2 66\.7% Serve 0 0 1 0 1 33\.3% Total 0 0 1 2 3 100% % by type 0% 0% 33\.3% 66\.7%/);

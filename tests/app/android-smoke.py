@@ -160,8 +160,9 @@ def wait_for_pdf_viewer(report):
 
 def exercise_prepared_pdf(report, prefix):
     items = wait_for_pdf_ready(report)
-    title = {'summary': 'Stats summary', 'point-by-point': 'Point-by-point',
-        'combined': 'Combined report', 'player': 'Player performance'}[prefix]
+    title = {'summary': 'Match stats summary', 'match-and-sets': 'Match & set stats summaries',
+        'point-by-point': 'Point by point',
+        'combined': 'Full combined report', 'player': 'Player performance'}[prefix]
     assert locate(items, text=title), f'{report} prepared the wrong report: {pdf_app_text(items)}'
     view = pdf_control(items, 'pdf-view')
     if view.attrib.get('enabled') == 'true':
@@ -196,6 +197,7 @@ try:
     tap(resource='new-match')
     fill('new-player-name', 'Alex')
     fill('opponent-name', 'Jamie')
+    tap(resource='fast4-match-tiebreak', scroll=True)
     tap(resource='save-match', scroll=True)
     tap(label='Alex vs Jamie, Not started')
     tap(text='Start match')
@@ -302,7 +304,7 @@ try:
     wait_for(text='Native offline note')
     print('PASS Opponent name edits persist after a cold start without changing the paused score or point notes', flush=True)
     tap(resource='tab-report')
-    for variant in ('summary', 'point-by-point', 'combined'):
+    for variant in ('summary', 'match-and-sets', 'point-by-point', 'combined'):
         tap(resource='match-pdf-export', scroll=True)
         wait_for(text='Export match PDF')
         tap(resource=f'match-pdf-{variant}')

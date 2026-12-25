@@ -24,6 +24,10 @@ test('A local PDF embeds the font, preserves Unicode names, and has valid A4 pag
   assert.ok(bytes.length > 5000);
   assert.ok(Math.abs(pdf.getPages()[0]!.getWidth() - 595.28) < .01);
 });
+test('Match and set summaries require a multi-set format even when called outside the menu', async () => {
+  const match = { ...fixture(), format: presets['fast4-single'] };
+  await assert.rejects(createMatchPDF(match, assets, 'match-and-sets'), /unavailable for the selected match format/);
+});
 test('Long point notes paginate into a valid report without a native print renderer', async () => {
   const match = fixture();
   match.events = Array.from({ length: 20 }, (_, i) => ({ id: `point-${i}`, type: 'point' as const, input: { type: 'winner-only' as const, winner: 0 as const, observations: { ...emptyDraft().observations, notes: 'Backhand depth under pressure. '.repeat(30) } } }));

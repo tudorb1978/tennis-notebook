@@ -1,16 +1,14 @@
 import { ActivityIndicator, Platform, View } from 'react-native';
-import type { MatchPDFVariant } from '../reports/pdf.ts';
+import { availableMatchPDFs, type MatchPDFVariant } from '../reports/matchPDFOptions.ts';
 import { Button, Heading, Row, Stack, T, useTheme } from './kit.tsx';
 import { PDFReady } from './PDFReady.tsx';
 import { Icon } from './Icon.tsx';
 import type { IconName } from './Icon.tsx';
 import type { NotebookController } from '../application/useNotebook.ts';
 
-const matchPDFOptions: readonly { variant: MatchPDFVariant; title: string; description: string; icon: IconName }[] = [
-  { variant: 'summary', title: 'Stats summary', description: 'A short report with match stats and match notes.', icon: 'chart' },
-  { variant: 'point-by-point', title: 'Point-by-point', description: 'The score, shots and observations for each point, with stats after each set.', icon: 'history' },
-  { variant: 'combined', title: 'Combined report', description: 'The stats summary and full point-by-point report in one PDF.', icon: 'report' },
-];
+const reportIcons: Record<MatchPDFVariant, IconName> = {
+  summary: 'chart', 'match-and-sets': 'court', 'point-by-point': 'history', combined: 'report',
+};
 type DialogState = Pick<NotebookController,
   'panel' | 'busy' | 'record' | 'exportMatchPDF' | 'viewPDF' | 'sharePDF'>;
 
@@ -26,11 +24,11 @@ export function ReportDialogs({ state }: { state: DialogState }) {
         <T small muted>{Platform.OS === 'web' ? 'Choose a report to download.' : 'Choose a report, then view or share the PDF.'}</T>
       </View>
       <View style={{ gap: 8 }}>
-        {matchPDFOptions.map(({ variant, title, description, icon }) => <Button
+        {availableMatchPDFs(record.format).map(({ variant, title, description }) => <Button
           key={variant} testID={`match-pdf-${variant}`} label={`${title}. ${description}`} disabled={busy}
           onPress={() => void exportMatchPDF(variant, title)}>
           <Row style={{ flexWrap: 'nowrap', gap: 12 }}>
-            <View style={{ padding: 9, borderRadius: 9, backgroundColor: c.soft }}><Icon name={icon} color={c.accent} /></View>
+            <View style={{ padding: 9, borderRadius: 9, backgroundColor: c.soft }}><Icon name={reportIcons[variant]} color={c.accent} /></View>
             <View style={{ flex: 1, minWidth: 0 }}><T bold>{title}</T><T small muted>{description}</T></View>
             <Icon name={Platform.OS === 'web' ? 'download' : 'chevron-right'} color={c.sub} size={16} />
           </Row>

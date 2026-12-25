@@ -658,7 +658,12 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     console.log('PASS Match report stages, pre-point scores, win/loss, stroke stats, and finished-match notes');
 
     const pdfHeading=page.getByRole('heading',{name:'Export match PDF',exact:true});
-    for(const [variant,choice] of [['summary',/^Stats summary\./],['point-by-point',/^Point-by-point\./],['combined',/^Combined report\./]]){
+    for(const [variant,choice] of [
+      ['summary',/^Match stats summary\./],
+      ['match-and-sets',/^Match & set stats summaries\./],
+      ['point-by-point',/^Point by point\./],
+      ['combined',/^Full combined report\./],
+    ]){
       await button('PDF report').click();await expect(pdfHeading).toBeVisible();
       const [pdf]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:choice}).click()]);
       assert.ok(pdf.suggestedFilename().endsWith(`-${variant}.pdf`));
@@ -666,7 +671,7 @@ const output=process.env.TEST_OUTPUT||'/tmp';
       const pdfBytes=fs.readFileSync(pdfPath);assert.equal(pdfBytes.subarray(0,4).toString(),'%PDF');assert.ok(pdfBytes.length>1000);
       await expect(pdfHeading).toHaveCount(0);
     }
-    console.log('PASS All three report formats generate downloadable PDFs from local records');
+    console.log('PASS All four report formats generate downloadable PDFs from local records');
 
     await reportSection('overview').click();
     const csvDownload=page.waitForEvent('download');await button('Export points CSV').click();const csv=await csvDownload;await csv.saveAs(path.join(output,'tennis-points-test.csv'));
@@ -713,6 +718,13 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     await page.getByRole('textbox',{name:'Date (YYYY-MM-DD)',exact:true}).fill('2026-10-04');
     await page.getByTestId('save-match').click();await openStart('Sam');await confirmStart();
     await record(0,'winner','forehand');await points('15','0');
+    await page.getByTestId('tab-report').click();
+    await button('PDF report').click();
+    await expect(pdfHeading).toBeVisible();
+    await expect(page.getByTestId('match-pdf-match-and-sets')).toHaveCount(0);
+    for(const variant of ['summary','point-by-point','combined']) await expect(page.getByTestId('match-pdf-'+variant)).toBeVisible();
+    await button('Cancel').click();
+    console.log('PASS Single-set matches omit the match and set stats export');
     await page.getByTestId('back-to-matches').click();
     await button('Player performance').click();
     await expect(page.getByText('3 matches · 19 recorded points',{exact:true})).toBeVisible();
