@@ -25,7 +25,7 @@ In either last-shot mode, **Ask after the point** offers two optional checkboxes
 
 When both questions apply, unforced error type comes first. Tick **Don’t ask again this match** under either question before saving to skip it on future points. You can still answer it for this point. Back cancels the change. To bring the question back, open **Recording**, tick it under **Ask after the point** and save. Skips do not carry over to the next match at the event.
 
-Answering the last applicable question saves the point. You can also save with partial details or none at all. An unanswered question stays blank. Back lets you change the ending. The point’s Notes button lets you add or clear details later. Reports show wins and losses by rally length and unforced errors by stroke and direction. Older estimates retain their original labels separately.
+Answering the last applicable question saves the point. You can also save with partial details or none at all. An unanswered question stays blank. Back lets you change the ending. The point’s Notes button lets you add or clear details later. Reports show wins and losses by rally length and unforced errors by stroke and direction. The **Total** column counts points in each band. **Share** divides that count by all points in the report or set, including points with no length estimate. **Win %** uses only points in that row. Older estimates that span multiple bands appear under **Unknown rally length** and keep their original labels in point notes.
 
 Allow the observer to change depth during a match. Previously unrecorded information remains unknown, and reports show how much of the match each statistic covers.
 

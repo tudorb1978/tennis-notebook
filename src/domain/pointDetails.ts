@@ -58,16 +58,19 @@ export function questionsForPoint(input: PointInput, extras = noExtras): Recordi
 
 export function summarisePointDetails(points: readonly RecordedPoint[]) {
   const rallies = Object.fromEntries(rallyBands.map(({ key }) => [key, { won: 0, lost: 0 }])) as Record<RallyBand, { won: number; lost: number }>;
+  const unknownRallies = { won: 0, lost: 0 };
+  const allPoints = { won: 0, lost: 0 };
   const emptyErrors = () => ({ long: 0, wide: 0, net: 0 });
   const errors = emptyErrors();
   const byStroke: Partial<Record<Stroke, ReturnType<typeof emptyErrors>>> = {};
-  let recordedRallies = 0, ownErrors = 0, recordedErrors = 0;
+  let ownErrors = 0, recordedErrors = 0;
   for (const { actor, ending, winner, stroke, observations } of points) {
     const length = observations?.rallyLength;
-    if (length && length !== 'long' && length !== 'very-long') {
-      rallies[length][winner === 0 ? 'won' : 'lost']++;
-      recordedRallies++;
-    }
+    // Legacy estimates span several current bands, so we can't assign them to just one.
+    const band = length && length !== 'long' && length !== 'very-long' ? rallies[length] : unknownRallies;
+    const result = winner === 0 ? 'won' : 'lost';
+    band[result]++;
+    allPoints[result]++;
     if (actor === 0 && (ending === 'unforced-error' || ending === 'double-fault')) {
       ownErrors++;
       if (observations?.errorDirection) {
@@ -78,6 +81,7 @@ export function summarisePointDetails(points: readonly RecordedPoint[]) {
       }
     }
   }
-  return { rallies, recordedRallies, totalPoints: points.length, errors, byStroke, ownErrors, recordedErrors };
+  const recordedRallies = points.length - unknownRallies.won - unknownRallies.lost;
+  return { rallies, unknownRallies, allPoints, recordedRallies, totalPoints: points.length, errors, byStroke, ownErrors, recordedErrors };
 }
 export type PointDetailStats = ReturnType<typeof summarisePointDetails>;

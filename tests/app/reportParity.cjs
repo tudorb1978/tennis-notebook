@@ -74,6 +74,10 @@ function fixture() {
     await expect(page.getByTestId('shot-serve-0-winners')).toHaveText('1');
     await expect(page.getByTestId('shot-serve-0-unforcedErrors')).toHaveText('1');
     await expect(page.getByLabel('Normal (5–10), Win %: 50%', { exact: true })).toBeVisible();
+    for (const label of ['Normal (5–10), Total: 2', 'Normal (5–10), Share: 5%', 'Unknown rally length, Share: 95%',
+      'Unknown rally length, Total: 38', 'Total, Total: 40', 'Total, Share: 100%']) {
+      await expect(page.getByLabel(label, { exact: true })).toBeVisible();
+    }
     await expect(page.getByLabel('Serve, Net: 1', { exact: true })).toBeVisible();
     await page.getByTestId('match-report-points').click();
     const change = page.getByTestId('report-server-change');
@@ -115,7 +119,8 @@ function fixture() {
     assert.match(player, /Total 20 1 0/);
     assert.match(player, /58% *\(23\/40\)/);
     for (const text of [summary, detailed, combined, player]) {
-      assert.match(text, /Normal \(5-10\) 1 1 50%/);
+      assert.match(text, /Normal \(5-10\) 1 1 50% 2 5%/);
+      assert.match(text, /Unknown rally length 19 19 50% 38 95% Total 20 20 50% 40 100%/);
       assert.match(text, /Serve 0 0 1/);
     }
     assert.equal(combined.match(/Points by rally length/g)?.length, 2);

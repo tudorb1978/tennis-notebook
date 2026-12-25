@@ -40,7 +40,7 @@ test('Optional questions follow the observed ending, including returns and doubl
   assert.deepEqual(questionsForPoint({ ...miss, actor: 1, observations }, both), noExtras);
 });
 
-test('All five shot ranges are exclusive and older estimates and blanks stay outside the win rates', () => {
+test('Rally shares include every point, with blanks and legacy estimates in the unknown row', () => {
   const score = createScore(format, 0);
   const points = [...rallyBands.map(b => b.key), 'long', 'very-long', null] as const;
   const { details } = summarisePoints(points.map((rallyLength, i) => recordPoint(score, {
@@ -49,9 +49,23 @@ test('All five shot ranges are exclusive and older estimates and blanks stay out
   assert.equal(details.totalPoints, 8);
   assert.equal(details.recordedRallies, 5);
   assert.deepEqual(pointDetailTables(details)[0]?.rows, [
-    ['Short (1–4)', 1, 0, '100%'], ['Normal (5–10)', 0, 1, '0%'], ['Long (11–15)', 1, 0, '100%'],
-    ['Very long (16–20)', 0, 1, '0%'], ['Extremely long (21+)', 1, 0, '100%'],
+    ['Short (1–4)', 1, 0, '100%', 1, '12.5%'], ['Normal (5–10)', 0, 1, '0%', 1, '12.5%'],
+    ['Long (11–15)', 1, 0, '100%', 1, '12.5%'], ['Very long (16–20)', 0, 1, '0%', 1, '12.5%'],
+    ['Extremely long (21+)', 1, 0, '100%', 1, '12.5%'],
+    ['Unknown rally length', 1, 2, '33%', 3, '37.5%'],
+    ['Total', 4, 4, '50%', 8, '100%'],
   ]);
+});
+
+test('Empty rally bands and the unknown row show zero share and no win rate when all lengths are known', () => {
+  const point = recordPoint(createScore(format, 0), {
+    type: 'winner-only', winner: 1, observations: { ...emptyObservations(), rallyLength: '5-10' },
+  }).point;
+  const rows = pointDetailTables(summarisePoints([point]).details)[0]!.rows;
+  assert.deepEqual(rows[0], ['Short (1–4)', 0, 0, '—', 0, '0%']);
+  assert.deepEqual(rows.at(-2), ['Unknown rally length', 0, 0, '—', 0, '0%']);
+  assert.deepEqual(rows.at(-1), ['Total', 0, 1, '0%', 1, '100%']);
+  assert.deepEqual(pointDetailTables(summarisePoints([]).details), []);
 });
 
 test('Directions count only observed errors by the tracked player and break down by stroke', () => {

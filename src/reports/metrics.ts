@@ -64,14 +64,20 @@ export function strokeRows(players: readonly PlayerStats[]) {
 export function pointDetailTables(stats: PointDetailStats) {
   const tables: { title: string; detail: string; label: string; columns: string[]; rows: (string | number)[][]; total?: boolean }[] = [];
   if (stats.recordedRallies) {
+    const rallyRow = (label: string, { won, lost }: PointDetailStats['allPoints']) => {
+      const total = won + lost;
+      const winRate = observedRate(won, total);
+      const share = Math.round(1000 * total / stats.totalPoints) / 10;
+      return [label, won, lost, winRate ? `${winRate.percent}%` : '—', total, `${share}%`];
+    };
     tables.push({
-      title: 'Points by rally length', label: 'Shots', columns: ['Won', 'Lost', 'Win %'],
-      detail: `Length recorded on ${stats.recordedRallies} of ${stats.totalPoints} points.`,
-      rows: rallyBands.map(({ key, title, range }) => {
-        const { won, lost } = stats.rallies[key];
-        const rate = observedRate(won, won + lost);
-        return [`${title} (${range})`, won, lost, rate ? `${rate.percent}%` : '—'];
-      }),
+      title: 'Points by rally length', label: 'Shots', columns: ['Won', 'Lost', 'Win %', 'Total', 'Share'],
+      detail: `Length recorded on ${stats.recordedRallies} of ${stats.totalPoints} points. Share includes all points.`,
+      rows: [
+        ...rallyBands.map(({ key, title, range }) => rallyRow(`${title} (${range})`, stats.rallies[key])),
+        rallyRow('Unknown rally length', stats.unknownRallies),
+        rallyRow('Total', stats.allPoints),
+      ], total: true,
     });
   }
   if (stats.recordedErrors) {

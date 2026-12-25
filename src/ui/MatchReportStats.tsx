@@ -77,10 +77,13 @@ export function PointDetailTables({ name, details }: { name: string; details: Po
         const header = index === 0;
         const total = !!table.total && index === table.rows.length;
         const ink = header ? c.courtInk : c.ink;
+        // Keep the shot range intact when the label wraps on a narrow phone.
+        const rowLabel = String(label).replace('–', '\u2060–\u2060');
         return <View key={label} style={[styles.row, { backgroundColor: header ? c.court : total ? c.soft : index % 2 ? c.card : c.bg }]}>
-          <T small bold={header || total} style={[styles.metric, { flex: 2.4, color: ink }]}>{label}</T>
+          <T small bold={header || total} style={[styles.metric, { flex: 2.4, color: ink }]}>{rowLabel}</T>
           {values.map((value, i) => <Text key={i} accessibilityLabel={header ? String(value) : `${label}, ${table.columns[i]}: ${value}`}
-            style={[styles.shotCell, { color: ink, fontWeight: header || total ? '700' : '500', alignSelf: 'center' }]}>{value}</Text>)}
+            style={[styles.shotCell, { color: ink, fontWeight: header || total ? '700' : '500', alignSelf: 'center',
+              fontSize: header && table.columns.length > 3 ? 12 : 13, flex: table.columns[i] === 'Share' ? 1.45 : table.columns[i] === 'Win %' ? 1.25 : 1 }]}>{value}</Text>)}
         </View>;
       })}
     </View>
