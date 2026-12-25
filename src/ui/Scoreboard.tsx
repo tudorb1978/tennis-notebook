@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Text, View, useWindowDimensions } from 'react-native';
+import { Image, Text, View, useWindowDimensions } from 'react-native';
 import type { MatchTiming } from '../domain/history.ts';
 import { pointLabels, pointStakes } from '../domain/scoring.ts';
 import type { MatchScore, PointStake, Side } from '../domain/scoring.ts';
@@ -7,8 +7,7 @@ import { currentServer, persistentServerOrder } from '../application/matchComman
 import { setTieBreakLabel } from '../reports/report.ts';
 import type { MatchRecord } from '../storage/model.ts';
 import { Icon } from './Icon.tsx';
-import { CourtLines } from './CourtLines.tsx';
-import { Button, Card, PlayerBadge, playerBadgeColors, T, useTheme } from './kit.tsx';
+import { Button, Card, PlayerBadge, playerBadgeColors, T, useContentWidth, useTheme } from './kit.tsx';
 import { PointSavedConfirmation } from './PointSavedConfirmation.tsx';
 import type { PointSavedSummary } from '../reports/pointSaved.ts';
 
@@ -74,10 +73,15 @@ export function Scoreboard({ record, score, timing, toggleServer, correctScore, 
       ? `${record.players[score.winner].name} wins${score.status === 'retired' ? ' by retirement' : ''}`
       : score.status === 'abandoned' ? 'Abandoned · no winner' : score.status === 'suspended' ? 'Match paused' : 'In progress';
   const scoreWidth = (col: Column) => col.large ? 51 : col.tieBreak ? Math.max(35, 14 + col.tieBreak.label.length * 6) : 35;
+  const scoreArea = columns.reduce((total, col) => total + scoreWidth(col) + 5, 12);
+  const courtRight = Math.max((useContentWidth() - 220) / 2, scoreArea - 12);
   const row = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 5 };
 
   return <Card style={{ backgroundColor: c.court, borderColor: c.courtLine, paddingHorizontal: 12, paddingTop: 10, paddingBottom: onPause ? 0 : 8, gap: 4, overflow: 'hidden' }}>
-    <CourtLines centered opacity={0.34} />
+    {/* Centre the court where possible, keeping the ball clear of the scores. */}
+    <Image source={require('../../assets/court-watermark.png')} accessible={false} pointerEvents="none"
+      style={{ position: 'absolute', width: 220, height: 140, right: courtRight,
+        top: '50%', marginTop: -70, opacity: 0.11 }} />
     <View style={{ ...row, alignItems: reportView ? 'flex-start' : 'center', gap: 12 }}>
       <Text numberOfLines={reportView ? 3 : 1} style={{ color: c.courtInk, flex: 1, minWidth: 0, fontSize: 13, fontWeight: '600', lineHeight: 19 }}>
         {record.group || 'Singles'}

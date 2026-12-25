@@ -12,8 +12,8 @@
     </radialGradient>
     <clipPath id="crop"><circle r="25"/></clipPath>
   </defs>
-  <path fill="#124b3d" d="M0 -80H260V240H0Z"/>
-  <path fill="#176450" d="M60 240 233 -80H260V240Z"/>
+  <path class="banner-only" fill="#124b3d" d="M0 -80H260V240H0Z"/>
+  <path class="banner-only" fill="#176450" d="M60 240 233 -80H260V240Z"/>
   <!-- Court coordinates are in feet, centred on the net. Keep the full
        doubles rectangle inside the shallowest crop of the shared header. -->
   <g transform="translate(153 80) rotate(-10) scale(2.2)">
@@ -28,7 +28,7 @@
     <path d="M0 -21V21L1.7 22V-20Z" fill="#072f28" opacity=".55"/>
     <path d="M0 -21V21" stroke="#e5ffed" stroke-width=".95" stroke-linecap="round"/>
   </g>
-  <path fill="url(#shade)" d="M0 -80h260v320H0z"/>
+  <path class="banner-only" fill="url(#shade)" d="M0 -80h260v320H0z"/>
   <ellipse cx="228" cy="91" rx="22" ry="7" fill="#052b27" opacity=".42" transform="rotate(-10 228 91)"/>
   <path d="M49 141C134 146 168 106 202 72" stroke="#d8fc92" stroke-width="1.6" stroke-dasharray="4 6" fill="none" opacity=".8"/>
   <g transform="translate(222 60) rotate(29) scale(.87)">
