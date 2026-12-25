@@ -1,7 +1,7 @@
-import { noExtras } from '../domain/pointDetails.ts';
+import { activeExtras, noExtras } from '../domain/pointDetails.ts';
 import type { RecordingExtras } from '../domain/pointDetails.ts';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { isMatchDate, localDate } from '../domain/matchDates.ts';
 import { describeFormat } from '../domain/formatDescription.ts';
 import { matchDetailsFrom, scoreAdjustment, setupFormat } from '../application/matchCommands.ts';
@@ -12,7 +12,7 @@ import { pointLabels } from '../domain/scoring.ts';
 import type { MatchScore, Pair, ScoreCorrection, Side } from '../domain/scoring.ts';
 import { matchNotesMaxLength } from '../storage/model.ts';
 import type { MatchRecord, PlayerProfile, RecordingMode } from '../storage/model.ts';
-import { Button, Card, Choices, Divider, Field, Heading, Notice, playerBadgeColors, Row, Stack, T, useTheme } from './kit.tsx';
+import { Button, Card, Checkbox, Choices, Divider, Field, Heading, Notice, playerBadgeColors, Row, Stack, T, useTheme } from './kit.tsx';
 import { ScreenTitle, SectionTitle } from './ScreenTitle.tsx';
 import { Icon } from './Icon.tsx';
 
@@ -123,29 +123,19 @@ function RecordingOptions({ mode, extras = noExtras, busy, onMode, onExtras }: {
   mode: RecordingMode; extras?: RecordingExtras | undefined; busy: boolean;
   onMode: (mode: RecordingMode) => void; onExtras: (extras: RecordingExtras) => void;
 }) {
-  const c = useTheme();
   const options = [
-    ['rallyLength', 'Rally length', 'Estimate the number of shots.'],
     ['errorDirection', 'Unforced error type', 'Long, wide or in the net for your player.'],
+    ['rallyLength', 'Rally length', 'Estimate the number of shots.'],
   ] as const;
   return <View style={{ gap: 7 }}>
     {modeOptions.map(({ value, label }) => <SetupOption key={value} testID={`recording-depth-${value}`} title={label} detail={modeDetails[value]}
       selected={mode === value} disabled={busy} onPress={() => onMode(value)} />)}
     {mode !== 'score' && <View style={{ gap: 4, marginTop: 6 }}>
       <T small bold>Ask after the point</T>
-      {options.map(([key, title, detail]) => <Pressable key={key} accessibilityRole="checkbox" accessibilityLabel={title}
-        accessibilityState={{ checked: extras[key], disabled: busy }} disabled={busy} testID={`extra-${key}`}
-        onPress={() => onExtras({ ...extras, [key]: !extras[key] })}
-        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', minHeight: 54, paddingHorizontal: 10, gap: 12, borderRadius: 10,
-          backgroundColor: pressed || extras[key] ? c.soft : c.card })}>
-        <View style={{ height: 22, width: 22, borderRadius: 6, backgroundColor: extras[key] ? c.accent : c.card,
-          borderColor: extras[key] ? c.accent : c.sub, borderWidth: 1, alignItems: 'center', justifyContent: 'center' }}>
-          {extras[key] && <Icon name="check" size={16} color={c.on} />}
-        </View>
-        <View style={{ flex: 1, paddingVertical: 5 }}>
-          <T small bold>{title}</T><T small muted>{detail}</T>
-        </View>
-      </Pressable>)}
+      {options.map(([key, title, detail]) => <Checkbox key={key} label={title} testID={`extra-${key}`}
+        checked={extras[key]} disabled={busy} onPress={() => onExtras({ ...extras, [key]: !extras[key] })}>
+        <T small bold>{title}</T><T small muted>{detail}</T>
+      </Checkbox>)}
     </View>}
   </View>;
 }
@@ -154,7 +144,7 @@ export function RecordingForm({ record, busy, onSave }: {
   record: MatchRecord; busy: boolean; onSave: (mode: RecordingMode, extras: RecordingExtras) => void;
 }) {
   const [mode, setMode] = useState(record.mode);
-  const [extras, setExtras] = useState(record.extras ?? noExtras);
+  const [extras, setExtras] = useState(() => activeExtras(record));
   return <Stack>
     <Heading>Recording mode</Heading>
     <RecordingOptions mode={mode} extras={extras} busy={busy} onMode={setMode} onExtras={setExtras} />

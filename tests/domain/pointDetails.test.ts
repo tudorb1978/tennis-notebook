@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { appendEvent, replayMatch, undoLast } from '../../src/domain/history.ts';
 import type { MatchEvent } from '../../src/domain/history.ts';
-import { noExtras, questionsForPoint, rallyBands } from '../../src/domain/pointDetails.ts';
+import { activeExtras, noExtras, questionsForPoint, rallyBands, updateExtras } from '../../src/domain/pointDetails.ts';
 import { emptyObservations, recordPoint, summarisePoints } from '../../src/domain/points.ts';
 import type { PointInput } from '../../src/domain/points.ts';
 import { presets } from '../../src/domain/presets.ts';
@@ -14,6 +14,15 @@ const both = { rallyLength: true, errorDirection: true };
 const onlyError = { ...noExtras, errorDirection: true };
 const onlyRally = { ...noExtras, rallyLength: true };
 const miss = { type: 'ending', actor: 0, ending: 'unforced-error', stroke: 'backhand' } as const;
+
+test('Match skips leave event defaults intact and can be lifted independently', () => {
+  assert.deepEqual(activeExtras({ extras: both, skippedExtras: both }), noExtras);
+  const settings = updateExtras(onlyError, both);
+  assert.deepEqual(activeExtras(settings), onlyError);
+  assert.deepEqual(activeExtras({ extras: settings.extras }), both);
+  assert.deepEqual(updateExtras(both, settings.skippedExtras).skippedExtras, noExtras);
+  assert.deepEqual(updateExtras(onlyRally, noExtras).extras, onlyRally);
+});
 
 test('Optional questions follow the observed ending, including returns and double faults', () => {
   assert.deepEqual(questionsForPoint(miss), noExtras);

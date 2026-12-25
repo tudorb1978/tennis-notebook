@@ -18,6 +18,23 @@ export function useTheme() { return useContext(Theme); }
 export function T({ children, small = false, muted = false, bold = false, style }: { children: React.ReactNode; small?: boolean; muted?: boolean; bold?: boolean; style?: object }) {
   const c = useTheme(); return <Text style={[{ color: muted ? c.sub : c.ink, fontSize: small ? 13 : 16, lineHeight: small ? 19 : 23, fontWeight: bold ? '700' : '400' }, style]}>{children}</Text>;
 }
+export function Checkbox({ label, checked, disabled, testID, onPress, compact = false, children }: {
+  label: string; checked: boolean; disabled: boolean; testID: string; onPress: () => void; compact?: boolean; children: React.ReactNode;
+}) {
+  const c = useTheme();
+  const size = compact ? 18 : 22;
+  return <Pressable accessibilityRole="checkbox" accessibilityLabel={label} aria-checked={checked}
+    accessibilityState={{ checked, disabled }} testID={testID} disabled={disabled} onPress={onPress}
+    style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: compact ? 8 : 12,
+      minHeight: compact ? 44 : 54, paddingHorizontal: compact ? 3 : 10, borderRadius: 10,
+      backgroundColor: pressed || (checked && !compact) ? c.soft : c.card })}>
+    <View style={{ height: size, width: size, borderRadius: 6, borderWidth: 1, alignItems: 'center', justifyContent: 'center',
+      borderColor: checked ? c.accent : c.sub, backgroundColor: checked ? c.accent : c.card }}>
+      {checked && <Icon name="check" color={c.on} size={compact ? 14 : 16} />}
+    </View>
+    <View style={{ flex: 1, paddingVertical: 5 }}>{children}</View>
+  </Pressable>;
+}
 export function Heading({ children }: { children: React.ReactNode }) { const c = useTheme(); return <Text accessibilityRole="header" style={{ fontSize: 25, lineHeight: 30, fontWeight: '700', color: c.ink, letterSpacing: -0.7 }}>{children}</Text>; }
 export function Eyebrow({ children, style }: { children: React.ReactNode; style?: object }) { return <T small bold muted style={{ fontSize: 11, lineHeight: 16, letterSpacing: 1.1, textTransform: 'uppercase', ...style }}>{children}</T>; }
 export function playerBadgeColors(c: Palette, side: Side) {

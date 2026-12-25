@@ -21,7 +21,7 @@ export interface MatchDraft {
   pending: PendingEnding | { winner: Side } | null;
   actualServer?: Side | null;
   serveStep?: StoredServeEntryStep;
-  finishing?: { input: PointInput; recordedAt: string };
+  finishing?: { input: PointInput; recordedAt: string; skippedExtras?: RecordingExtras };
 }
 interface MatchDetails {
   schemaVersion: 1;
@@ -42,6 +42,7 @@ interface MatchDetails {
   format: MatchFormat;
   mode: RecordingMode;
   extras?: RecordingExtras;
+  skippedExtras?: RecordingExtras;
   serverOrderSwitched?: boolean;
   confirmedServerFor?: string;
   events: readonly MatchEvent[];
@@ -55,6 +56,11 @@ export interface Backup { schemaVersion: 1; application: 'tennis-tracker'; part?
 
 function object(value: unknown): asserts value is Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Expected a record.');
+}
+function validateExtras(value: unknown) {
+  if (value === undefined) return;
+  object(value);
+  if (typeof value.rallyLength !== 'boolean' || typeof value.errorDirection !== 'boolean') throw new Error('Invalid recording options.');
 }
 function text(value: unknown, max: number, required = false): asserts value is string {
   if (typeof value !== 'string' || value.length > max || (required && !value.trim())) throw new Error('Invalid text in saved data.');
@@ -81,10 +87,8 @@ export function validateMatch(value: unknown, purpose: 'read' | 'active' = 'read
     throw new Error('Invalid court setting.');
   }
   if (!['score', 'endings', 'detailed'].includes(value.mode as string)) throw new Error('Invalid recording mode.');
-  if (value.extras !== undefined) {
-    object(value.extras);
-    if (typeof value.extras.rallyLength !== 'boolean' || typeof value.extras.errorDirection !== 'boolean') throw new Error('Invalid recording options.');
-  }
+  validateExtras(value.extras);
+  validateExtras(value.skippedExtras);
   if (value.serverOrderSwitched !== undefined && typeof value.serverOrderSwitched !== 'boolean') {
     throw new Error('Invalid service order setting.');
   }
@@ -108,6 +112,7 @@ export function validateMatch(value: unknown, purpose: 'read' | 'active' = 'read
   const match = value as unknown as MatchRecord;
   if (value.draft.finishing !== undefined) {
     object(value.draft.finishing);
+    validateExtras(value.draft.finishing.skippedExtras);
     const { input, recordedAt } = match.draft.finishing!;
     timestamp(recordedAt);
     validatePointShape(input);

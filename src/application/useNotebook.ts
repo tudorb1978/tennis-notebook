@@ -1,4 +1,4 @@
-import { questionsForPoint } from '../domain/pointDetails.ts';
+import { activeExtras, questionsForPoint, updateExtras } from '../domain/pointDetails.ts';
 import type { RecordingExtras } from '../domain/pointDetails.ts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { previewEdit } from '../domain/history.ts';
@@ -156,23 +156,27 @@ export function useNotebook(dependencies: NotebookDependencies) {
       return;
     }
     const finishing = { input: preparePointInput(record, decision.input, projection.score), recordedAt: dependencies.now() };
-    const questions = questionsForPoint(finishing.input, record.extras);
+    const questions = questionsForPoint(finishing.input, activeExtras(record));
     if (record.mode !== 'score' && (questions.rallyLength || questions.errorDirection)) {
       // Preserve the outcome across a restart, but advance the score only once the recorder finishes.
       return mutate(m => ({ ...m, draft: { ...m.draft, finishing } }), () => setPanel(null));
     }
     return commitPoint(finishing);
   };
-  const finishDetails = (observations: PointObservations, save: boolean) => {
+  const finishDetails = (observations: PointObservations, save: boolean, skippedExtras: RecordingExtras) => {
     const pending = record?.draft.finishing;
     if (!pending) return;
-    const finishing = { ...pending, input: { ...pending.input, observations } };
+    const finishing = { ...pending, skippedExtras, input: { ...pending.input, observations } };
     if (save) return commitPoint(finishing);
     return mutate(m => ({ ...m, draft: { ...m.draft, finishing } }));
   };
   const commitPoint = (finishing: NonNullable<MatchDraft['finishing']>) => {
     const event: MatchEvent = { id: dependencies.createId(), type: 'point', input: finishing.input, recordedAt: finishing.recordedAt };
-    return addEvent(event, saved => {
+    // Apply the opt-outs with the point. Going back cancels both the answers and the opt-outs.
+    return mutate(m => {
+      const saved = appendMatchEvent(m, event, true);
+      return finishing.skippedExtras ? { ...saved, skippedExtras: finishing.skippedExtras } : saved;
+    }, saved => {
       setPanel(null);
       if (saved.firstServer !== null) {
         const next = activeProjection(saved);
@@ -181,7 +185,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
       }
       setNotice('');
       notifyEntrySaved();
-    }, true);
+    });
   };
   const saveWithoutReturn = () => {
     if (panel?.kind !== 'return-conflict' || !panel.input.observations) return;
@@ -430,7 +434,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
     setPanel(null); setNotice('Match notes saved.');
   });
   const changeRecordingMode = (mode: RecordingMode, extras: RecordingExtras) =>
-    mutate(m => ({ ...m, mode, extras }), () => setPanel(null));
+    mutate(m => ({ ...m, mode, ...updateExtras(extras, m.skippedExtras) }), () => setPanel(null));
   const correctScore = (correction: ScoreCorrection, reason: string) => {
     if (!record) return;
     return addEvent({ id: dependencies.createId(), type: 'correction', correction, reason },

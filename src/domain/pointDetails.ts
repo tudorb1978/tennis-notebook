@@ -19,6 +19,30 @@ export interface RecordingExtras {
 }
 export const noExtras: RecordingExtras = { rallyLength: false, errorDirection: false };
 
+// Only the original preferences carry over when another match is added to this event.
+export function activeExtras({ extras = noExtras, skippedExtras = noExtras }: {
+  extras?: RecordingExtras; skippedExtras?: RecordingExtras;
+}): RecordingExtras {
+  return {
+    errorDirection: extras.errorDirection && !skippedExtras.errorDirection,
+    rallyLength: extras.rallyLength && !skippedExtras.rallyLength,
+  };
+}
+
+// Turning a prompt back on in Recording cancels just that match-only skip.
+export function updateExtras(selected: RecordingExtras, skipped = noExtras) {
+  return {
+    extras: {
+      errorDirection: selected.errorDirection || skipped.errorDirection,
+      rallyLength: selected.rallyLength || skipped.rallyLength,
+    },
+    skippedExtras: {
+      errorDirection: skipped.errorDirection && !selected.errorDirection,
+      rallyLength: skipped.rallyLength && !selected.rallyLength,
+    },
+  };
+}
+
 export function ownUnforcedError(input: PointInput) {
   return input.type !== 'winner-only' && input.actor === 0 &&
     (input.type === 'double-fault' || (input.type === 'ending' && input.ending === 'unforced-error'));
