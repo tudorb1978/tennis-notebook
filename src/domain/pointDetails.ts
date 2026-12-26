@@ -62,6 +62,8 @@ export function questionsForPoint(input: PointInput, extras = noExtras): Recordi
 
 export function summarisePointDetails(points: readonly RecordedPoint[]) {
   const rallies = Object.fromEntries(rallyBands.map(({ key }) => [key, { won: 0, lost: 0 }])) as Record<RallyBand, { won: number; lost: number }>;
+  const doubleFaults = { won: 0, lost: 0 };
+  const missedReturns = { won: 0, lost: 0 };
   const unknownRallies = { won: 0, lost: 0 };
   const allPoints = { won: 0, lost: 0 };
   const emptyErrors = (): Record<ErrorDirection, number> => ({ long: 0, wide: 0, net: 0, unknown: 0 });
@@ -78,10 +80,12 @@ export function summarisePointDetails(points: readonly RecordedPoint[]) {
       if (ending === 'double-fault') faults.second[observations.errorDirection ?? 'unknown']++;
     }
     const length = observations?.rallyLength;
-    // Legacy estimates span several current bands, so we can't assign them to just one.
-    const band = length && length !== 'long' && length !== 'very-long' ? rallies[length] : unknownRallies;
     const result = winner === 0 ? 'won' : 'lost';
-    band[result]++;
+    // A known serve or return ending takes precedence over an estimate left on an edited point.
+    if (ending === 'double-fault') doubleFaults[result]++;
+    else if (observations?.returnResult === 'error') missedReturns[result]++;
+    else if (length && length !== 'long' && length !== 'very-long') rallies[length][result]++;
+    else unknownRallies[result]++; // Legacy estimates span several current bands.
     allPoints[result]++;
     if (actor === 0 && (ending === 'unforced-error' || ending === 'double-fault')) {
       ownErrors++;
@@ -94,7 +98,8 @@ export function summarisePointDetails(points: readonly RecordedPoint[]) {
   }
   const recordedErrors = ownErrors - errors.unknown;
   const recordedRallies = points.length - unknownRallies.won - unknownRallies.lost;
-  return { rallies, unknownRallies, allPoints, recordedRallies, totalPoints: points.length, errors, byStroke, ownErrors, recordedErrors,
+  return { doubleFaults, missedReturns, rallies, unknownRallies, allPoints, recordedRallies, totalPoints: points.length,
+    errors, byStroke, ownErrors, recordedErrors,
     serveFaults: trackedFaults ? faults : null };
 }
 export type PointDetailStats = ReturnType<typeof summarisePointDetails>;

@@ -27,6 +27,8 @@ When both questions apply, unforced error type comes first. Tick **Don’t ask a
 
 Answering the last applicable question saves the point. You can also save with partial details or none at all. An unanswered question stays blank. Back lets you change the ending. The point’s Notes button lets you add or clear details later. Reports show wins and losses by rally length and unforced errors by stroke and direction. The **Total** column counts points in each band. **Share** divides that count by all points in the report or set, including points with no length estimate. **Win %** uses only points in that row. Older estimates that span multiple bands appear under **Unknown rally length** and keep their original labels in point notes.
 
+In **Points by rally length**, the first two rows show **Double faults** and **Missed returns**. The app identifies them from the serve and return results, even when rally length recording is off. A missed return counts whether the error is forced, unforced or unclassified. Each point appears once, so these outcomes take priority over any manual length estimate. Won and lost are from your player’s perspective.
+
 In **Unforced errors by type**, **Total** counts your player’s unforced errors for that stroke. **Share** divides that count by all of your player’s unforced errors in the report or set. The **% by type** row uses the same total to show the percentage that went long, wide, into the net or had an unknown type. The **Unknown** column includes both explicit unknowns and missing error types. An unidentified stroke has its own row.
 
 Allow the observer to change depth during a match. Previously unrecorded information remains unknown, and reports show how much of the match each statistic covers.

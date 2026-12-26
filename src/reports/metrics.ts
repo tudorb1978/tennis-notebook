@@ -93,9 +93,11 @@ export function pointDetailTables(stats: PointDetailStats, section: 'serve' | 'o
       return [label, won, lost, winRate ? `${winRate.percent}%` : '—', total, shareOfTotal(total, stats.totalPoints)];
     };
     tables.push({
-      title: 'Points by rally length', label: 'Shots', columns: ['Won', 'Lost', 'Win %', 'Total', 'Share'],
-      detail: `Length recorded on ${stats.recordedRallies} of ${stats.totalPoints} points. Share includes all points.`,
+      title: 'Points by rally length', label: 'Category', columns: ['Won', 'Lost', 'Win %', 'Total', 'Share'],
+      detail: `${stats.recordedRallies} of ${stats.totalPoints} points classified. Share includes all points.`,
       rows: [
+        rallyRow('Double faults', stats.doubleFaults),
+        rallyRow('Missed returns', stats.missedReturns),
         ...rallyBands.map(({ key, title, range }) => rallyRow(`${title} (${range})`, stats.rallies[key])),
         rallyRow('Unknown rally length', stats.unknownRallies),
         rallyRow('Total', stats.allPoints),
