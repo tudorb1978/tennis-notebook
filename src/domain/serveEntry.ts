@@ -29,9 +29,14 @@ export function serveEntryStep(draft: EntryDraft): ServeEntryStep {
 
 export type ServiceEnding = 'first-ace' | 'second-ace' | 'double-fault';
 
+export function clearFirstFault(obs: PointObservations): PointObservations {
+  const { firstFaultDirection, ...rest } = obs;
+  return rest;
+}
+
 // A second serve implies a first fault, even when entered after the rally.
 export function serveInObservations(obs: PointObservations, attempt: 'first' | 'second'): PointObservations {
-  return { ...clearReturn(obs), firstServe: attempt === 'first' ? 'in' : 'fault',
+  return { ...clearReturn(attempt === 'first' ? clearFirstFault(obs) : obs), firstServe: attempt === 'first' ? 'in' : 'fault',
     secondServe: attempt === 'second' ? 'in' : 'unknown' };
 }
 
@@ -59,7 +64,7 @@ export function skipServeEntry(draft: EntryDraft): EntryUpdate {
   const obs = draft.observations;
   switch (serveEntryStep(draft)) {
     case 'first-serve': return {
-      observations: { ...obs, firstServe: 'unknown', secondServe: 'unknown', returnResult: 'unknown', returnStroke: 'unknown' },
+      observations: { ...clearFirstFault(obs), firstServe: 'unknown', secondServe: 'unknown', returnResult: 'unknown', returnStroke: 'unknown' },
       serveStep: 'return-result',
     };
     case 'second-serve': return {

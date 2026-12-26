@@ -11,6 +11,8 @@ export type Ending = 'winner' | 'unforced-error' | 'forced-error' | 'ace' | 'dou
 export interface PointObservations {
   readonly firstServe: 'in' | 'fault' | 'unknown';
   readonly secondServe: 'in' | 'fault' | 'unknown';
+  // A second fault ends the point, so its direction is the existing errorDirection.
+  readonly firstFaultDirection?: ErrorDirection | null;
   readonly returnStroke: 'forehand' | 'backhand' | 'other' | 'unknown';
   readonly returnResult: 'in' | 'error' | 'unknown';
   readonly longRally: boolean;
@@ -71,6 +73,9 @@ export function validateObservations(obs: PointObservations) {
   if (typeof obs.notes !== 'string' || obs.notes.length > 2000) throw new Error('Notes must contain at most 2000 characters.');
   if ([obs.longRally, obs.questionableCall, obs.disputed].some(v => typeof v !== 'boolean')) throw new Error('Invalid point tags.');
   if (obs.errorDirection != null && !directionKeys.includes(obs.errorDirection)) throw new Error('Invalid unforced error direction.');
+  if (obs.firstFaultDirection != null && (obs.firstServe !== 'fault' || !directionKeys.includes(obs.firstFaultDirection))) {
+    throw new Error('A first-serve fault needs a valid direction.');
+  }
   validatePointNoteOptions(obs.rallyLength, obs.questionableCallsBy, obs.playerNotes, obs.callIncorrect);
 }
 
@@ -111,6 +116,7 @@ export function recordPoint(score: MatchScore, input: PointInput): { score: Matc
     if (input.type === 'double-fault') obs = doubleFaultObservations(obs);
     if (input.type === 'ace' && obs.firstServe === 'fault') obs.secondServe = 'in';
     validateObservations(obs);
+    if (server !== 0 && obs.firstFaultDirection != null) throw new Error('Only your player’s serve faults can have a direction.');
     if (input.type === 'ace' && (obs.returnStroke !== 'unknown' || obs.returnResult !== 'unknown')) throw new Error('An ace cannot also have a recorded return.');
     if (input.type !== 'double-fault' && obs.secondServe === 'fault') throw new Error('Two service faults must be recorded as a double fault.');
     point = { ...point, observations: obs };

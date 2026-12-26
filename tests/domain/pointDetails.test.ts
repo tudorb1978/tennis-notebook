@@ -114,3 +114,29 @@ test('Editing away an unforced error clears the direction, preserves rally lengt
   assert.equal(result.stats.details.rallies['21-plus'].lost, 1);
   assert.equal(replayMatch(format, 0, undoLast(format, 0, updated, 'undo')).stats.details.errors.wide, 1);
 });
+
+test('Serve fault percentages use each attempt’s faults and a separate overall denominator', () => {
+  const wide = { ...emptyObservations(), firstServe: 'fault', firstFaultDirection: 'wide' } as const;
+  const df = { type: 'double-fault', actor: 0, observations: { ...wide, errorDirection: 'net' } } as const;
+  const start = createScore(format, 0);
+  const points = [
+    recordPoint(start, df).point,
+    recordPoint(start, { type: 'ace', actor: 0, observations: { ...wide, firstFaultDirection: 'unknown' } }).point,
+    recordPoint(start, { type: 'winner-only', winner: 1, observations: { ...wide, firstFaultDirection: 'long', secondServe: 'in' } }).point,
+    recordPoint(start, { type: 'double-fault', actualServer: 1, actor: 1 }).point,
+  ];
+  const { details } = summarisePoints(points);
+  assert.equal(details.ownErrors, 1);
+  assert.equal(details.byStroke.serve?.net, 1);
+  assert.deepEqual(questionsForPoint(df, both), noExtras);
+  assert.deepEqual(pointDetailTables(details, 'serve')[0]?.rows, [
+    ['First', 1, 1, 0, 1, 3], ['First %', '33.3%', '33.3%', '0%', '33.3%', ''],
+    ['Second', 0, 0, 1, 0, 1], ['Second %', '0%', '0%', '100%', '0%', ''],
+    ['Total', 1, 1, 1, 1, 4], ['% of faults', '25%', '25%', '25%', '25%', ''],
+  ]);
+  const firstOnly = summarisePoints(points.slice(1)).details;
+  assert.deepEqual(pointDetailTables(firstOnly, 'serve')[0]?.rows[3], ['Second %', '—', '—', '—', '—', '']);
+  assert.equal(summarisePoints(points.slice(-1)).details.serveFaults, null);
+  assert.throws(() => recordPoint(start, { type: 'ace', actor: 1, actualServer: 1, observations: wide }), /your player/);
+  assert.throws(() => recordPoint(start, { type: 'ace', actor: 0, observations: { ...wide, firstServe: 'in' } }), /fault/);
+});

@@ -452,9 +452,9 @@ test('CSV preserves notes and raw points, formats tennis scores and treats formu
   match.events = [...match.events, { id: 'c', type: 'point', input: { type: 'winner-only', winner: 1 } }];
   const csv = reportCSV(match);
   const rows = csv.split('\r\n');
-  assert.ok(rows[0]!.endsWith('"Tennis score before","Unforced error type"'));
+  assert.ok(rows[0]!.endsWith('"Tennis score before","Unforced error type","First serve fault type","Second serve fault type"'));
   assert.ok(rows[3]!.includes('"0-0","2-0"'));
-  assert.ok(rows[3]!.endsWith('"30–0",""'));
+  assert.ok(rows[3]!.endsWith('"30–0","","",""'));
   assert.ok(csv.includes('<script>private</script>'));
   match.players[0].name = '=1+1';
   assert.ok(reportCSV(match).includes("'=1+1")); assert.ok(csv.includes('Forehand'));

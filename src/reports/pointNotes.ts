@@ -17,7 +17,7 @@ export function pointNoteDetails(observations: PointObservations | undefined, na
   const labels: PointNoteDetail[] = [];
   const rally = rallyLengthOf(observations);
   if (rally) labels.push({ text: rallyLengthLabels[rally], tone: 'rally' });
-  if (observations.errorDirection) labels.push({ text: `Unforced error · ${errorDirections[observations.errorDirection]}`, tone: 'neutral' });
+  if (observations.errorDirection && observations.secondServe !== 'fault') labels.push({ text: `Unforced error · ${errorDirections[observations.errorDirection]}`, tone: 'neutral' });
   for (const source of questionableCallSources(observations)) {
     labels.push({ text: `Questionable call by ${callSourceLabel(source, names)}`, tone: 'neutral' });
   }

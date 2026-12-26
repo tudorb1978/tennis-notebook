@@ -65,8 +65,27 @@ function shareOfTotal(count: number, total: number) {
   return `${Math.round(1000 * count / total) / 10}%`;
 }
 
-export function pointDetailTables(stats: PointDetailStats) {
+export function pointDetailTables(stats: PointDetailStats, section: 'serve' | 'other' | 'all' = 'all') {
   const tables: { title: string; detail: string; label: string; columns: string[]; rows: (string | number)[][]; footerRows: number }[] = [];
+  const typeCounts = ({ long, wide, net, unknown }: PointDetailStats['errors']) => [long, wide, net, unknown];
+  if (section !== 'other' && stats.serveFaults) {
+    const first = typeCounts(stats.serveFaults.first);
+    const second = typeCounts(stats.serveFaults.second);
+    const rows = (label: string, counts: number[]) => {
+      const total = counts.reduce((sum, count) => sum + count, 0);
+      return [
+        [label, ...counts, total],
+        [label === 'Total' ? '% of faults' : label + ' %', ...counts.map(count => total ? shareOfTotal(count, total) : '—'), ''],
+      ];
+    };
+    tables.push({
+      title: 'Serve faults by type', label: 'Serve', columns: ['Long', 'Wide', 'Net', 'Unknown', 'Total'],
+      detail: 'Percentages include unknown faults. Second faults are double faults.',
+      rows: [...rows('First', first), ...rows('Second', second), ...rows('Total', first.map((count, i) => count + second[i]!))],
+      footerRows: 2,
+    });
+  }
+  if (section === 'serve') return tables;
   if (stats.recordedRallies) {
     const rallyRow = (label: string, { won, lost }: PointDetailStats['allPoints']) => {
       const total = won + lost;
@@ -84,7 +103,6 @@ export function pointDetailTables(stats: PointDetailStats) {
     });
   }
   if (stats.ownErrors) {
-    const typeCounts = ({ long, wide, net, unknown }: PointDetailStats['errors']) => [long, wide, net, unknown];
     const values = (errors: PointDetailStats['errors']) => {
       const counts = typeCounts(errors);
       const total = counts.reduce((sum, count) => sum + count, 0);

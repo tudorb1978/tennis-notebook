@@ -16,6 +16,7 @@ export const directionKeys = Object.keys(errorDirections) as ErrorDirection[];
 export interface RecordingExtras {
   rallyLength: boolean;
   errorDirection: boolean;
+  serveFaults?: boolean;
 }
 export const noExtras: RecordingExtras = { rallyLength: false, errorDirection: false };
 
@@ -24,6 +25,7 @@ export function activeExtras({ extras = noExtras, skippedExtras = noExtras }: {
   extras?: RecordingExtras; skippedExtras?: RecordingExtras;
 }): RecordingExtras {
   return {
+    ...(extras.serveFaults && { serveFaults: true }),
     errorDirection: extras.errorDirection && !skippedExtras.errorDirection,
     rallyLength: extras.rallyLength && !skippedExtras.rallyLength,
   };
@@ -33,6 +35,7 @@ export function activeExtras({ extras = noExtras, skippedExtras = noExtras }: {
 export function updateExtras(selected: RecordingExtras, skipped = noExtras) {
   return {
     extras: {
+      ...(selected.serveFaults && { serveFaults: true }),
       errorDirection: selected.errorDirection || skipped.errorDirection,
       rallyLength: selected.rallyLength || skipped.rallyLength,
     },
@@ -52,7 +55,8 @@ export function questionsForPoint(input: PointInput, extras = noExtras): Recordi
   return {
     rallyLength: extras.rallyLength && input.type !== 'ace' && input.type !== 'double-fault'
       && input.observations?.returnResult !== 'error',
-    errorDirection: extras.errorDirection && ownUnforcedError(input),
+    errorDirection: extras.errorDirection && ownUnforcedError(input)
+      && !(input.type === 'double-fault' && input.observations?.errorDirection),
   };
 }
 
@@ -62,9 +66,17 @@ export function summarisePointDetails(points: readonly RecordedPoint[]) {
   const allPoints = { won: 0, lost: 0 };
   const emptyErrors = (): Record<ErrorDirection, number> => ({ long: 0, wide: 0, net: 0, unknown: 0 });
   const errors = emptyErrors();
+  const faults = { first: emptyErrors(), second: emptyErrors() };
+  let trackedFaults = false;
   const byStroke: Partial<Record<Stroke, ReturnType<typeof emptyErrors>>> = {};
   let ownErrors = 0;
-  for (const { actor, ending, winner, stroke, observations } of points) {
+  for (const { actor, ending, winner, stroke, observations, server } of points) {
+    if (server === 0 && observations?.firstServe === 'fault') {
+      // Once tracking starts, keep all observed faults in the denominator, including skipped directions.
+      trackedFaults ||= observations.firstFaultDirection != null;
+      faults.first[observations.firstFaultDirection ?? 'unknown']++;
+      if (ending === 'double-fault') faults.second[observations.errorDirection ?? 'unknown']++;
+    }
     const length = observations?.rallyLength;
     // Legacy estimates span several current bands, so we can't assign them to just one.
     const band = length && length !== 'long' && length !== 'very-long' ? rallies[length] : unknownRallies;
@@ -82,6 +94,7 @@ export function summarisePointDetails(points: readonly RecordedPoint[]) {
   }
   const recordedErrors = ownErrors - errors.unknown;
   const recordedRallies = points.length - unknownRallies.won - unknownRallies.lost;
-  return { rallies, unknownRallies, allPoints, recordedRallies, totalPoints: points.length, errors, byStroke, ownErrors, recordedErrors };
+  return { rallies, unknownRallies, allPoints, recordedRallies, totalPoints: points.length, errors, byStroke, ownErrors, recordedErrors,
+    serveFaults: trackedFaults ? faults : null };
 }
 export type PointDetailStats = ReturnType<typeof summarisePointDetails>;

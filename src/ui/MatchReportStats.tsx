@@ -70,20 +70,22 @@ function ShotTable({ names, players }: { names: PlayerNames; players: readonly [
 // Wider columns keep percentages and the full “Unknown” heading on one line.
 const detailColumnWidths: Record<string, number> = { Share: 1.45, 'Win %': 1.25, Unknown: 1.95, Long: 1.26, Wide: 1.26, Net: 1.26 };
 
-export function PointDetailTables({ name, details }: { name: string; details: PointDetailStats }) {
+export function PointDetailTables({ name, details, section }: {
+  name: string; details: PointDetailStats; section?: 'serve' | 'other';
+}) {
   const c = useTheme();
   const narrow = useWindowDimensions().width < 350;
-  return <>{pointDetailTables(details).map(table => <View key={table.title} style={styles.section}>
+  return <>{pointDetailTables(details, section).map(table => <View key={table.title} style={styles.section}>
     <T bold>{table.title}</T>
     <T small muted>{name} · {table.detail}</T>
     <View style={[styles.frame, { borderColor: c.line }]}>
       {[[table.label, ...table.columns], ...table.rows].map(([label, ...values], index) => {
         const header = index === 0;
-        const dense = table.columns.length === 6;
+        const dense = table.footerRows === 2;
         const total = index > table.rows.length - table.footerRows;
-        const percentages = table.footerRows === 2 && index === table.rows.length;
+        const percentages = String(label).includes('%');
         const ink = header ? c.courtInk : percentages ? c.accent : c.ink;
-        const compact = dense && (header || percentages);
+        const compact = percentages || (dense && header);
         // Keep the shot range intact when the label wraps on a narrow phone.
         const rowLabel = String(label).replace('–', '\u2060–\u2060');
         return <View key={label} style={[styles.row, { backgroundColor: header ? c.court : total ? c.soft : index % 2 ? c.card : c.bg }]}>
@@ -129,6 +131,7 @@ export function MatchReportStats({ names, stats, title, showPressure = false }: 
       <T small muted style={{ textAlign: 'center' }}>Share of recorded points won</T>
     </View>}
     <SideBySideTable names={names} rows={rows} label="Metric" />
+    <PointDetailTables name={names[0]} details={stats.details} section="serve" />
     {coverage.endings > 0 && <View style={styles.section}>
       <T bold>Shot breakdown</T>
       <ShotTable names={names} players={players} />
@@ -138,7 +141,7 @@ export function MatchReportStats({ names, stats, title, showPressure = false }: 
       Recorded endings {coverage.endings}/{coverage.points} · Recorded strokes {coverage.strokes}/{coverage.endings}
     </T>}
     {coverage.endings > 0 && <T small muted>Aces count as serve winners. Double faults count as unforced serve errors.</T>}
-    <PointDetailTables name={names[0]} details={stats.details} />
+    <PointDetailTables name={names[0]} details={stats.details} section="other" />
     {pressure.length > 0 && <View style={styles.section}>
       <T bold>Pressure points</T>
       <SideBySideTable names={names} rows={pressure} label="Opportunity" />

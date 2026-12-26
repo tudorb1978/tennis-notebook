@@ -32,7 +32,7 @@ interface ReportWriter {
   playerTable: (name: string, stats: PlayerStats) => void;
   statsTable: (title: string, names: readonly [string, string], stats: readonly [PlayerStats, PlayerStats]) => void;
   strokeTable: (names: readonly [string, string], stats: readonly [PlayerStats, PlayerStats], title?: string) => void;
-  pointDetails: (name: string, stats: PointDetailStats, stage?: string) => void;
+  pointDetails: (name: string, stats: PointDetailStats, section?: 'serve' | 'other', stage?: string) => void;
   pressurePoints: (names: readonly string[], stats: readonly PlayerStats[]) => void;
   matchNotes: (notes: string) => void;
   notesSummary: (summary: ReturnType<typeof pointNoteSummary>) => void;
@@ -286,8 +286,8 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
     const labels = strokeMetrics.map(metric => metric.fullLabel.replace(' ', '\n'));
     groupedTable(title, 'Stroke', names, labels, rows, { footerRows: 1 });
   }
-  function pointDetails(name: string, stats: PointDetailStats, stage?: string) {
-    for (const table of pointDetailTables(stats)) {
+  function pointDetails(name: string, stats: PointDetailStats, section?: 'serve' | 'other', stage?: string) {
+    for (const table of pointDetailTables(stats, section)) {
       const heading = stage ? `${table.title} · ${stage}` : table.title;
       groupedTable(heading, table.label, [name], table.columns, table.rows, { detail: table.detail, footerRows: table.footerRows });
     }
@@ -455,13 +455,14 @@ export async function createMatchPDF(record: MatchRecord, assets: ReportAssets, 
     if (projection.adjustments.length) group([[adjustmentSummary(projection), 'caption', 10]]);
     if (variant !== 'point-by-point') {
       statsTable('Match stats', names, stats.players);
+      pointDetails(names[0], stats.details, 'serve');
       if (stats.coverage.endings > 0) strokeTable(names, stats.players);
       if (stats.coverage.points) group([[
         `Endings recorded: ${stats.coverage.endings}/${stats.coverage.points} points. Strokes recorded: ${stats.coverage.strokes}/${stats.coverage.endings} endings. Aces count as serve winners; double faults as unforced serve errors.`,
         'caption', 8,
       ]]);
       pressurePoints(names, stats.players);
-      pointDetails(names[0], stats.details);
+      pointDetails(names[0], stats.details, 'other');
       const notes = record.matchNotes?.trim();
       if (notes) matchNotes(notes);
       if (variant === 'combined') notesSummary(pointNoteSummary(points, names));
@@ -488,10 +489,11 @@ export async function createMatchPDF(record: MatchRecord, assets: ReportAssets, 
       if (showSetStats && stage.points.length) {
         const heading = [`${stage.title} stats`, stage.score + stage.setTieBreak, status].filter(Boolean).join(' · ');
         statsTable(heading, names, stage.stats.players);
+        pointDetails(names[0], stage.stats.details, 'serve', stage.title);
         if (stage.stats.coverage.endings > 0) {
           strokeTable(names, stage.stats.players, `${stage.title} shot breakdown`);
         }
-        pointDetails(names[0], stage.stats.details, stage.title);
+        pointDetails(names[0], stage.stats.details, 'other', stage.title);
       }
     }
   });

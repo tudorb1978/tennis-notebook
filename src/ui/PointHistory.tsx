@@ -5,6 +5,7 @@ import { hasPointNotes } from '../domain/pointNotes.ts';
 import type { PointObservations } from '../domain/points.ts';
 import { pointEndingLabel, pointScoreBefore } from '../reports/report.ts';
 import { pointNoteLabels } from '../reports/pointNotes.ts';
+import { serveDetails } from '../reports/pointByPoint.ts';
 import { Button, Card, Eyebrow, Heading, Notice, Row, Stack, T, useTheme } from './kit.tsx';
 import type { NotebookController } from '../application/useNotebook.ts';
 
@@ -47,6 +48,7 @@ export function PointHistory({ state }: { state: PointControls & Pick<NotebookCo
       </Row>
       <T small>{pointEndingLabel(point, names)}</T>
       <T small muted>{names[point.server]} served{point.servedOutOfTurn ? ' · out of turn' : ''}</T>
+      {(point.observations?.firstFaultDirection || point.ending === 'double-fault') && <T small muted>{serveDetails(point)}</T>}
       {pointNoteLabels(point.observations, names).map((label, i) => <T key={i} small muted>{label}</T>)}
       {point.observations?.notes ? <T small>{point.observations.notes}</T> : null}
       <PointActions state={state} id={id} observations={point.observations} />

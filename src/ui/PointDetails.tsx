@@ -16,7 +16,7 @@ export function PointDetailChoices({ questions, observations, busy, onChange, sk
   const c = useTheme();
   const skipChoice = (key: keyof RecordingExtras, label: string) => skip && (
     <Checkbox compact label={`Skip ${label} for the rest of this match`} testID={`skip-${key}`}
-      checked={skip.values[key]} disabled={busy} onPress={() => skip.toggle(key)}>
+      checked={!!skip.values[key]} disabled={busy} onPress={() => skip.toggle(key)}>
       <T small muted>Don’t ask again this match</T>
     </Checkbox>
   );

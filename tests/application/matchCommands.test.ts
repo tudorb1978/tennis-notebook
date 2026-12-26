@@ -372,3 +372,23 @@ test('A score adjustment follows the existing service rotation through games and
   assert.equal(scoreAdjustment(score, { games: [3, 3], points: [1, 1] }).nextServer, 1);
   assert.equal(scoreAdjustment(score, { games: [2, 2], points: [2, 0] }).nextServer, 0);
 });
+
+test('Serve tracking keeps second-serve shortcuts and clears first faults when changing servers', () => {
+  const match = fixture();
+  match.extras = { serveFaults: true, errorDirection: false, rallyLength: false };
+  const shortcut = savePoint(match, serviceEndingInput(match, 'double-fault', 0, 'long'), 'df');
+  assert(shortcut.firstServer !== null);
+  const stats = activeProjection(shortcut).stats.details;
+  assert.equal(stats.serveFaults?.first.unknown, 1);
+  assert.equal(stats.serveFaults?.second.long, 1);
+  assert.equal(stats.byStroke.serve?.long, 1);
+  const draft = changeDraftObservations(match, { ...emptyObservations(), firstServe: 'fault', firstFaultDirection: 'wide' });
+  const switched = selectServer(draft, 1, 'other');
+  assert.equal(switched.draft.observations.firstFaultDirection, undefined);
+  const after = savePoint(switched, serviceEndingInput(switched, 'double-fault', 1), 'opponent');
+  assert(after.firstServer !== null);
+  assert.equal(activeProjection(after).stats.details.serveFaults, null);
+  const corrected = savePoint(draft, serviceEndingInput(draft, 'first-ace', 0), 'ace');
+  assert(corrected.firstServer !== null);
+  assert.equal(activeProjection(corrected).stats.details.serveFaults, null);
+});

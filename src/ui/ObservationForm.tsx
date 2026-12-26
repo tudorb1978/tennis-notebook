@@ -1,4 +1,4 @@
-import { ownUnforcedError } from '../domain/pointDetails.ts';
+import { directionKeys, errorDirections, ownUnforcedError } from '../domain/pointDetails.ts';
 import { PointDetailChoices } from './PointDetails.tsx';
 import React, { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -67,10 +67,25 @@ function PointNotesField({ value, onChange }: { value: string; onChange: (value:
   </View>;
 }
 
-export function ServeObservations({ value, onChange }: { value: PointObservations; onChange: (value: PointObservations) => void }) {
+const faultOptions = directionKeys.map(value => ({ value, label: errorDirections[value] }));
+
+export function ServeObservations({ value, ownServe, onChange }: {
+  value: PointObservations; ownServe: boolean; onChange: (value: PointObservations) => void;
+}) {
   return <Stack>
-    <Choices label="First serve" value={value.firstServe} options={[{ value: 'in', label: 'In' }, { value: 'fault', label: 'Fault' }, { value: 'unknown', label: 'Not sure' }]} onChange={firstServe => onChange({ ...value, firstServe, secondServe: firstServe === 'fault' ? value.secondServe : 'unknown' })} />
-    {value.firstServe === 'fault' && <Choices label="Second serve" value={value.secondServe} options={[{ value: 'in', label: 'In' }, { value: 'fault', label: 'Fault' }, { value: 'unknown', label: 'Not sure' }]} onChange={secondServe => onChange({ ...value, secondServe })} />}
+    <Choices label="First serve" value={value.firstServe} options={[{ value: 'in', label: 'In' }, { value: 'fault', label: 'Fault' }, { value: 'unknown', label: 'Not sure' }]}
+      onChange={firstServe => onChange({ ...value, firstServe, ...(firstServe !== 'fault' && {
+        firstFaultDirection: null, secondServe: 'unknown', ...(value.secondServe === 'fault' && { errorDirection: null }),
+      }) })} />
+    {value.firstServe === 'fault' && <>
+      {ownServe && <Choices compact label="First serve fault type" value={value.firstFaultDirection ?? 'unknown'} options={faultOptions}
+        onChange={firstFaultDirection => onChange({ ...value, firstFaultDirection })} />}
+      <Choices label="Second serve" value={value.secondServe} options={[{ value: 'in', label: 'In' }, { value: 'fault', label: 'Fault' }, { value: 'unknown', label: 'Not sure' }]}
+        onChange={secondServe => onChange({ ...value, secondServe,
+          ...((value.secondServe === 'fault') !== (secondServe === 'fault') && { errorDirection: null }) })} />
+      {ownServe && value.secondServe === 'fault' && <Choices compact label="Second serve fault type" value={value.errorDirection ?? 'unknown'} options={faultOptions}
+        onChange={errorDirection => onChange({ ...value, firstFaultDirection: value.firstFaultDirection ?? 'unknown', errorDirection })} />}
+    </>}
     <Choices label="Return result" value={value.returnResult} options={[{ value: 'in', label: 'In' }, { value: 'error', label: 'Missed' }, { value: 'unknown', label: 'Not sure' }]} onChange={returnResult => onChange({ ...value, returnResult })} />
     <Choices label="Return stroke" value={value.returnStroke} options={[{ value: 'forehand', label: 'Forehand' }, { value: 'backhand', label: 'Backhand' }, { value: 'unknown', label: 'Not sure' }]} onChange={returnStroke => onChange({ ...value, returnStroke })} />
   </Stack>;

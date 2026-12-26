@@ -1,4 +1,4 @@
-import type { RecordingExtras } from '../domain/pointDetails.ts';
+import type { ErrorDirection, RecordingExtras } from '../domain/pointDetails.ts';
 import { activeProjection } from '../storage/validateHistory.ts';
 import { prepareAppend, undoLast } from '../domain/history.ts';
 import type { MatchEvent, MatchProjection } from '../domain/history.ts';
@@ -10,7 +10,7 @@ import type { PresetId } from '../domain/presets.ts';
 import { correctCurrentStage } from '../domain/scoring.ts';
 import type { MatchScore, ScoreCorrection, Side } from '../domain/scoring.ts';
 import { effectiveServer, scheduledAfterAdjustment } from '../domain/serviceOrder.ts';
-import { answerServeEntry, previousServeEntryStep, serveInObservations, skipServeEntry, skipToLastShot } from '../domain/serveEntry.ts';
+import { answerServeEntry, clearFirstFault, previousServeEntryStep, serveInObservations, skipServeEntry, skipToLastShot } from '../domain/serveEntry.ts';
 import type { ServiceEnding } from '../domain/serveEntry.ts';
 import type { MatchGroup } from '../storage/matchGroups.ts';
 import { emptyDraft } from '../storage/model.ts';
@@ -137,7 +137,8 @@ export function selectServer(match: MatchRecord, side: Side, id: string): MatchR
   const from = currentServer(match, scheduled);
   if (side === from) return check ? { ...match, confirmedServerFor: check.id } : match;
   const updated = appendMatchEvent(match, { type: 'server-change', id, from, reason: check?.reason ?? 'manual' });
-  return { ...updated, serverOrderSwitched: side !== scheduled, draft: { ...match.draft, actualServer: null } };
+  return { ...updated, serverOrderSwitched: side !== scheduled,
+    draft: { ...match.draft, actualServer: null, observations: clearFirstFault(match.draft.observations) } };
 }
 
 /** The rules schedule a server. Switches and draft overrides describe who actually serves. */
@@ -163,7 +164,13 @@ export function preparePointInput(match: MatchRecord, input: PointInput, current
   if (match.firstServer === null) throw new Error('Start the match before recording play.');
   const score = currentScore ?? activeProjection(match).score;
   if (score.status !== 'in-progress' || !score.current) throw new Error('The match is not in progress.');
-  return { ...input, actualServer: input.actualServer ?? currentServer(match, score.current.server) };
+  const actualServer = input.actualServer ?? currentServer(match, score.current.server);
+  const obs = input.observations;
+  // Direct second-serve shortcuts still imply a first fault, even if its direction wasn't seen.
+  if (actualServer === 0 && match.mode === 'detailed' && match.extras?.serveFaults && obs?.firstServe === 'fault' && !obs.firstFaultDirection) {
+    return { ...input, actualServer, observations: { ...obs, firstFaultDirection: 'unknown' } };
+  }
+  return { ...input, actualServer };
 }
 
 export function scoreAdjustment(score: MatchScore, values: Omit<ScoreCorrection, 'nextServer'>): ScoreCorrection {
@@ -181,7 +188,7 @@ export function selectStrokeInput(match: MatchRecord, value: Stroke, allowServeS
   return 'input' in decision ? decision.input : null;
 }
 
-export function serviceEndingInput(match: MatchRecord, ending: ServiceEnding, pointServer: Side): PointInput {
+export function serviceEndingInput(match: MatchRecord, ending: ServiceEnding, pointServer: Side, direction?: ErrorDirection): PointInput {
   const obs = match.draft.observations;
   const type = ending === 'double-fault' ? 'double-fault' : 'ace';
   // Going Back leaves previous answers visible. An explicit serve ending
@@ -190,5 +197,8 @@ export function serviceEndingInput(match: MatchRecord, ending: ServiceEnding, po
     : match.mode === 'detailed'
       ? serveInObservations(obs, ending === 'second-ace' ? 'second' : 'first')
       : clearReturn(obs);
+  if (type === 'double-fault' && pointServer === 0 && direction) {
+    return { type, actor: pointServer, observations: { ...observations, errorDirection: direction } };
+  }
   return { type, actor: pointServer, observations };
 }

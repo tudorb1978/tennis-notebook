@@ -228,6 +228,7 @@ export function RecordingPanel({ state }: { state: RecordingState }) {
       onSkip={() => void skipServiceDetail()}
     /> : <ServeRecordingCard
       step={serviceStep} names={names} server={pointServer}
+      trackFaults={pointServer === 0 && !!record.extras?.serveFaults}
       observations={obs} busy={busy}
       onObservations={saveDraft} onEnding={saveServiceEnding} onSkip={() => void skipServiceDetail()}
       onStepBack={stepBack} onSkipToLastShot={skipToLastShot}

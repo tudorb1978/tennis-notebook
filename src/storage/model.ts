@@ -61,6 +61,7 @@ function validateExtras(value: unknown) {
   if (value === undefined) return;
   object(value);
   if (typeof value.rallyLength !== 'boolean' || typeof value.errorDirection !== 'boolean') throw new Error('Invalid recording options.');
+  if (value.serveFaults !== undefined && typeof value.serveFaults !== 'boolean') throw new Error('Invalid serve fault option.');
 }
 function text(value: unknown, max: number, required = false): asserts value is string {
   if (typeof value !== 'string' || value.length > max || (required && !value.trim())) throw new Error('Invalid text in saved data.');

@@ -131,6 +131,13 @@ function RecordingOptions({ mode, extras = noExtras, busy, onMode, onExtras }: {
     {modeOptions.map(({ value, label }) => <SetupOption key={value} testID={`recording-depth-${value}`} title={label} detail={modeDetails[value]}
       selected={mode === value} disabled={busy} onPress={() => onMode(value)} />)}
     {mode !== 'score' && <View style={{ gap: 4, marginTop: 6 }}>
+      {mode === 'detailed' && <>
+        <T small bold>During the serve</T>
+        <Checkbox label="Serve fault type" testID="extra-serveFaults" checked={!!extras.serveFaults} disabled={busy}
+          onPress={() => onExtras({ ...extras, serveFaults: !extras.serveFaults })}>
+          <T small bold>Serve fault type</T><T small muted>Long, wide or in the net on your player’s first and second serves.</T>
+        </Checkbox>
+      </>}
       <T small bold>Ask after the point</T>
       {options.map(([key, title, detail]) => <Checkbox key={key} label={title} testID={`extra-${key}`}
         checked={extras[key]} disabled={busy} onPress={() => onExtras({ ...extras, [key]: !extras[key] })}>

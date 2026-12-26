@@ -93,7 +93,7 @@ export function reportCSV(record: MatchRecord): string {
   const names = [record.players[0].name, record.players[1].name] as const;
   const name = (side: Side | null) => side === null ? '' : record.players[side].name;
   // Preserve the original raw Points before column and append its tennis equivalent.
-  const rows: unknown[][] = [['Point', 'Date', 'Group', 'Stage', 'Games before', 'Points before', 'Server', 'Winner', 'Ending player', 'Ending', 'Stroke', 'First serve', 'Second serve', 'Return stroke', 'Return result', 'Long rally', 'Questionable call', 'Disputed', 'Call by', 'Notes', 'Rally length estimate', 'Questionable call by', 'Tracked player observations', 'Opponent observations', 'Incorrect call', 'Tennis score before', 'Unforced error type']];
+  const rows: unknown[][] = [['Point', 'Date', 'Group', 'Stage', 'Games before', 'Points before', 'Server', 'Winner', 'Ending player', 'Ending', 'Stroke', 'First serve', 'Second serve', 'Return stroke', 'Return result', 'Long rally', 'Questionable call', 'Disputed', 'Call by', 'Notes', 'Rally length estimate', 'Questionable call by', 'Tracked player observations', 'Opponent observations', 'Incorrect call', 'Tennis score before', 'Unforced error type', 'First serve fault type', 'Second serve fault type']];
   pointEntries.forEach(({ point: p }, index) => {
     const obs = p.observations;
     const rally = rallyLengthOf(obs);
@@ -103,6 +103,8 @@ export function reportCSV(record: MatchRecord): string {
       calls.map(source => callSourceLabel(source, names)).join(' | '),
       ...([0, 1] as const).map(side => obs?.playerNotes?.[side].map(note => playerNoteLabels[note]).join(' | ')),
       obs?.callIncorrect, stagePointLabels(p.context).join('–'), obs?.errorDirection ? errorDirections[obs.errorDirection] : '',
+      p.server === 0 && obs?.firstServe === 'fault' ? errorDirections[obs.firstFaultDirection ?? 'unknown'] : '',
+      p.server === 0 && p.ending === 'double-fault' ? errorDirections[obs?.errorDirection ?? 'unknown'] : '',
     ]);
   });
   return rows.map(row => row.map(csvCell).join(',')).join('\r\n');

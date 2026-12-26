@@ -64,7 +64,9 @@ export function PointEditor({ record, input, server, busy, onSave, onOutcomeHelp
   const changeType = (next: PointInput['type']) => {
     setError('');
     if (type === 'double-fault' && next !== type && observations.secondServe === 'fault') {
-      setObservations({ ...observations, secondServe: 'unknown' });
+      setObservations({ ...observations, secondServe: 'unknown', errorDirection: null });
+    } else if (next === 'double-fault' && type !== next) {
+      setObservations({ ...observations, errorDirection: null });
     }
     if (next === 'ace' || next === 'double-fault') setWinner(next === 'ace' ? actualServer : other(actualServer));
     setType(next);
@@ -144,9 +146,12 @@ export function PointEditor({ record, input, server, busy, onSave, onOutcomeHelp
       <Choices<Side> label="Server for this point" value={actualServer} options={players} disabled={busy} onChange={side => {
         setError('');
         setServer(side);
+        if (side !== actualServer) setObservations({ ...observations, firstFaultDirection: null,
+          errorDirection: type === 'double-fault' ? null : observations.errorDirection ?? null });
         if (service) setWinner(type === 'ace' ? side : other(side));
       }} />
-      <ServeObservations value={observations} onChange={value => { setError(''); setObservations(value); }} />
+      <ServeObservations value={observations} ownServe={actualServer === 0}
+        onChange={value => { setError(''); setObservations(value); }} />
       {type === 'double-fault' && observations.secondServe !== 'fault' &&
         <Button disabled={busy} onPress={() => { setError(''); setObservations(doubleFaultObservations(observations)); }}>Replace serve and return with two faults</Button>}
       {(observations.returnResult !== 'unknown' || observations.returnStroke !== 'unknown') &&

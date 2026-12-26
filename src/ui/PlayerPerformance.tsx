@@ -87,7 +87,7 @@ export function PlayerPerformance({ players, matches, playerId, event, hasEvents
             </Card>
             <PressurePoints names={[report.name]} stats={[report.stats]} />
             <StatsTable name={report.name} stats={report.stats} />
-            {(report.details.recordedRallies > 0 || report.details.ownErrors > 0) && <Card>
+            {(report.details.serveFaults || report.details.recordedRallies > 0 || report.details.ownErrors > 0) && <Card>
               <PointDetailTables name={report.name} details={report.details} />
             </Card>}
             {report.hasScoreCorrections && <Notice>Some match scores were adjusted. Statistics use recorded observations only.</Notice>}

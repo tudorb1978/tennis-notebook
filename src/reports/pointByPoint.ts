@@ -1,4 +1,5 @@
 import type { MatchProjection } from '../domain/history.ts';
+import { errorDirections } from '../domain/pointDetails.ts';
 import { summarisePoints } from '../domain/points.ts';
 import type { RecordedPoint } from '../domain/points.ts';
 import { serverReasons } from '../domain/serviceOrder.ts';
@@ -46,13 +47,14 @@ export interface PointByPointStage {
   stats: ReturnType<typeof summarisePoints>;
 }
 
-function serveDescription(point: RecordedPoint, names: readonly [string, string]): string {
-  const { observations, server, servedOutOfTurn } = point;
-  const details = [`${names[server]} served${servedOutOfTurn ? ' out of turn' : ''}`];
+export function serveDetails({ observations }: RecordedPoint): string {
+  const details = [];
   if (observations) {
     const { firstServe, secondServe, returnResult, returnStroke } = observations;
-    if (firstServe !== 'unknown') details.push(`First serve ${firstServe}`);
-    if (secondServe !== 'unknown') details.push(`Second serve ${secondServe}`);
+    const first = observations.firstFaultDirection;
+    const second = secondServe === 'fault' ? observations.errorDirection : null;
+    if (firstServe !== 'unknown') details.push(`First serve ${firstServe}` + (first ? ` (${errorDirections[first].toLowerCase()})` : ''));
+    if (secondServe !== 'unknown') details.push(`Second serve ${secondServe}` + (second ? ` (${errorDirections[second].toLowerCase()})` : ''));
     if (returnResult !== 'unknown' || returnStroke !== 'unknown') {
       const result = returnResult === 'in' ? ' in' : returnResult === 'error' ? ' missed' : '';
       const stroke = returnStroke === 'unknown' ? '' : ` (${strokeNames[returnStroke].toLowerCase()})`;
@@ -69,7 +71,7 @@ function pointEntry(point: RecordedPoint, number: number, names: readonly [strin
     scoreBefore: pointScoreBefore(point, true),
     winnerSide: point.winner,
     ending: pointEndingLabel(point, names),
-    serve: serveDescription(point, names),
+    serve: [`${names[point.server]} served${point.servedOutOfTurn ? ' out of turn' : ''}`, serveDetails(point)].filter(Boolean).join(' · '),
     pressure: point.stakes.flatMap((stakes, side) => stakes
       .filter(stake => stake !== 'set' || !stakes.includes('match'))
       .map(stake => `${stake[0]!.toUpperCase()}${stake.slice(1)} point for ${names[side]}`)),

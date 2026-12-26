@@ -15,6 +15,7 @@ function fixture() {
     const observations = {
       ...emptyDraft().observations, firstServe: i < 23 ? 'in' : 'fault',
       secondServe: i < 23 ? 'unknown' : i === 23 ? 'fault' : 'in',
+      firstFaultDirection: i < 23 ? null : i === 23 ? 'wide' : 'long',
       rallyLength: i === 5 || i === 6 ? '5-10' : null,
       errorDirection: i === 23 ? 'net' : i === 5 ? 'unknown' : null,
       notes: i === 2 ? 'Aim <deep> & wide' : '',
@@ -83,6 +84,8 @@ function fixture() {
     }
     await expect(page.getByLabel('Total, Share: 100%', { exact: true })).toHaveCount(2);
     await expect(page.getByLabel('Serve, Net: 1', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('First, Wide: 1', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('Second, Net: 1', { exact: true })).toBeVisible();
     await page.getByTestId('match-report-points').click();
     const change = page.getByTestId('report-server-change');
     await expect(change).toHaveCount(1);
@@ -121,6 +124,7 @@ function fixture() {
       assert.equal(text.match(/Set 1 stats/g)?.length, 1);
       assert.match(text, /Set 1 stats · .*?In progress/);
       assert.match(text, /Set 1 shot breakdown/);
+      assert.match(text, /Serve faults by type · Set 1/);
       assert.match(text, /Points by rally length · Set 1/);
       assert.match(text, /Unforced errors by type · Set 1/);
       assert.doesNotMatch(text, /Set 2 stats/);
@@ -146,12 +150,15 @@ function fixture() {
     assert.match(player, /Total 20 3 0/);
     assert.match(player, /58% *\(23\/40\)/);
     for (const text of [summary, sets, combined, player]) {
+      assert.match(text, /First 16 1 0 0 17 First % 94.1% 5.9% 0% 0% Second 0 0 1 0 1/);
       assert.match(text, /Normal \(5-10\) 1 1 50% 2 5%/);
       assert.match(text, /Unknown rally length 19 19 50% 38 95% Total 20 20 50% 40 100%/);
       assert.match(text, /Backhand 0 0 0 2 2 66\.7% Serve 0 0 1 0 1 33\.3% Total 0 0 1 2 3 100% % by type 0% 0% 33\.3% 66\.7%/);
     }
     assert.equal(combined.match(/Points by rally length/g)?.length, 2);
-    assert.match(detailed, /Unforced error · In the net/);
+    assert.match(detailed, /First serve fault \(wide\)/);
+    assert.match(detailed, /Second serve fault \(in the net\)/);
+    assert.doesNotMatch(detailed, /Serve faults by type/);
     assert.match(detailed, /Unforced error · Unknown/);
     console.log('PASS Rally outcomes and error locations are included in match, set and player reports');
     console.log('PASS Match, set and player PDFs agree with on-screen statistics for 23/40');

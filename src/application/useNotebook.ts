@@ -1,5 +1,5 @@
 import { activeExtras, questionsForPoint, updateExtras } from '../domain/pointDetails.ts';
-import type { RecordingExtras } from '../domain/pointDetails.ts';
+import type { ErrorDirection, RecordingExtras } from '../domain/pointDetails.ts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { previewEdit } from '../domain/history.ts';
 import type { EditImpact, MatchEvent } from '../domain/history.ts';
@@ -398,9 +398,9 @@ export function useNotebook(dependencies: NotebookDependencies) {
     const input = selectStrokeInput(record, value, allowServeStroke);
     if (input) return savePoint(input);
   };
-  const saveServiceEnding = (type: ServiceEnding) => {
+  const saveServiceEnding = (type: ServiceEnding, direction?: ErrorDirection) => {
     if (pointServer === undefined || !record) return;
-    return savePoint(serviceEndingInput(record, type, pointServer));
+    return savePoint(serviceEndingInput(record, type, pointServer, direction));
   };
 
   const reloadSavedRecords = () => external(async () => {
