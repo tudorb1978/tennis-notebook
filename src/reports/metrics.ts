@@ -96,6 +96,7 @@ export function pointDetailTables(stats: PointDetailStats, section: 'serve' | 'o
       title: 'Points by rally length', label: 'Category', columns: ['Won', 'Lost', 'Win %', 'Total', 'Share'],
       detail: `${stats.recordedRallies} of ${stats.totalPoints} points classified. Share includes all points.`,
       rows: [
+        rallyRow('Aces', stats.aces),
         rallyRow('Double faults', stats.doubleFaults),
         rallyRow('Missed returns', stats.missedReturns),
         ...rallyBands.map(({ key, title, range }) => rallyRow(`${title} (${range})`, stats.rallies[key])),

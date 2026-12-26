@@ -78,9 +78,9 @@ function fixture() {
     await expect(page.getByTestId('shot-serve-0-winners')).toHaveText('1');
     await expect(page.getByTestId('shot-serve-0-unforcedErrors')).toHaveText('1');
     await expect(page.getByLabel('Normal (5–10), Win %: 50%', { exact: true })).toBeVisible();
-    for (const label of ['Double faults, Lost: 1', 'Missed returns, Won: 1', 'Missed returns, Share: 2.5%',
-      'Normal (5–10), Total: 2', 'Normal (5–10), Share: 5%', 'Unknown rally length, Share: 90%',
-      'Unknown rally length, Total: 36', 'Total, Total: 40', 'Backhand, Unknown: 2',
+    for (const label of ['Aces, Won: 1', 'Aces, Share: 2.5%', 'Double faults, Lost: 1', 'Missed returns, Won: 1', 'Missed returns, Share: 2.5%',
+      'Normal (5–10), Total: 2', 'Normal (5–10), Share: 5%', 'Unknown rally length, Share: 87.5%',
+      'Unknown rally length, Total: 35', 'Total, Total: 40', 'Backhand, Unknown: 2',
       'Backhand, Total: 2', 'Backhand, Share: 66.7%', 'Serve, Share: 33.3%', 'Total, Total: 3',
       '% by type, Long: 0%', '% by type, Wide: 0%', '% by type, Net: 33.3%', '% by type, Unknown: 66.7%']) {
       await expect(page.getByLabel(label, { exact: true })).toBeVisible();
@@ -155,8 +155,8 @@ function fixture() {
     for (const text of [summary, sets, combined, player]) {
       assert.match(text, /First 16 1 0 0 17 First % 94.1% 5.9% 0% 0% Second 0 0 1 0 1/);
       assert.match(text, /Normal \(5-10\) 1 1 50% 2 5%/);
-      assert.match(text, /Double faults 0 1 0% 1 2\.5% Missed returns 1 0 100% 1 2\.5% Short/);
-      assert.match(text, /Unknown rally length 18 18 50% 36 90% Total 20 20 50% 40 100%/);
+      assert.match(text, /Aces 1 0 100% 1 2\.5% Double faults 0 1 0% 1 2\.5% Missed returns 1 0 100% 1 2\.5% Short/);
+      assert.match(text, /Unknown rally length 17 18 49% 35 87\.5% Total 20 20 50% 40 100%/);
       assert.match(text, /Backhand 0 0 0 2 2 66\.7% Serve 0 0 1 0 1 33\.3% Total 0 0 1 2 3 100% % by type 0% 0% 33\.3% 66\.7%/);
     }
     assert.equal(combined.match(/Points by rally length/g)?.length, 2);

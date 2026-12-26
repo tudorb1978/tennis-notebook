@@ -62,6 +62,7 @@ export function questionsForPoint(input: PointInput, extras = noExtras): Recordi
 
 export function summarisePointDetails(points: readonly RecordedPoint[]) {
   const rallies = Object.fromEntries(rallyBands.map(({ key }) => [key, { won: 0, lost: 0 }])) as Record<RallyBand, { won: number; lost: number }>;
+  const aces = { won: 0, lost: 0 };
   const doubleFaults = { won: 0, lost: 0 };
   const missedReturns = { won: 0, lost: 0 };
   const unknownRallies = { won: 0, lost: 0 };
@@ -82,7 +83,8 @@ export function summarisePointDetails(points: readonly RecordedPoint[]) {
     const length = observations?.rallyLength;
     const result = winner === 0 ? 'won' : 'lost';
     // A known serve or return ending takes precedence over an estimate left on an edited point.
-    if (ending === 'double-fault') doubleFaults[result]++;
+    if (ending === 'ace') aces[result]++;
+    else if (ending === 'double-fault') doubleFaults[result]++;
     else if (observations?.returnResult === 'error') missedReturns[result]++;
     else if (length && length !== 'long' && length !== 'very-long') rallies[length][result]++;
     else unknownRallies[result]++; // Legacy estimates span several current bands.
@@ -98,7 +100,7 @@ export function summarisePointDetails(points: readonly RecordedPoint[]) {
   }
   const recordedErrors = ownErrors - errors.unknown;
   const recordedRallies = points.length - unknownRallies.won - unknownRallies.lost;
-  return { doubleFaults, missedReturns, rallies, unknownRallies, allPoints, recordedRallies, totalPoints: points.length,
+  return { aces, doubleFaults, missedReturns, rallies, unknownRallies, allPoints, recordedRallies, totalPoints: points.length,
     errors, byStroke, ownErrors, recordedErrors,
     serveFaults: trackedFaults ? faults : null };
 }
