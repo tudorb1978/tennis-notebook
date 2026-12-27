@@ -147,6 +147,7 @@ export interface PlayerStats {
   pointsWon: number;
   aces: number;
   doubleFaults: number;
+  returnWinners: number;
   firstServesObserved: number;
   firstServesIn: number;
   secondServesObserved: number;
@@ -164,7 +165,7 @@ export function summarisePoints(points: readonly RecordedPoint[]): {
 } {
   function empty(): PlayerStats {
     const pressurePoint = (): PressurePointCounts => ({ chances: { won: 0, lost: 0 }, faced: { won: 0, lost: 0 } });
-    return { pointsWon: 0, aces: 0, doubleFaults: 0, firstServesObserved: 0, firstServesIn: 0,
+    return { pointsWon: 0, aces: 0, doubleFaults: 0, returnWinners: 0, firstServesObserved: 0, firstServesIn: 0,
       secondServesObserved: 0, secondServesIn: 0, returnsObserved: 0, returnsIn: 0,
       pressurePoints: { break: pressurePoint(), set: pressurePoint(), match: pressurePoint() },
       byStroke: Object.fromEntries(strokes.map(stroke => [stroke, { winners: 0, unforcedErrors: 0, forcedErrors: 0 }])) as Record<Stroke, StrokeCounts> };
@@ -188,6 +189,7 @@ export function summarisePoints(points: readonly RecordedPoint[]): {
     if (obs && obs.returnResult !== 'unknown') {
       receiver.returnsObserved++;
       if (obs.returnResult === 'in' || obs.returnResult === 'winner') receiver.returnsIn++;
+      if (obs.returnResult === 'winner') receiver.returnWinners++;
     }
     if (point.ending === 'unknown' || point.actor === null || point.stroke === null) continue;
     coverage.endings++;

@@ -14,6 +14,7 @@ const counts = [
   { label: 'Points won', key: 'pointsWon' },
   { label: 'Aces', key: 'aces' },
   { label: 'Double faults', key: 'doubleFaults' },
+  { label: 'Return winners', key: 'returnWinners' },
 ] as const;
 
 const rates = [

@@ -23,7 +23,7 @@ test('Single and paired stroke rows use the same order, recorded strokes and tot
     { type: 'point', id: 'c', input: { type: 'ending', actor: 1, stroke: 'unknown', ending: 'forced-error' } },
     { type: 'point', id: 'd', input: { type: 'winner-only', winner: 1 } },
   ]);
-  assert.deepEqual(countRows(players).map(row => row.values), [[2, 2], [1, 0], [1, 0]]);
+  assert.deepEqual(countRows(players).map(row => row.values), [[2, 2], [1, 0], [1, 0], [0, 0]]);
   assert.deepEqual(strokeRows([players[0]]).map(row => row.stroke), ['serve', 'total']);
   assert.deepEqual(strokeRows(players).map(row => row.stroke), ['serve', 'unknown', 'total']);
   assert.deepEqual(strokeRows(players).at(-1)!.values.map(strokeValues), [[1, 1, 0], [0, 0, 1]]);

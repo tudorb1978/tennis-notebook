@@ -128,6 +128,8 @@ test('One-tap return winners record the receiver’s stroke and keep serve detai
       const { players, details } = summarisePoints([point]);
       assert.equal(players[receiver].returnsObserved, 1);
       assert.equal(players[receiver].returnsIn, 1);
+      assert.equal(players[receiver].returnWinners, 1);
+      assert.equal(players[server].returnWinners, 0);
       assert.equal(players[receiver].byStroke[stroke].winners, 1);
       assert.equal(details.rallies['under-5'][receiver === 0 ? 'won' : 'lost'], 1);
       assert.equal(details.recordedRallies, 1);

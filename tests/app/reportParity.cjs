@@ -17,7 +17,8 @@ function fixture() {
       secondServe: i < 23 ? 'unknown' : i === 23 ? 'fault' : 'in',
       firstFaultDirection: i < 23 ? null : i === 23 ? 'wide' : 'long',
       rallyLength: i === 5 || i === 6 ? '5-10' : null,
-      returnResult: i === 8 ? 'error' : 'unknown',
+      returnResult: i === 1 ? 'winner' : i === 8 ? 'error' : 'unknown',
+      returnStroke: i === 1 ? 'forehand' : 'unknown',
       errorDirection: i === 23 ? 'net' : i === 5 ? 'unknown' : null,
       notes: i === 2 ? 'Aim <deep> & wide' : '',
     };
@@ -73,14 +74,16 @@ function fixture() {
 
     await page.getByTestId('toggle-point-server').click();
     await page.getByTestId('tab-report').click();
+    await expect(page.getByLabel('Alex, Return winners: 0', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('Jamie, Return winners: 1', { exact: true })).toBeVisible();
     await expect(page.getByLabel('Alex, First serves in: 58% (23/40)', { exact: true })).toBeVisible();
     await expect(page.getByLabel('Jamie, First serves in: not recorded', { exact: true })).toBeVisible();
     await expect(page.getByTestId('shot-serve-0-winners')).toHaveText('1');
     await expect(page.getByTestId('shot-serve-0-unforcedErrors')).toHaveText('1');
     await expect(page.getByLabel('Normal (5–10), Win %: 50%', { exact: true })).toBeVisible();
     for (const label of ['Aces, Won: 1', 'Aces, Share: 2.5%', 'Double faults, Lost: 1', 'Missed returns, Won: 1', 'Missed returns, Share: 2.5%',
-      'Normal (5–10), Total: 2', 'Normal (5–10), Share: 5%', 'Unknown rally length, Share: 87.5%',
-      'Unknown rally length, Total: 35', 'Total, Total: 40', 'Backhand, Unknown: 2',
+      'Normal (5–10), Total: 2', 'Normal (5–10), Share: 5%', 'Unknown rally length, Share: 85%',
+      'Unknown rally length, Total: 34', 'Total, Total: 40', 'Backhand, Unknown: 2',
       'Backhand, Total: 2', 'Backhand, Share: 66.7%', 'Serve, Share: 33.3%', 'Total, Total: 3',
       '% by type, Long: 0%', '% by type, Wide: 0%', '% by type, Net: 33.3%', '% by type, Unknown: 66.7%']) {
       await expect(page.getByLabel(label, { exact: true })).toBeVisible();
@@ -113,6 +116,7 @@ function fixture() {
     const combined = await pdf('combined', button(/^Full combined report\./));
     for (const text of [summary, sets, combined]) {
       assert.match(text, /Match stats /);
+      assert.match(text, /Aces 1 0 Double faults 1 0 Return winners 0 1 First serves in/);
       assert.match(text, /Worked on consistency\./);
     }
     for (const text of [summary, sets]) {
@@ -156,7 +160,7 @@ function fixture() {
       assert.match(text, /First 16 1 0 0 17 First % 94.1% 5.9% 0% 0% Second 0 0 1 0 1/);
       assert.match(text, /Normal \(5-10\) 1 1 50% 2 5%/);
       assert.match(text, /Aces 1 0 100% 1 2\.5% Double faults 0 1 0% 1 2\.5% Missed returns 1 0 100% 1 2\.5% Short/);
-      assert.match(text, /Unknown rally length 17 18 49% 35 87\.5% Total 20 20 50% 40 100%/);
+      assert.match(text, /Unknown rally length 17 17 50% 34 85% Total 20 20 50% 40 100%/);
       assert.match(text, /Backhand 0 0 0 2 2 66\.7% Serve 0 0 1 0 1 33\.3% Total 0 0 1 2 3 100% % by type 0% 0% 33\.3% 66\.7%/);
     }
     assert.equal(combined.match(/Points by rally length/g)?.length, 2);
