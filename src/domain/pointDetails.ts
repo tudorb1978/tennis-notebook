@@ -54,7 +54,7 @@ export function ownUnforcedError(input: PointInput) {
 export function questionsForPoint(input: PointInput, extras = noExtras): RecordingExtras {
   return {
     rallyLength: extras.rallyLength && input.type !== 'ace' && input.type !== 'double-fault'
-      && input.observations?.returnResult !== 'error',
+      && input.observations?.returnResult !== 'error' && input.observations?.returnResult !== 'winner',
     errorDirection: extras.errorDirection && ownUnforcedError(input)
       && !(input.type === 'double-fault' && input.observations?.errorDirection),
   };
@@ -86,6 +86,7 @@ export function summarisePointDetails(points: readonly RecordedPoint[]) {
     if (ending === 'ace') aces[result]++;
     else if (ending === 'double-fault') doubleFaults[result]++;
     else if (observations?.returnResult === 'error') missedReturns[result]++;
+    else if (observations?.returnResult === 'winner') rallies['under-5'][result]++;
     else if (length && length !== 'long' && length !== 'very-long') rallies[length][result]++;
     else unknownRallies[result]++; // Legacy estimates span several current bands.
     allPoints[result]++;

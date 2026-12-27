@@ -55,7 +55,7 @@ export function serveDetails({ observations }: RecordedPoint): string {
     const second = secondServe === 'fault' ? observations.errorDirection : null;
     if (firstServe !== 'unknown') details.push(`First serve ${firstServe}` + (first ? ` (${errorDirections[first].toLowerCase()})` : ''));
     if (secondServe !== 'unknown') details.push(`Second serve ${secondServe}` + (second ? ` (${errorDirections[second].toLowerCase()})` : ''));
-    if (returnResult !== 'unknown' || returnStroke !== 'unknown') {
+    if (returnResult !== 'winner' && (returnResult !== 'unknown' || returnStroke !== 'unknown')) {
       const result = returnResult === 'in' ? ' in' : returnResult === 'error' ? ' missed' : '';
       const stroke = returnStroke === 'unknown' ? '' : ` (${strokeNames[returnStroke].toLowerCase()})`;
       details.push(`Return${result}${stroke}`);

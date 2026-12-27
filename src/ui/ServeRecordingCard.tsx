@@ -27,8 +27,8 @@ export function ServeRecordingCard({ step, names, server, trackFaults, observati
   const faultRecorded = step === 'second-serve';
   const inPlay = { ...playerBadgeColors(c, server), icon: 'check' } as const;
   const firstFault = { icon: 'close', ink: c.sub, backgroundColor: c.card, borderColor: c.line } as const;
-  const ace = shotOutcome(server, 'winner');
-  const doubleFault = shotOutcome(server, 'unforced-error');
+  const ace = shotOutcome('winner');
+  const doubleFault = shotOutcome('unforced-error');
   const stacked = fontScale > 1.25;
   const compact = height < 800;
   const choice = (id: string, label: string, title: string,

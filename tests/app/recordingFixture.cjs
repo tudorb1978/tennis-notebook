@@ -32,6 +32,7 @@ module.exports = function recordingFixture(getPage) {
       if(step==='point-ending')await expect(option).toBeVisible();else await expect(option).toHaveCount(0);
     }
     await expect(getPage().locator('[data-testid^="missed-"]')).toHaveCount(step==='return-result'?9:0);
+    await expect(getPage().locator('[data-testid^="return-winner-"]')).toHaveCount(step==='return-result'?3:0);
     await expect(getPage().locator('[data-testid^="return-in-"]')).toHaveCount(step==='return-result'?3:0);
     if(step!=='point-ending'){
       await expect(getPage().locator('[data-testid^="ending-section-"]')).toHaveCount(0);

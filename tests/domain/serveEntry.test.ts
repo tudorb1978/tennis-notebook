@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { emptyObservations, recordPoint, summarisePoints } from '../../src/domain/points.ts';
-import { answerServeEntry, missedReturnInput, previousServeEntryStep, serveEntryStep, serveInObservations, skipServeEntry, skipToLastShot } from '../../src/domain/serveEntry.ts';
+import { answerServeEntry, returnEndingInput, previousServeEntryStep, serveEntryStep, serveInObservations, skipServeEntry, skipToLastShot } from '../../src/domain/serveEntry.ts';
+import { questionsForPoint } from '../../src/domain/pointDetails.ts';
+import { decidePoint } from '../../src/domain/pointDecision.ts';
 import { createScore } from '../../src/domain/scoring.ts';
 import { presets } from '../../src/domain/presets.ts';
 
@@ -107,13 +109,39 @@ test('Older return drafts resume without awarding a point or repeating the serve
   }
 });
 
+test('One-tap return winners record the receiver’s stroke and keep serve details, even after a server switch', () => {
+  for (const server of [0, 1] as const) {
+    const receiver = server === 0 ? 1 : 0;
+    for (const stroke of ['forehand', 'backhand', 'unknown'] as const) {
+      const obs = { ...emptyObservations(), firstServe: 'fault', secondServe: 'in', returnResult: 'in',
+        returnStroke: 'backhand', ...(server === 0 && { firstFaultDirection: 'long' as const }) } as const;
+      const input = returnEndingInput(obs, server, 'winner', stroke);
+      assert.equal('input' in decidePoint(input, server), true);
+      assert.equal('issue' in decidePoint(input, receiver), true);
+      assert.deepEqual(questionsForPoint(input, { rallyLength: true, errorDirection: true }),
+        { rallyLength: false, errorDirection: false });
+      const { point } = recordPoint(createScore(presets['fast4-single'], 0), { ...input, actualServer: server });
+      assert.deepEqual(point.observations, { ...obs, returnResult: 'winner', returnStroke: stroke });
+      assert.equal(point.winner, receiver);
+      assert.equal(point.ending, 'winner');
+      assert.equal(point.stroke, stroke);
+      const { players, details } = summarisePoints([point]);
+      assert.equal(players[receiver].returnsObserved, 1);
+      assert.equal(players[receiver].returnsIn, 1);
+      assert.equal(players[receiver].byStroke[stroke].winners, 1);
+      assert.equal(details.rallies['under-5'][receiver === 0 ? 'won' : 'lost'], 1);
+      assert.equal(details.recordedRallies, 1);
+    }
+  }
+});
+
 test('Each missed return choice awards the actual server and records only known details', () => {
   const observations = { ...emptyObservations(), firstServe: 'fault', secondServe: 'in', returnResult: 'in', returnStroke: 'backhand' } as const;
   for (const server of [0, 1] as const) {
     const receiver = server === 0 ? 1 : 0;
     for (const ending of ['unforced-error', 'forced-error', 'unknown'] as const) {
       for (const stroke of ['forehand', 'backhand', 'unknown'] as const) {
-        const input = missedReturnInput(observations, server, ending, stroke);
+        const input = returnEndingInput(observations, server, ending, stroke);
         const { point } = recordPoint(createScore(presets['fast4-single'], 0), { ...input, actualServer: server });
         assert.deepEqual(point.observations, { ...observations, returnResult: 'error', returnStroke: stroke });
         assert.equal(point.winner, server);

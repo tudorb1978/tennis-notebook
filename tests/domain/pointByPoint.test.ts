@@ -111,3 +111,22 @@ test('Server changes share the adjustment timeline and do not alter set statisti
   assert.deepEqual(stages[1]?.rows[0], { id: 'd', from: 'Harry', to: 'Stefan', score: '0–0 · 0–0', reason: 'New set' });
   assert.deepEqual(stages.map(stage => stage.stats.players.map(player => player.aces)), [[1, 0], [1, 0]]);
 });
+
+test('A return winner stays distinct from a winner on a later shot with the same stroke', () => {
+  const events = (['winner', 'in'] as const).map((returnResult): MatchEvent => ({
+    id: returnResult, type: 'point', input: {
+      type: 'ending', actor: 1, ending: 'winner', stroke: 'forehand',
+      observations: { ...emptyObservations(), firstServe: 'in', returnStroke: 'forehand', returnResult },
+    },
+  }));
+  const projection = replayMatch(format, 0, events);
+  const [stage] = buildPointByPoint(projection, names);
+  assert.deepEqual(stage?.points.map(point => [point.ending, point.serve]), [
+    ['Harry · Return winner · Forehand', 'Stefan served · First serve in'],
+    ['Harry · Winner · Forehand', 'Stefan served · First serve in · Return in (forehand)'],
+  ]);
+  assert.equal(stage?.stats.players[1].returnsIn, 2);
+  assert.equal(stage?.stats.players[1].byStroke.forehand.winners, 2);
+  assert.equal(stage?.stats.details.rallies['under-5'].lost, 1);
+  assert.equal(stage?.stats.details.unknownRallies.lost, 1);
+});

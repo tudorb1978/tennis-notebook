@@ -86,7 +86,7 @@ export function ServeObservations({ value, ownServe, onChange }: {
       {ownServe && value.secondServe === 'fault' && <Choices compact label="Second serve fault type" value={value.errorDirection ?? 'unknown'} options={faultOptions}
         onChange={errorDirection => onChange({ ...value, firstFaultDirection: value.firstFaultDirection ?? 'unknown', errorDirection })} />}
     </>}
-    <Choices label="Return result" value={value.returnResult} options={[{ value: 'in', label: 'In' }, { value: 'error', label: 'Missed' }, { value: 'unknown', label: 'Not sure' }]} onChange={returnResult => onChange({ ...value, returnResult })} />
+    <Choices label="Return result" value={value.returnResult} options={[{ value: 'in', label: 'In' }, { value: 'winner', label: 'Return winner' }, { value: 'error', label: 'Missed' }, { value: 'unknown', label: 'Not sure' }]} onChange={returnResult => onChange({ ...value, returnResult })} />
     <Choices label="Return stroke" value={value.returnStroke} options={[{ value: 'forehand', label: 'Forehand' }, { value: 'backhand', label: 'Backhand' }, { value: 'unknown', label: 'Not sure' }]} onChange={returnStroke => onChange({ ...value, returnStroke })} />
   </Stack>;
 }
@@ -138,7 +138,7 @@ export function PointNotesEditor({ input, names, busy, errorBlock, onSave }: {
       <T small muted>Choose any that apply. Tap again to clear.</T>
     </View>
     <PointNotesField value={observations.notes} onChange={notes => set('notes', notes)} />
-    <PointDetailChoices questions={{ rallyLength: true, errorDirection: ownUnforcedError(input) }}
+    <PointDetailChoices questions={{ rallyLength: observations.returnResult !== 'winner', errorDirection: ownUnforcedError(input) }}
       observations={observations} busy={busy} onChange={setObservations} />
     <Card style={{ padding: 12, gap: 9 }}>
       <NoteSectionTitle icon="flag" title="Questionable or disputed call" />

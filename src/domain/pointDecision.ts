@@ -1,5 +1,5 @@
 import { ownUnforcedError } from './pointDetails.ts';
-import { doubleFaultObservations, emptyObservations, pointWinner } from './points.ts';
+import { doubleFaultObservations, emptyObservations, pointWinner, returnWinnerIssue } from './points.ts';
 import type { PointInput, PointObservations } from './points.ts';
 import { other } from './scoring.ts';
 import type { Side } from './scoring.ts';
@@ -49,6 +49,8 @@ export function decidePoint(input: PointInput, server: Side): Decision {
     if (input.type === 'double-fault') return { input: { ...input, observations: doubleFaultObservations(obs) } };
   }
   if (obs.secondServe === 'fault') return { issue: 'Two faults mean a double fault. Correct the second serve or choose Double fault.' };
+  const issue = returnWinnerIssue(input, server);
+  if (issue) return { issue, clearReturn: true };
   if (obs.returnResult === 'error') {
     if (pointWinner(input) !== server || (input.type === 'ending' && input.ending === 'winner')) {
       return { issue: 'A missed return gives the server the point and ends the rally.', clearReturn: true };

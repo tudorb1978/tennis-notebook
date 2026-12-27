@@ -14,7 +14,7 @@ export interface PointObservations {
   // A second fault ends the point, so its direction is the existing errorDirection.
   readonly firstFaultDirection?: ErrorDirection | null;
   readonly returnStroke: 'forehand' | 'backhand' | 'other' | 'unknown';
-  readonly returnResult: 'in' | 'error' | 'unknown';
+  readonly returnResult: 'in' | 'winner' | 'error' | 'unknown';
   readonly longRally: boolean;
   readonly questionableCall: boolean;
   readonly disputed: boolean;
@@ -63,10 +63,21 @@ export interface RecordedPoint {
   readonly observations?: PointObservations;
 }
 
+export function returnWinnerIssue(input: PointInput, server: Side) {
+  const obs = input.observations;
+  if (obs?.returnResult !== 'winner') return;
+  if (input.type !== 'ending' || input.ending !== 'winner' || input.actor !== other(server)) {
+    return 'A return winner awards the point to the receiver. Check the return result.';
+  }
+  if (input.stroke !== obs.returnStroke || obs.returnStroke === 'other') {
+    return 'The winning shot must match the return stroke.';
+  }
+}
+
 export function validateObservations(obs: PointObservations) {
   if (!obs || typeof obs !== 'object' || Array.isArray(obs)) throw new Error('Invalid point observations.');
   if (!['in', 'fault', 'unknown'].includes(obs.firstServe) || !['in', 'fault', 'unknown'].includes(obs.secondServe)) throw new Error('Invalid serve observation.');
-  if (!['forehand', 'backhand', 'other', 'unknown'].includes(obs.returnStroke) || !['in', 'error', 'unknown'].includes(obs.returnResult)) throw new Error('Invalid return observation.');
+  if (!['forehand', 'backhand', 'other', 'unknown'].includes(obs.returnStroke) || !['in', 'winner', 'error', 'unknown'].includes(obs.returnResult)) throw new Error('Invalid return observation.');
   if (obs.firstServe === 'in' && obs.secondServe !== 'unknown') throw new Error('A first serve in cannot also have a second serve.');
   if (obs.secondServe !== 'unknown' && obs.firstServe !== 'fault') throw new Error('Record the first-serve fault before the second serve.');
   if (obs.callBy !== null && obs.callBy !== 0 && obs.callBy !== 1 && !['official', 'unknown'].includes(obs.callBy)) throw new Error('Invalid call attribution.');
@@ -100,6 +111,8 @@ export function recordPoint(score: MatchScore, input: PointInput): { score: Matc
   if (score.status !== 'in-progress' || !score.current) throw new Error('The match is not in progress.');
   validatePointShape(input);
   const server = input.actualServer ?? score.current.server;
+  const issue = returnWinnerIssue(input, server);
+  if (issue) throw new Error(issue);
   const winner = pointWinner(input);
   let point: Omit<RecordedPoint, 'context' | 'servedOutOfTurn' | 'stakes'>;
   if (input.type === 'winner-only') {
@@ -172,7 +185,10 @@ export function summarisePoints(points: readonly RecordedPoint[]): {
     const obs = point.observations;
     if (obs?.firstServe && obs.firstServe !== 'unknown') { serve.firstServesObserved++; if (obs.firstServe === 'in') serve.firstServesIn++; }
     if (obs?.secondServe && obs.secondServe !== 'unknown') { serve.secondServesObserved++; if (obs.secondServe === 'in') serve.secondServesIn++; }
-    if (obs?.returnResult && obs.returnResult !== 'unknown') { receiver.returnsObserved++; if (obs.returnResult === 'in') receiver.returnsIn++; }
+    if (obs && obs.returnResult !== 'unknown') {
+      receiver.returnsObserved++;
+      if (obs.returnResult === 'in' || obs.returnResult === 'winner') receiver.returnsIn++;
+    }
     if (point.ending === 'unknown' || point.actor === null || point.stroke === null) continue;
     coverage.endings++;
     if (point.stroke !== 'unknown') coverage.strokes++;

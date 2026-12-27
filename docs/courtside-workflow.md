@@ -20,7 +20,7 @@ Remember useful defaults and offer a rematch shortcut that copies relevant setup
 
 In either last-shot mode, **Ask after the point** offers two optional checkboxes. Both start off for a new event. Adding another match to an event carries forward the last match’s choices. During play, open **Recording** to change them and tap **Save settings**.
 
-- **Rally length** uses five estimated shot counts. Short is 1–4, normal is 5–10, long is 11–15, very long is 16–20 and extremely long is 21 or more. The prompt skips aces, double faults and missed returns.
+- **Rally length** uses five estimated shot counts. Short is 1–4, normal is 5–10, long is 11–15, very long is 16–20 and extremely long is 21 or more. The prompt skips aces, double faults, missed returns and return winners. A return winner is a two-shot point and counts as short.
 - **Unforced error type** records long, wide or in the net for your player only, including unforced missed returns and double faults. Choose **Unknown** if you saw the error but missed where the ball went.
 
 When both questions apply, unforced error type comes first. Tick **Don’t ask again this match** under either question before saving to skip it on future points. You can still answer it for this point. Back cancels the change. To bring the question back, open **Recording**, tick it under **Ask after the point** and save. Skips do not carry over to the next match at the event.
@@ -37,9 +37,9 @@ Allow the observer to change depth during a match. Previously unrecorded informa
 
 Keep the score, current server, and player names visible. Distinguish the official point outcome from the observer's description of the rally.
 
-In Score mode, tap the player who won. In Score & last shot mode, find the player who hit the last shot. Tap Forehand or Backhand on the Winner, Unforced error or Forced error row. This saves the point and awards it to the hitter for a winner or to the other player for an error.
+In Score mode, tap the player who won. In Score & last shot mode, find the player who hit the last shot. Tap Forehand or Backhand on the Unforced error, Winner or Forced error row. This saves the point and awards it to the hitter for a winner or to the other player for an error.
 
-The cards follow scoreboard order. Lime and blue identify players. The bolt, circled cross and shield identify a winner, unforced error and forced error respectively. Button colours reflect the result for the tracked player. A green winner, red unforced error and amber forced error appear on their card. The opponent's winner is coral, an unforced error is light green and a forced error is teal.
+The cards follow scoreboard order. Lime and blue identify players. Both players share the same row order and colours. Unforced errors use a red cross, winners a green bolt and forced errors an amber shield.
 
 Each row has a three-dot menu for Volley, Overhead, Other and I'm not sure. The last choice preserves the ending and leaves the stroke unknown. Other identifies a stroke outside the list. Serve is available for the server's winner or unforced error when no serve or return observation has been entered. It records an ace or double fault respectively. The menu survives a restart. Close or Android Back dismisses it without scoring or losing serve and return details.
 
@@ -51,9 +51,11 @@ Enable **Serve fault type** in match setup or **Recording** to see **Long**, **W
 
 The **Serve faults by type** table appears once a fault has been tracked. The first and second serve percentages each use all of your player’s faults on that attempt, including unknown directions. The overall percentages use both attempts together. A double fault contributes one fault to each row.
 
-**In** opens the return choices. **Forehand in**, **Backhand in** and **In, stroke unknown** each record a successful return and open the last shot cards. **Not sure about the return** leaves the result and stroke unknown. Serves and returns in play use the player's colour. Aces use the winner bolt and double faults use the unforced-error cross. Missed returns follow the same colours and icons as rally errors. An outlined button means the stroke is unknown. First faults and unclassified misses stay neutral. Place the current question first. Below it, show compact rows for the recorded serve and return. Tap a completed step in the progress bar or the pencil on a summary row to revisit that question. Changing the return keeps the serve. Changing the serve prompts for the return again. Clear these references when the next point begins.
+**In** opens the return choices. In **Rally continues**, tap Forehand, Backhand or Not sure to record a successful return and open the last shot cards. **Not sure about the return** leaves both the result and stroke unknown. Serves and returns in play use the player's colour. Aces use the winner bolt and double faults use the unforced-error cross.
 
-**Not sure** on either serve advances to the return result while keeping the unobserved serve unknown. **Skip to last shot** skips both the serve and return questions. Both shortcuts preserve a first fault already entered. The return screen groups successful and missed returns in separate cards. Under **Missed return**, tap Forehand, Backhand or Unknown stroke in the Unforced error, Forced error or Not sure which error row. This single tap awards the point to the server and saves the chosen details. The last row counts a missed return without assigning a forced or unforced error. Android Back revisits the preceding question without saving a point. Save the current question alongside observations so explicit unknown answers survive a restart.
+Under **Point ends on return**, choose the stroke on the Unforced error, Return winner or Forced error row. The final row records a miss when the type of error is unclear. The outlined **Not sure** button in any row leaves the stroke unknown. A return winner awards the receiver the point and records a successful return and a winner on that stroke. All misses award the server the point.
+
+**Not sure** on either serve advances to the return result while keeping the unobserved serve unknown. **Skip to last shot** skips both the serve and return questions. Both shortcuts preserve a first fault already entered. Tap a completed step in the progress bar or the pencil on a summary row to revisit that question. Changing the return keeps the serve. Changing the serve prompts for the return again. Android Back revisits the preceding question without saving a point. Save the current question alongside observations so explicit unknown answers survive a restart.
 
 Support both entering serve details as play happens and filling them in after the rally. Save partial observations so an interruption does not erase work. Keep the next point ready after completion and provide clear save feedback.
 

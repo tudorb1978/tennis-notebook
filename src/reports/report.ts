@@ -32,9 +32,12 @@ export function pointScoreBefore({ context }: RecordedPoint, compact = false): s
   const pointLabel = context.phase === 'set-tie-break' ? 'Tie-break' : 'Points';
   return `Before point · Set ${context.stage + 1} · Games ${games} · ${pointLabel} ${points}`;
 }
+export function pointEndingName(point: RecordedPoint) {
+  return point.observations?.returnResult === 'winner' ? 'Return winner' : endingNames[point.ending];
+}
 export function pointEndingLabel(point: RecordedPoint, names: readonly [string, string]): string {
   if (point.actor === null) return 'Ending not recorded';
-  return [names[point.actor], endingNames[point.ending], point.stroke ? strokeNames[point.stroke] : ''].filter(Boolean).join(' · ');
+  return [names[point.actor], pointEndingName(point), point.stroke ? strokeNames[point.stroke] : ''].filter(Boolean).join(' · ');
 }
 export interface ResultPart { score: string; setTieBreak: string }
 export function setTieBreakLabel(result: StageResult): string {

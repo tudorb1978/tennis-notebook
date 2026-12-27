@@ -20,7 +20,8 @@ export function ServeReturnSummary({ observations: obs, names, server, showRetur
   const serve = obs.firstServe === 'in' ? 'First serve in'
     : obs.firstServe === 'fault' ? fault + (obs.secondServe === 'unknown' ? ' · Second serve unknown' : ' · Second serve in')
     : 'Serve unknown';
-  const result = obs.returnResult === 'unknown' ? 'Return unknown' : obs.returnResult === 'in' ? 'Return in' : 'Return missed';
+  const result = obs.returnResult === 'unknown' ? 'Return unknown' : obs.returnResult === 'in' ? 'Return in'
+    : obs.returnResult === 'winner' ? 'Return winner' : 'Return missed';
   const stroke = obs.returnStroke === 'unknown' ? '' : ' · ' + strokeNames[obs.returnStroke];
   function row(side: Side, title: 'Serve' | 'Return', detail: string) {
     const { ink, backgroundColor } = playerBadgeColors(c, side);

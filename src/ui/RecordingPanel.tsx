@@ -7,7 +7,7 @@ import type { ServerCheck } from '../domain/serviceOrder.ts';
 import { other } from '../domain/scoring.ts';
 import type { Side } from '../domain/scoring.ts';
 import { serveEntryStep } from '../domain/serveEntry.ts';
-import { endingNames, strokeNames } from '../reports/report.ts';
+import { pointEndingName, strokeNames } from '../reports/report.ts';
 import { Button, Card, Eyebrow, Heading, playerBadgeColors, Row, Stack, T, useLayout, useTheme } from './kit.tsx';
 import { modeOptions } from './forms.tsx';
 import { ReturnRecordingCard } from './ReturnRecordingCard.tsx';
@@ -156,7 +156,7 @@ function PreviousPoint({ state }: { state: Pick<NotebookController, 'record' | '
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <T small bold>Previous point · {record.players[last.point.winner].name}</T>
-        <T small muted>{unclassifiedMiss ? 'Missed return' : endingNames[last.point.ending]}{stroke ? ` · ${strokeNames[stroke]}` : ''}</T>
+        <T small muted>{unclassifiedMiss ? 'Missed return' : pointEndingName(last.point)}{stroke ? ` · ${strokeNames[stroke]}` : ''}</T>
         {actor !== null && actor !== last.point.winner && <T small muted>By {record.players[actor].name}</T>}
       </View>
       <Button compact icon="note" label={noted ? 'Edit notes' : 'Add notes'}
@@ -176,7 +176,7 @@ function PreviousPoint({ state }: { state: Pick<NotebookController, 'record' | '
 
 type RecordingState = Pick<NotebookController,
   'record' | 'projection' | 'busy' | 'canRecord' | 'serverCheck' | 'confirmServer' | 'pointServer' | 'openPointPanel' | 'resumeMatch' |
-  'selectPointDetail' | 'recordShot' | 'recordMissedReturn' | 'setGuideOpen' | 'stepBack' | 'skipToLastShot' | 'revisitService' |
+  'selectPointDetail' | 'recordShot' | 'recordReturnEnding' | 'setGuideOpen' | 'stepBack' | 'skipToLastShot' | 'revisitService' |
   'saveDraft' | 'saveServiceEnding' | 'skipServiceDetail' | 'choosePointWinner' |
   'openPanel'>;
 
@@ -223,7 +223,7 @@ export function RecordingPanel({ state }: { state: RecordingState }) {
       busy={busy} onShot={recordShot} onMore={(actor, ending) => void selectPointDetail({ actor, ending })} />)}
     {serviceQuestion && pointServer !== undefined && (serviceStep === 'return-result' ? <ReturnRecordingCard
       receiver={other(pointServer)} name={names[other(pointServer)]} busy={busy}
-      onHelp={() => setGuideOpen(true)} onMiss={state.recordMissedReturn}
+      onHelp={() => setGuideOpen(true)} onEnding={state.recordReturnEnding}
       onIn={returnStroke => void saveDraft({ ...obs, returnResult: 'in', returnStroke })}
       onSkip={() => void skipServiceDetail()}
     /> : <ServeRecordingCard

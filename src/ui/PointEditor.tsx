@@ -5,13 +5,14 @@ import type { EditImpact } from '../domain/history.ts';
 import { canChooseServe, decidePoint, finalHitter } from '../domain/pointDecision.ts';
 import type { ShotEnding } from '../domain/pointDecision.ts';
 import { clearReturn, doubleFaultObservations, emptyObservations, pointWinner, strokes } from '../domain/points.ts';
-import type { PointInput, RecordedPoint, Stroke } from '../domain/points.ts';
+import type { PointInput, PointObservations, RecordedPoint, Stroke } from '../domain/points.ts';
 import { other, pointLabels } from '../domain/scoring.ts';
 import type { MatchScore, Side } from '../domain/scoring.ts';
 import { endingNames, resultLabel, strokeNames } from '../reports/report.ts';
 import type { MatchRecord } from '../storage/model.ts';
 import { Button, Card, Choices, Heading, Notice, Row, Stack, T } from './kit.tsx';
 import { ServeObservations } from './ObservationForm.tsx';
+import { outcomeOrder } from './shotOutcome.ts';
 import { OutcomeHelpButton } from './OutcomeGuide.tsx';
 
 function scoreSummary(score: MatchScore) {
@@ -63,13 +64,27 @@ export function PointEditor({ record, input, server, busy, onSave, onOutcomeHelp
 
   const changeType = (next: PointInput['type']) => {
     setError('');
-    if (type === 'double-fault' && next !== type && observations.secondServe === 'fault') {
+    if (observations.returnResult === 'winner' && next === 'winner-only') {
+      setObservations({ ...observations, returnResult: 'in' });
+    } else if (type === 'double-fault' && next !== type && observations.secondServe === 'fault') {
       setObservations({ ...observations, secondServe: 'unknown', errorDirection: null });
     } else if (next === 'double-fault' && type !== next) {
       setObservations({ ...observations, errorDirection: null });
     }
     if (next === 'ace' || next === 'double-fault') setWinner(next === 'ace' ? actualServer : other(actualServer));
     setType(next);
+  };
+  // A return winner is both the return and the last shot, even when edited later.
+  const changeObservations = (value: PointObservations) => {
+    setError('');
+    if (value.returnResult === 'winner' && (observations.returnResult !== 'winner' || value.returnStroke !== observations.returnStroke)) {
+      setType('ending');
+      setEnding('winner');
+      setWinner(other(actualServer));
+      const returnStroke = value.returnStroke === 'other' ? 'unknown' : value.returnStroke;
+      setStroke(returnStroke);
+      setObservations({ ...value, returnStroke, rallyLength: null, longRally: false, errorDirection: null });
+    } else setObservations(value);
   };
   const save = () => {
     let next: PointInput;
@@ -133,12 +148,19 @@ export function PointEditor({ record, input, server, busy, onSave, onOutcomeHelp
           onChange={side => { setError(''); setWinner(side); }} disabled={busy} />}
       {type === 'ending' && <>
         <Choices<ShotEnding> label="Ending" value={ending}
-          options={(['winner', 'unforced-error', 'forced-error'] as const).map(v => ({ value: v, label: endingNames[v] }))}
+          options={outcomeOrder.map(v => ({ value: v, label: endingNames[v] }))}
           onChange={value => { setError(''); setEnding(value); }} disabled={busy} />
         <T bold>Played by {record.players[actor].name}</T>
         <Choices<Stroke | ''> label="Stroke" value={stroke === 'serve' && !allowServe ? '' : stroke}
           options={strokes.filter(v => v !== 'serve' || allowServe).map(v => ({ value: v, label: strokeNames[v] }))}
-          onChange={value => { setError(''); setStroke(value); }} disabled={busy} />
+          onChange={value => {
+            setError('');
+            setStroke(value);
+            if (observations.returnResult === 'winner') {
+              setObservations(value === 'forehand' || value === 'backhand' || value === 'unknown'
+                ? { ...observations, returnStroke: value } : { ...observations, returnResult: 'in' });
+            }
+          }} disabled={busy} />
       </>}
     </Card>
     <Card>
@@ -151,7 +173,7 @@ export function PointEditor({ record, input, server, busy, onSave, onOutcomeHelp
         if (service) setWinner(type === 'ace' ? side : other(side));
       }} />
       <ServeObservations value={observations} ownServe={actualServer === 0}
-        onChange={value => { setError(''); setObservations(value); }} />
+        onChange={changeObservations} />
       {type === 'double-fault' && observations.secondServe !== 'fault' &&
         <Button disabled={busy} onPress={() => { setError(''); setObservations(doubleFaultObservations(observations)); }}>Replace serve and return with two faults</Button>}
       {(observations.returnResult !== 'unknown' || observations.returnStroke !== 'unknown') &&

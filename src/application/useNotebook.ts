@@ -7,8 +7,8 @@ import { canChooseServe, decidePoint } from '../domain/pointDecision.ts';
 import { clearReturn, pointWinner } from '../domain/points.ts';
 import type { PointInput, PointObservations, Stroke } from '../domain/points.ts';
 import { activeProjection, matchSummary } from '../storage/validateHistory.ts';
-import { missedReturnInput, serveEntryStep } from '../domain/serveEntry.ts';
-import type { ReturnError, ReturnStroke, ServiceEnding } from '../domain/serveEntry.ts';
+import { returnEndingInput, serveEntryStep } from '../domain/serveEntry.ts';
+import type { ReturnEnding, ReturnStroke, ServiceEnding } from '../domain/serveEntry.ts';
 import { other } from '../domain/scoring.ts';
 import type { LifecycleAction, ScoreCorrection, Side } from '../domain/scoring.ts';
 import { encodeBackup } from '../storage/backup.ts';
@@ -478,8 +478,8 @@ export function useNotebook(dependencies: NotebookDependencies) {
   const choosePointWinner = (winner: Side) => {
     if (record) return savePoint({ type: 'winner-only', winner, observations: record.draft.observations });
   };
-  const recordMissedReturn = (ending: ReturnError, stroke: ReturnStroke) => {
-    if (record && pointServer !== undefined) return savePoint(missedReturnInput(record.draft.observations, pointServer, ending, stroke));
+  const recordReturnEnding = (ending: ReturnEnding, stroke: ReturnStroke) => {
+    if (record && pointServer !== undefined) return savePoint(returnEndingInput(record.draft.observations, pointServer, ending, stroke));
   };
 
   return {
@@ -491,7 +491,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
     dismissSavedPoint, home, openMatch, closePanel, handleBack, togglePointServer,
     showSetup, showPlayerReport, saveSetup, startMatch, exportBackup, exportPart, exportRecovery, recheckLibrary, restore, renamePlayer, deletePlayer,
     openPointPanel, openMatchNotes, saveSelectedPoint, saveWithoutReturn, selectPointDetail, stroke, saveServiceEnding,
-    saveDraft, recordMissedReturn, skipServiceDetail, skipToLastShot, revisitService, stepBack, showUndo, undo,
+    saveDraft, recordReturnEnding, skipServiceDetail, skipToLastShot, revisitService, stepBack, showUndo, undo,
     pauseMatch: () => addLifecycle({ type: 'suspend' }), resumeMatch: () => addLifecycle({ type: 'resume' }),
     reloadSavedRecords, retrySave, showMatchDetails, saveMatchDetails, deleteMatch, saveMatchNotes,
     changeRecordingMode, finishDetails, correctScore, finishMatch, deleteSelectedPoint, importBackup,

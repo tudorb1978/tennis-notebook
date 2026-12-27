@@ -1,3 +1,4 @@
+import type { ShotEnding } from './pointDecision.ts';
 import { clearReturn } from './points.ts';
 import type { PointInput, PointObservations } from './points.ts';
 import { other } from './scoring.ts';
@@ -19,8 +20,8 @@ export function serveEntryStep(draft: EntryDraft): ServeEntryStep {
   const obs = draft.observations;
   // Honour Back before interpreting any observations left by an earlier answer.
   if (draft.serveStep === 'first-serve' || draft.serveStep === 'second-serve' || draft.serveStep === 'return-result') return draft.serveStep;
-  // A miss awaiting classification in an older draft needs the combined choices.
-  if (obs.returnResult === 'error') return 'return-result';
+  // A point-ending return cannot lead to another shot, even in a restored draft.
+  if (obs.returnResult === 'error' || obs.returnResult === 'winner') return 'return-result';
   if (draft.serveStep === 'point-ending' || draft.serveStep === 'return-stroke') return 'point-ending';
   if (obs.returnResult !== 'unknown' || obs.returnStroke !== 'unknown') return 'point-ending';
   if (obs.firstServe === 'in' || obs.secondServe === 'in') return 'return-result';
@@ -86,13 +87,12 @@ export function previousServeEntryStep(draft: EntryDraft): ServeEntryStep {
   }
 }
 
-export type ReturnError = 'unforced-error' | 'forced-error' | 'unknown';
+export type ReturnEnding = ShotEnding | 'unknown';
 export type ReturnStroke = Exclude<PointObservations['returnStroke'], 'other'>;
 
-// The missed return is also the last shot. Save the two facts in one point,
-// even when the observer saw the stroke but cannot classify the error.
-export function missedReturnInput(obs: PointObservations, server: Side, ending: ReturnError, stroke: ReturnStroke): PointInput {
-  const observations: PointObservations = { ...obs, returnResult: 'error', returnStroke: stroke };
+// The return is the last shot. An unknown error still awards the server the point.
+export function returnEndingInput(obs: PointObservations, server: Side, ending: ReturnEnding, stroke: ReturnStroke): PointInput {
+  const observations: PointObservations = { ...obs, returnResult: ending === 'winner' ? 'winner' : 'error', returnStroke: stroke };
   return ending === 'unknown'
     ? { type: 'winner-only', winner: server, observations }
     : { type: 'ending', actor: other(server), ending, stroke, observations };
