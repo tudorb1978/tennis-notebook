@@ -67,7 +67,7 @@ function shareOfTotal(count: number, total: number) {
 }
 
 export function pointDetailTables(stats: PointDetailStats, section: 'serve' | 'other' | 'all' = 'all') {
-  const tables: { title: string; detail: string; label: string; columns: string[]; rows: (string | number)[][]; footerRows: number }[] = [];
+  const tables: { title: string; detail: string; label: string; columns: string[]; rows: (string | number)[][]; footerRows: number; footnote?: string }[] = [];
   const typeCounts = ({ long, wide, net, unknown }: PointDetailStats['errors']) => [long, wide, net, unknown];
   if (section !== 'other' && stats.serveFaults) {
     const first = typeCounts(stats.serveFaults.first);
@@ -97,13 +97,12 @@ export function pointDetailTables(stats: PointDetailStats, section: 'serve' | 'o
       title: 'Points by rally length', label: 'Category', columns: ['Won', 'Lost', 'Win %', 'Total', 'Share'],
       detail: `${stats.recordedRallies} of ${stats.totalPoints} points classified. Share includes all points.`,
       rows: [
-        rallyRow('Aces', stats.aces),
-        rallyRow('Double faults', stats.doubleFaults),
-        rallyRow('Missed returns', stats.missedReturns),
+        rallyRow('Serve & return (1–2)*', stats.serveAndReturn),
         ...rallyBands.map(({ key, title, range }) => rallyRow(`${title} (${range})`, stats.rallies[key])),
         rallyRow('Unknown rally length', stats.unknownRallies),
         rallyRow('Total', stats.allPoints),
       ], footerRows: 1,
+      footnote: '* Includes aces, double faults, missed returns and return winners.',
     });
   }
   if (stats.ownErrors) {

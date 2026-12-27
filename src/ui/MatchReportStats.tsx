@@ -99,6 +99,7 @@ export function PointDetailTables({ name, details, section }: {
         </View>;
       })}
     </View>
+    {table.footnote && <T small muted>{table.footnote}</T>}
   </View>)}</>;
 }
 

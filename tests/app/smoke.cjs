@@ -601,8 +601,8 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     await expect(page.getByLabel('Long (11–15), Won: 0',{exact:true})).toBeVisible();
     // The edited point still has its length note, but its missed return takes precedence in the table.
     await expect(page.getByLabel('Very long (16–20), Lost: 0',{exact:true})).toBeVisible();
-    await expect(page.getByLabel('Missed returns, Lost: 2',{exact:true})).toBeVisible();
-    await expect(page.getByLabel('Double faults, Won: 1',{exact:true})).toBeVisible();
+    await expect(page.getByLabel('Serve & return (1–2)*, Lost: 5',{exact:true})).toBeVisible();
+    await expect(page.getByLabel('Serve & return (1–2)*, Won: 1',{exact:true})).toBeVisible();
     await expect(page.getByText('Looks tired · Alex 1 · Jamie 0',{exact:true})).toBeVisible();
     await expect(page.getByText('Great effort · Alex 1 · Jamie 0',{exact:true})).toBeVisible();
     await expect(page.getByText('Uses calming techniques · Alex 0 · Jamie 1',{exact:true})).toBeVisible();

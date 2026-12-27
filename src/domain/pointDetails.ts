@@ -1,8 +1,8 @@
-import type { PointInput, RecordedPoint, Stroke } from './points.ts';
+import type { PointInput, PointObservations, RecordedPoint, Stroke } from './points.ts';
 
 // Range keys keep old "long" (>15) and "very-long" (>25) observations unambiguous.
 export const rallyBands = [
-  { key: 'under-5', title: 'Short', range: '1–4' },
+  { key: 'under-5', title: 'Short', range: '3–4' },
   { key: '5-10', title: 'Normal', range: '5–10' },
   { key: '11-15', title: 'Long', range: '11–15' },
   { key: '16-20', title: 'Very long', range: '16–20' },
@@ -51,10 +51,13 @@ export function ownUnforcedError(input: PointInput) {
     (input.type === 'double-fault' || (input.type === 'ending' && input.ending === 'unforced-error'));
 }
 
+function endsOnServeOrReturn(ending: PointInput['type'] | RecordedPoint['ending'], returnResult?: PointObservations['returnResult']) {
+  return ending === 'ace' || ending === 'double-fault' || returnResult === 'error' || returnResult === 'winner';
+}
+
 export function questionsForPoint(input: PointInput, extras = noExtras): RecordingExtras {
   return {
-    rallyLength: extras.rallyLength && input.type !== 'ace' && input.type !== 'double-fault'
-      && input.observations?.returnResult !== 'error' && input.observations?.returnResult !== 'winner',
+    rallyLength: extras.rallyLength && !endsOnServeOrReturn(input.type, input.observations?.returnResult),
     errorDirection: extras.errorDirection && ownUnforcedError(input)
       && !(input.type === 'double-fault' && input.observations?.errorDirection),
   };
@@ -62,9 +65,7 @@ export function questionsForPoint(input: PointInput, extras = noExtras): Recordi
 
 export function summarisePointDetails(points: readonly RecordedPoint[]) {
   const rallies = Object.fromEntries(rallyBands.map(({ key }) => [key, { won: 0, lost: 0 }])) as Record<RallyBand, { won: number; lost: number }>;
-  const aces = { won: 0, lost: 0 };
-  const doubleFaults = { won: 0, lost: 0 };
-  const missedReturns = { won: 0, lost: 0 };
+  const serveAndReturn = { won: 0, lost: 0 };
   const unknownRallies = { won: 0, lost: 0 };
   const allPoints = { won: 0, lost: 0 };
   const emptyErrors = (): Record<ErrorDirection, number> => ({ long: 0, wide: 0, net: 0, unknown: 0 });
@@ -83,10 +84,7 @@ export function summarisePointDetails(points: readonly RecordedPoint[]) {
     const length = observations?.rallyLength;
     const result = winner === 0 ? 'won' : 'lost';
     // A known serve or return ending takes precedence over an estimate left on an edited point.
-    if (ending === 'ace') aces[result]++;
-    else if (ending === 'double-fault') doubleFaults[result]++;
-    else if (observations?.returnResult === 'error') missedReturns[result]++;
-    else if (observations?.returnResult === 'winner') rallies['under-5'][result]++;
+    if (endsOnServeOrReturn(ending, observations?.returnResult)) serveAndReturn[result]++;
     else if (length && length !== 'long' && length !== 'very-long') rallies[length][result]++;
     else unknownRallies[result]++; // Legacy estimates span several current bands.
     allPoints[result]++;
@@ -101,7 +99,7 @@ export function summarisePointDetails(points: readonly RecordedPoint[]) {
   }
   const recordedErrors = ownErrors - errors.unknown;
   const recordedRallies = points.length - unknownRallies.won - unknownRallies.lost;
-  return { aces, doubleFaults, missedReturns, rallies, unknownRallies, allPoints, recordedRallies, totalPoints: points.length,
+  return { serveAndReturn, rallies, unknownRallies, allPoints, recordedRallies, totalPoints: points.length,
     errors, byStroke, ownErrors, recordedErrors,
     serveFaults: trackedFaults ? faults : null };
 }

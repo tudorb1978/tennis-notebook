@@ -128,6 +128,6 @@ test('A return winner stays distinct from a winner on a later shot with the same
   assert.equal(stage?.stats.players[1].returnsIn, 2);
   assert.equal(stage?.stats.players[1].returnWinners, 1);
   assert.equal(stage?.stats.players[1].byStroke.forehand.winners, 2);
-  assert.equal(stage?.stats.details.rallies['under-5'].lost, 1);
+  assert.equal(stage?.stats.details.serveAndReturn.lost, 1);
   assert.equal(stage?.stats.details.unknownRallies.lost, 1);
 });

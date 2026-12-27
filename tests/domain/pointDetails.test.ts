@@ -49,9 +49,8 @@ test('Rally shares include every point, with blanks and legacy estimates in the 
   assert.equal(details.totalPoints, 8);
   assert.equal(details.recordedRallies, 5);
   assert.deepEqual(pointDetailTables(details)[0]?.rows, [
-    ['Aces', 0, 0, '—', 0, '0%'],
-    ['Double faults', 0, 0, '—', 0, '0%'], ['Missed returns', 0, 0, '—', 0, '0%'],
-    ['Short (1–4)', 1, 0, '100%', 1, '12.5%'], ['Normal (5–10)', 0, 1, '0%', 1, '12.5%'],
+    ['Serve & return (1–2)*', 0, 0, '—', 0, '0%'],
+    ['Short (3–4)', 1, 0, '100%', 1, '12.5%'], ['Normal (5–10)', 0, 1, '0%', 1, '12.5%'],
     ['Long (11–15)', 1, 0, '100%', 1, '12.5%'], ['Very long (16–20)', 0, 1, '0%', 1, '12.5%'],
     ['Extremely long (21+)', 1, 0, '100%', 1, '12.5%'],
     ['Unknown rally length', 1, 2, '33%', 3, '37.5%'],
@@ -64,13 +63,13 @@ test('Empty rally bands and the unknown row show zero share and no win rate when
     type: 'winner-only', winner: 1, observations: { ...emptyObservations(), rallyLength: '5-10' },
   }).point;
   const rows = pointDetailTables(summarisePoints([point]).details)[0]!.rows;
-  assert.deepEqual(rows.find(row => row[0] === 'Short (1–4)'), ['Short (1–4)', 0, 0, '—', 0, '0%']);
+  assert.deepEqual(rows.find(row => row[0] === 'Short (3–4)'), ['Short (3–4)', 0, 0, '—', 0, '0%']);
   assert.deepEqual(rows.at(-2), ['Unknown rally length', 0, 0, '—', 0, '0%']);
   assert.deepEqual(rows.at(-1), ['Total', 0, 1, '0%', 1, '100%']);
   assert.deepEqual(pointDetailTables(summarisePoints([]).details), []);
 });
 
-test('Aces, double faults and missed returns count once from the tracked player’s perspective without requiring estimates', () => {
+test('Serve and return endings count once from the tracked player’s perspective without requiring estimates', () => {
   const score = createScore(format, 0);
   const missed = { ...emptyObservations(), returnResult: 'error' } as const;
   const inputs: PointInput[] = [
@@ -81,19 +80,19 @@ test('Aces, double faults and missed returns count once from the tracked player�
     { type: 'winner-only', winner: 0, observations: missed },
     { ...miss, actualServer: 1, observations: { ...missed, rallyLength: 'under-5' } },
     { ...miss, actor: 1, ending: 'forced-error', observations: missed },
+    { type: 'ending', actor: 1, ending: 'winner', stroke: 'forehand',
+      observations: { ...emptyObservations(), returnResult: 'winner', returnStroke: 'forehand', rallyLength: 'under-5' } },
     { type: 'winner-only', winner: 1 },
   ];
   const { details } = summarisePoints(inputs.map(input => recordPoint(score, input).point));
   const rows = pointDetailTables(details)[0]!.rows;
-  assert.equal(details.recordedRallies, 7);
-  assert.deepEqual(rows.slice(0, 4), [
-    ['Aces', 1, 1, '50%', 2, '25%'],
-    ['Double faults', 1, 1, '50%', 2, '25%'],
-    ['Missed returns', 2, 1, '67%', 3, '37.5%'],
-    ['Short (1–4)', 0, 0, '—', 0, '0%'],
+  assert.equal(details.recordedRallies, 8);
+  assert.deepEqual(rows.slice(0, 2), [
+    ['Serve & return (1–2)*', 4, 4, '50%', 8, '88.9%'],
+    ['Short (3–4)', 0, 0, '—', 0, '0%'],
   ]);
-  assert.deepEqual(rows.at(-2), ['Unknown rally length', 0, 1, '0%', 1, '12.5%']);
-  assert.deepEqual(rows.at(-1), ['Total', 4, 4, '50%', 8, '100%']);
+  assert.deepEqual(rows.at(-2), ['Unknown rally length', 0, 1, '0%', 1, '11.1%']);
+  assert.deepEqual(rows.at(-1), ['Total', 4, 5, '44%', 9, '100%']);
 });
 
 test('Stroke shares include all of the tracked player’s unforced errors, including double faults and missing directions', () => {

@@ -131,7 +131,7 @@ test('One-tap return winners record the receiver’s stroke and keep serve detai
       assert.equal(players[receiver].returnWinners, 1);
       assert.equal(players[server].returnWinners, 0);
       assert.equal(players[receiver].byStroke[stroke].winners, 1);
-      assert.equal(details.rallies['under-5'][receiver === 0 ? 'won' : 'lost'], 1);
+      assert.equal(details.serveAndReturn[receiver === 0 ? 'won' : 'lost'], 1);
       assert.equal(details.recordedRallies, 1);
     }
   }

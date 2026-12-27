@@ -252,9 +252,10 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
     y -= 13;
   }
   function groupedTable(heading: string, firstColumn: string, names: readonly string[], columns: readonly string[],
-    rows: readonly (readonly (string | number)[])[], options: { bands?: readonly string[]; detail?: string; footerRows?: number } = {}) {
+    rows: readonly (readonly (string | number)[])[], options: { bands?: readonly string[]; detail?: string; footerRows?: number; footnote?: string } = {}) {
     const title = layout([heading, 'heading', 5]);
     const caption = options.detail ? layout([options.detail, 'caption', 7]) : null;
+    const footnote = options.footnote ? layout([options.footnote, 'caption', 0]) : null;
     const labelWidth = 113;
     const playerWidth = (contentWidth - labelWidth) / names.length;
     const numberWidth = playerWidth / columns.length;
@@ -268,13 +269,17 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
     const body = rows.map((row, index) => tableRow(row, widths,
       index >= rows.length - (options.footerRows ?? 0) ? 'total' : index % 2 ? 'stripe' : 'plain', 6));
     const tableHeight = [header, labels, ...body].reduce((sum, row) => sum + row.height, bandRow?.height ?? 0);
-    ensure(title.height + (caption?.height ?? 0) + tableHeight);
+    ensure(title.height + (caption?.height ?? 0) + tableHeight + (footnote ? 5 + footnote.height : 0));
     draw(title);
     if (caption) draw(caption);
     drawTableRow(header, [null, ...names.map((_, index) => index)]);
     if (bandRow) drawTableRow(bandRow, [null, ...names.flatMap((_, index) => bands.map(() => index))]);
     drawTableRow(labels, players);
     body.forEach(row => drawTableRow(row, players));
+    if (footnote) {
+      y -= 5;
+      draw(footnote);
+    }
     y -= 13;
   }
   function statsTable(title: string, names: readonly [string, string], stats: readonly [PlayerStats, PlayerStats]) {
@@ -289,7 +294,7 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
   function pointDetails(name: string, stats: PointDetailStats, section?: 'serve' | 'other', stage?: string) {
     for (const table of pointDetailTables(stats, section)) {
       const heading = stage ? `${table.title} · ${stage}` : table.title;
-      groupedTable(heading, table.label, [name], table.columns, table.rows, { detail: table.detail, footerRows: table.footerRows });
+      groupedTable(heading, table.label, [name], table.columns, table.rows, table);
     }
   }
   function pressurePoints(names: readonly string[], stats: readonly PlayerStats[]) {
