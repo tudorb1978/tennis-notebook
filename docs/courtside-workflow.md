@@ -88,7 +88,7 @@ Three practical questions for a courtside trial
 
 ## Corrections and interruptions
 
-At the start of each new set, set tie-break or match tie-break, and after a score adjustment, **Who serves next?** asks you to confirm the server before recording another point. Tap the player preparing to serve on court, even when the players have the order mixed up. You can pause or leave the match and answer when you return.
+At the start of each new set, set tie-break or match tie-break, and after a score adjustment, the app names the next server based on the current service order. Check who is preparing to serve on court. Tap **Yes** to confirm the expected player or **They’ve switched serves** to select the other player. You can pause or leave the match and answer when you return.
 
 **Switch server** reverses the service order until you switch it again. Normal game and tie-break rotation continues within that order across set boundaries and app restarts. A switch affects future points only. Confirming the expected server leaves the order unchanged.
 

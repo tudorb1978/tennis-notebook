@@ -123,8 +123,9 @@ export function selectPointDetail(match: MatchRecord, pending: MatchDraft['pendi
 }
 
 export function pendingServerCheck(match: MatchRecord, projection: MatchProjection) {
-  const check = projection.serverCheck;
-  return projection.score.status === 'in-progress' && check && check.id !== match.confirmedServerFor ? check : null;
+  const { score, serverCheck } = projection;
+  if (score.status !== 'in-progress' || !score.current || !serverCheck || serverCheck.id === match.confirmedServerFor) return null;
+  return { ...serverCheck, expectedServer: currentServer(match, score.current.server) };
 }
 
 /** Remember confirmations separately so Undo still reaches the last point or score adjustment. */
@@ -134,7 +135,7 @@ export function selectServer(match: MatchRecord, side: Side, id: string): MatchR
   const scheduled = projection.score.current?.server;
   if (scheduled === undefined || projection.score.status !== 'in-progress') throw new Error('Only switch servers during play.');
   const check = pendingServerCheck(match, projection);
-  const from = currentServer(match, scheduled);
+  const from = check?.expectedServer ?? currentServer(match, scheduled);
   if (side === from) return check ? { ...match, confirmedServerFor: check.id } : match;
   const updated = appendMatchEvent(match, { type: 'server-change', id, from, reason: check?.reason ?? 'manual' });
   return { ...updated, serverOrderSwitched: side !== scheduled,

@@ -343,12 +343,16 @@ test('Confirming the next server survives a restart and only a changed order cre
   assert.equal(correction.nextServer, 1);
   const adjusted = appendMatchEvent(start, { id: 'adjust', type: 'correction', correction, reason: 'Different score on court' }) as StartedMatchRecord;
   assert.equal(pendingServerCheck(adjusted, activeProjection(adjusted))?.reason, 'score-adjustment');
+  assert.equal(pendingServerCheck(adjusted, activeProjection(adjusted))?.expectedServer, 1);
   const confirmed = structuredClone(selectServer(adjusted, 1, 'unused')) as StartedMatchRecord;
   validateMatch(confirmed);
   assert.equal(pendingServerCheck(confirmed, activeProjection(confirmed)), null);
   assert.deepEqual(confirmed.events, adjusted.events);
   const tied = savePoint(confirmed, { type: 'winner-only', winner: 0 }, 'tie') as StartedMatchRecord;
   assert.equal(pendingServerCheck(tied, activeProjection(tied))?.reason, 'set-tie-break');
+  assert.equal(pendingServerCheck(tied, activeProjection(tied))?.expectedServer, 0);
+  const reversed = { ...tied, serverOrderSwitched: true };
+  assert.equal(pendingServerCheck(reversed, activeProjection(reversed))?.expectedServer, 1);
   const switched = selectServer(tied, 1, 'change') as StartedMatchRecord;
   assert.equal(pendingServerCheck(switched, activeProjection(switched)), null);
   assert.equal(preparePointInput(switched, point.input).actualServer, 1);

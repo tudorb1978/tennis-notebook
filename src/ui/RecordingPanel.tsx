@@ -3,7 +3,6 @@ import { hasPointNotes } from '../domain/pointNotes.ts';
 import type { RecordingMode } from '../storage/model.ts';
 import type { ServeEntryStep } from '../domain/serveEntry.ts';
 import { serverReasons } from '../domain/serviceOrder.ts';
-import type { ServerCheck } from '../domain/serviceOrder.ts';
 import { other } from '../domain/scoring.ts';
 import type { Side } from '../domain/scoring.ts';
 import { serveEntryStep } from '../domain/serveEntry.ts';
@@ -103,9 +102,10 @@ function WinnerButtons({ names, busy, scoreOnly, onWinner }: {
 }
 
 function ConfirmServer({ check, setNumber, names, busy, onSelect }: {
-  check: ServerCheck; setNumber: number; names: readonly [string, string]; busy: boolean; onSelect: (side: Side) => void;
+  check: NonNullable<NotebookController['serverCheck']>; setNumber: number; names: readonly [string, string]; busy: boolean; onSelect: (side: Side) => void;
 }) {
   const c = useTheme();
+  const { expectedServer } = check;
   const reason = check.reason === 'new-set' ? `Start of set ${setNumber}`
     : check.reason === 'set-tie-break' ? `Set ${setNumber} tie-break` : serverReasons[check.reason];
   return <View testID="confirm-server" accessibilityLiveRegion="polite">
@@ -115,19 +115,25 @@ function ConfirmServer({ check, setNumber, names, busy, onSelect }: {
           <Icon name="ball" color={c.accent} size={18} />
           <Eyebrow style={{ color: c.accent }}>{reason}</Eyebrow>
         </Row>
-        <Heading>Who serves next?</Heading>
-        <T muted>Tap the player who’s about to serve on court, even if it’s the other player’s turn.</T>
+        <Heading>{names[expectedServer]} should serve next</Heading>
+        <T muted>Please double-check who’s serving on court in case the players have switched serves.</T>
       </View>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        {([0, 1] as const).map(side => {
+      <View style={{ gap: 8 }}>
+        {[expectedServer, other(expectedServer)].map(side => {
           const { backgroundColor, borderColor, ink } = playerBadgeColors(c, side);
-          return <Button key={side} testID={`confirm-server-${side}`} label={`Confirm ${names[side]} serves next`}
+          const expected = side === expectedServer;
+          const serving = `${names[side]} is serving`;
+          const label = expected ? `Yes, ${serving}` : `They’ve switched serves. ${serving}`;
+          return <Button key={side} testID={`confirm-server-${side}`} label={label}
             disabled={busy} onPress={() => onSelect(side)}
-            style={{ flex: 1, minWidth: 0, minHeight: 88, backgroundColor, borderColor, paddingHorizontal: 6 }}>
-            <View style={{ alignItems: 'center', gap: 4, maxWidth: '100%' }}>
-              <T bold style={{ fontSize: 18, lineHeight: 23, textAlign: 'center', color: ink }}>{names[side]}</T>
-              <T small style={{ color: ink }}>{side === 0 ? 'Your player' : 'Opponent'}</T>
-            </View>
+            style={{ minHeight: 60, backgroundColor, borderColor }}>
+            <Row style={{ flexWrap: 'nowrap', gap: 12 }}>
+              <Icon name={expected ? 'check' : 'swap'} color={ink} size={20} />
+              <View style={{ flex: 1 }}>
+                {!expected && <T small style={{ color: ink }}>They’ve switched serves</T>}
+                <T bold style={{ color: ink }}>{expected ? label : serving}</T>
+              </View>
+            </Row>
           </Button>;
         })}
       </View>

@@ -49,7 +49,10 @@ module.exports = function recordingFixture(getPage) {
     await expect(check).toContainText(reason);
     await expect(getPage().getByTestId('point-number')).toHaveCount(0);
     await expect(getPage().getByTestId('toggle-point-server')).toHaveCount(0);
-    await button(`Confirm ${name} serves next`).click();
+    await expect(check).toContainText('You can use Switch server on the scoreboard at any time.');
+    const confirm=button(`Yes, ${name} is serving`);
+    const switched=button(`They’ve switched serves. ${name} is serving`);
+    await confirm.or(switched).click();
     await expect(check).toHaveCount(0);await idle();
   };
   const correction=async(games,score,nextServer='Jamie',expectedServer)=>{
