@@ -58,7 +58,7 @@ function PDFOptions({ state }: { state: DialogState }) {
         disabled={busy} onPress={() => setInclude(value => !value)}>
         <T small bold>Include personal observations</T>
         <T small muted>{performance ? 'Add totals for player behaviour and calls. Written notes stay private.'
-          : 'Show match notes at the start of the PDF. Point logs also include point notes, behaviour, calls and custom adjustment reasons.'}</T>
+          : 'Show match notes first. Include behaviour tables in stats and a timeline under momentum charts. Point logs include notes, behaviour, calls and custom reasons.'}</T>
       </Checkbox>}
     {performance ? <>
       <Button primary icon={web ? 'download' : 'report'} disabled={busy} testID="prepare-performance-pdf"

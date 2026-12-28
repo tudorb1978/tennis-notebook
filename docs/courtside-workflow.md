@@ -253,6 +253,10 @@ Choose **PDF report** from a match, event or player report. On Android, prepare 
 
 **Include personal observations** starts off for each export. Names, match details, measurements, scores and server changes still appear where relevant. Custom score adjustment reasons appear as **Other** unless included. The setting affects PDFs only. CSV files and backups can contain personal notes.
 
+In match PDFs, **Include personal observations** adds incident counts and the number of periods and points covered by each ongoing behaviour wherever statistics appear. The set tables count only the points in that set. A period spanning two sets counts once in the match total.
+
+With both **Include personal observations** and **Include momentum chart** selected, the behaviour timeline appears under each chart that has observations. Follow the same point number across the momentum bars and player rows. A dot marks a point with one or more incidents of that colour. A band shows an ongoing observation. Gaps mean nothing was recorded. Turn momentum off to keep the tables without the charts.
+
 For player and event reports, opting in adds observation and call totals. Written notes stay in the individual match reports. In all four match PDFs, opting in puts any match notes just below the score summary, before the statistics or point log.
 
 - **Match stats summary** includes statistics for both players.

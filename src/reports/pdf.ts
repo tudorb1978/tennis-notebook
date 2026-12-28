@@ -7,8 +7,11 @@ import type { PDFPage } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import { pointDetailTables, coverageLabel, countRows, formattedRates, servePointTable, strokeMetrics, strokeRows, strokeValues } from './metrics.ts';
 import type { PlayerStats, summarisePoints } from '../domain/points.ts';
+import { incidents, ongoing, ongoingKeys } from '../domain/observations.ts';
+import { behaviourSummary } from './behaviour.ts';
 import { pointNoteSummary } from './pointNotes.ts';
-import { pdfMomentum, type MomentumPlot } from './pdfMomentum.ts';
+import type { MomentumPlot } from './pdfChart.ts';
+import { pdfMomentum } from './pdfMomentum.ts';
 import { availableMatchPDFs, type MatchPDFExtras, type MatchPDFVariant } from './matchPDFOptions.ts';
 import { buildPointByPoint } from './pointByPoint.ts';
 import type { PointByPointEntry, PointByPointStage } from './pointByPoint.ts';
@@ -40,6 +43,7 @@ interface ReportWriter {
   pressurePoints: (names: readonly string[], stats: readonly PlayerStats[]) => void;
   matchNotes: (notes: string) => void;
   matchInsights: (comparison: MatchComparison | null, cards: Insight[], player: string) => void;
+  behaviour: (summary: ReturnType<typeof behaviourSummary>, names: readonly [string, string], stage?: string) => void;
   notesSummary: (summary: ReturnType<typeof pointNoteSummary>) => void;
   momentum: (chart: MomentumPlot) => void;
   pointTable: (stage: PointByPointStage, intro: readonly TextBlock[], chart?: MomentumPlot) => void;
@@ -257,11 +261,11 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
     y -= 13;
   }
   function groupedTable(heading: string, firstColumn: string, names: readonly string[], columns: readonly string[],
-    rows: readonly (readonly (string | number)[])[], options: { bands?: readonly string[]; detail?: string; footerRows?: number; footnote?: string } = {}) {
+    rows: readonly (readonly (string | number)[])[], options: { bands?: readonly string[]; detail?: string; footerRows?: number; footnote?: string; labelWidth?: number } = {}) {
     const title = layout([heading, 'heading', 5]);
     const caption = options.detail ? layout([options.detail, 'caption', 7]) : null;
     const footnote = options.footnote ? layout([options.footnote, 'caption', 0]) : null;
-    const labelWidth = 113;
+    const labelWidth = options.labelWidth ?? 113;
     const playerWidth = (contentWidth - labelWidth) / names.length;
     const numberWidth = playerWidth / columns.length;
     const widths = [labelWidth, ...names.flatMap(() => columns.map(() => numberWidth))];
@@ -317,6 +321,26 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
     ]);
     groupedTable('Pressure points', 'Point type', names, ['Won', 'Lost', 'Saved', 'Lost'], rows,
       { bands: ['Own chances', 'Faced'], detail: pressurePointExplanation });
+  }
+  function behaviour(summary: ReturnType<typeof behaviourSummary>, names: readonly [string, string], stage = 'Match') {
+    if (summary.incidents.length) {
+      const total = summary.incidents.reduce((sum, row) => sum + row.values[0] + row.values[1], 0);
+      comparisonTable(`Individual incidents · ${stage}`, 'Observation', names,
+        summary.incidents.map(({ key, values }) => [incidents[key].title, ...values]),
+        `${total} ${total === 1 ? 'incident' : 'incidents'} recorded. A point may have several incidents.`);
+    }
+    if (!summary.ranges.length) return;
+    const rows = ongoingKeys.flatMap(key => {
+      const entries = summary.players.map(player => player.rows.find(row => row.key === key));
+      if (!entries.some(Boolean)) return [];
+      return [[ongoing[key].title, ...entries.flatMap(row => [row?.occurrences ?? 0, row?.covered ?? 0])]];
+    });
+    groupedTable(`Ongoing behaviour · ${stage}`, 'Observation', names, ['Periods', 'Points'], rows, {
+      labelWidth: 150,
+      detail: `${summary.ranges.length} ${summary.ranges.length === 1 ? 'period' : 'periods'} recorded. ` +
+        (stage === 'Match' ? 'Periods spanning sets count once. Different behaviours can overlap.'
+          : 'Only points in this part of the match count. A period may span more than one set.'),
+    });
   }
   function notesSummary(summary: ReturnType<typeof pointNoteSummary>) {
     for (const [index, section] of summary.entries()) {
@@ -491,7 +515,7 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
   doc.setCreator('tennis-notebook');
   doc.setProducer('tennis-notebook');
   newPage();
-  render({ group, summary, eventResults, statsTable, strokeTable, pointDetails, pressurePoints, matchNotes, matchInsights, notesSummary, momentum, pointTable });
+  render({ group, summary, eventResults, statsTable, strokeTable, pointDetails, pressurePoints, matchNotes, matchInsights, notesSummary, behaviour, momentum, pointTable });
   for (const [index, item] of doc.getPages().entries()) {
     const number = `Page ${index + 1} of ${doc.getPageCount()}`;
     rule(item, 39);
@@ -530,11 +554,15 @@ export async function createMatchPDF(record: MatchRecord, assets: ReportAssets, 
     const notes = record.matchNotes?.trim();
     if (includeObservations && notes) matchNotes(notes);
     const stages = variant === 'summary' && !includeMomentum ? [] : buildPointByPoint(projection, names, includeObservations);
-    const charts = includeMomentum ? pdfMomentum(stages, names, variant === 'combined' && record.format.stages.length > 1) : null;
+    const charts = includeMomentum ? pdfMomentum(stages, names, variant === 'combined' && record.format.stages.length > 1,
+      includeObservations ? projection : undefined) : null;
     if (charts) writer.momentum(charts.overview);
     if (variant !== 'point-by-point') {
       overviewStats(writer, 'Match stats', names, stats);
-      if (includeObservations && variant === 'combined') notesSummary(pointNoteSummary(points, names));
+      if (includeObservations) {
+        writer.behaviour(behaviourSummary(projection, null), names);
+        if (variant === 'combined') notesSummary(pointNoteSummary(points, names, false));
+      }
     }
 
     const showPoints = variant === 'point-by-point' || variant === 'combined';
@@ -563,6 +591,7 @@ export async function createMatchPDF(record: MatchRecord, assets: ReportAssets, 
           strokeTable(names, stage.stats.players, `${stage.title} shot breakdown`);
         }
         pointDetails(names[0], stage.stats.details, 'other', stage.title);
+        if (includeObservations) writer.behaviour(behaviourSummary(projection, index), names, stage.title);
       }
     }
     if (includeInsights) {

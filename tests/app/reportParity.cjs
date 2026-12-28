@@ -30,6 +30,9 @@ function fixture() {
       : { type: 'ending', ending: 'winner', actor: i % 2, stroke: 'forehand' };
     return { id: 'point-' + i, type: 'point', input: { ...input, observations } };
   });
+  // One period covers points 11 to 13. Its start shares the existing incident.
+  events.splice(13, 0, { type: 'observation', id: 'end-tired', key: 'tired', side: 1, active: false });
+  events.splice(10, 0, { type: 'observation', id: 'start-tired', key: 'tired', side: 1, active: true });
   events.splice(3, 0, {
     type: 'correction', id: 'adjust-score', reason: 'Dispute / referee decision',
     correction: { games: [1, 1], points: [1, 0], nextServer: 0 },
@@ -169,6 +172,8 @@ function fixture() {
     await page.screenshot({ path: path.join(output, 'export.png') });
     const shared = await pdf('without-observations', button(/^Full combined report\./));
     assert.doesNotMatch(shared, /Match notes|Worked on consistency|Aim <deep>|Great fighting spirit|frustration|Call was disputed|player observations/);
+    const privateBehaviour = /Behaviour timeline|Ongoing behaviour|Individual incidents|Looks tired|Great fighting spirit/;
+    assert.doesNotMatch(shared, privateBehaviour);
     assert.match(shared, /Normal rally/);
     assert.match(shared, /Dispute \/ referee decision/);
     assert.doesNotMatch(shared, /Match insights/);
@@ -181,6 +186,11 @@ function fixture() {
     assert.match(highlights, /Match insights Recorded highlights/);
     assert.doesNotMatch(highlights, /Match momentum|Set 1 momentum/);
     assert.doesNotMatch(highlights, /Match notes|Worked on consistency|Aim <deep>|Great fighting spirit|frustration|Call was disputed/);
+    await withExtras();
+    await momentum.click();
+    const noChart = await pdf('observations-without-charts', button(/^Match stats summary\./));
+    assert.doesNotMatch(noChart, /Behaviour timeline|Match momentum/);
+    assert.match(noChart, /Ongoing behaviour · Match.*Looks tired 0 0 1 3/);
     await withExtras();
     const summary = await pdf('summary', button(/^Match stats summary\./));
     await withExtras();
@@ -197,17 +207,24 @@ function fixture() {
       assert.equal(text.match(/Worked on consistency\./g)?.length, 1);
       assert.match(text, /Match notes Worked on consistency\. Match momentum.*(Match stats|Point by point)/);
       assert.equal(text.match(/Match momentum/g)?.length, 1);
+      assert.equal(text.match(/Behaviour timeline/g)?.length, text === combined ? 2 : 1);
+      assert.match(text, /Dots mark points with incidents. Bands show ongoing observations/);
       assert.equal((text.match(/Set 1 momentum/g) ?? []).length, text === combined ? 1 : 0);
     }
     console.log('PASS All four match PDFs keep opted-in notes first and insights last, with independent controls');
     for (const text of [summary, sets, combined]) {
       assert.match(text, /Match stats /);
+      assert.match(text, /Individual incidents · Match 2 incidents recorded.*Great fighting spirit 1 0 Frustration 0 1/);
+      assert.match(text, /Ongoing behaviour · Match 1 period recorded.*Looks tired 0 0 1 3/);
       assert.match(text, /Aces 1 Not recorded Double faults 1 Not recorded Return winners Not recorded 1 First serves in/);
     }
     for (const text of [summary, sets]) {
       assert.doesNotMatch(text, /Point description|Point by point|Aim <deep> & wide/);
     }
-    assert.doesNotMatch(summary, /Set 1 stats/);
+    assert.doesNotMatch(summary, /Set 1 stats|Individual incidents · Set|Ongoing behaviour · Set/);
+    assert.doesNotMatch(detailed, /Individual incidents|Ongoing behaviour/);
+    assert.match(detailed, /Jamie · Looks tired \(points 11-13\)/);
+    console.log('PASS Behaviour tables and timelines respect privacy, chart choices and report scope');
     assert.doesNotMatch(detailed, /Match stats /);
     assert.doesNotMatch(detailed, /Set \d+ stats|Match tie-break stats|shot breakdown|Points by rally length|Unforced errors by type/i);
     assert.match(detailed, /Point description · Set 1/);
@@ -216,6 +233,8 @@ function fixture() {
       assert.equal(text.match(/Set 1 stats/g)?.length, 1);
       assert.match(text, /Set 1 stats · .*?In progress/);
       assert.match(text, /Set 1 shot breakdown/);
+      assert.match(text, /Individual incidents · Set 1/);
+      assert.match(text, /Ongoing behaviour · Set 1.*Looks tired 0 0 1 3/);
       assert.match(text, /Serve faults by type · Set 1/);
       assert.match(text, /Points by rally length · Set 1/);
       assert.match(text, /Unforced errors by type · Set 1/);
