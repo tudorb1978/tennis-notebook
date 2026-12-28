@@ -1,3 +1,4 @@
+import { adjustmentReasons } from '../domain/history.ts';
 import { activeExtras, noExtras } from '../domain/pointDetails.ts';
 import type { RecordingExtras } from '../domain/pointDetails.ts';
 import { useRef, useState } from 'react';
@@ -276,7 +277,6 @@ export function StartMatchForm({ record, busy, onStart }: { record: MatchRecord;
 }
 
 const pointChoices = ['0', '15', '30', '40', 'Ad'];
-const adjustmentReasons = ['Different score on court', 'Dispute / referee decision', 'I made a mistake', 'Other'] as const;
 
 function scorePair(values: string[]): Pair {
   const number = (value: string) => /^\d+$/.test(value.trim()) ? Number(value) : NaN;

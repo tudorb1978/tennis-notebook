@@ -103,11 +103,12 @@ export function PointDetailTables({ name, details, section }: {
   </View>)}</>;
 }
 
-export function MatchReportStats({ names, stats, title, showPressure = false }: {
+export function MatchReportStats({ names, stats, title, pressureLink, showPressure = false }: {
   names: PlayerNames;
   stats: ReturnType<typeof summarisePoints>;
   title: string;
   showPressure?: boolean;
+  pressureLink?: React.ReactNode;
 }) {
   const c = useTheme();
   const { players, coverage } = stats;
@@ -145,6 +146,7 @@ export function MatchReportStats({ names, stats, title, showPressure = false }: 
       <T bold>Pressure points</T>
       <SideBySideTable names={names} rows={pressure} label="Opportunity" />
       <T small muted>{pressurePointExplanation}</T>
+      {pressureLink}
     </View>}
   </Card>;
 }

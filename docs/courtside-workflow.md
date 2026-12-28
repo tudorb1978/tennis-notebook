@@ -100,13 +100,15 @@ Treat a point with a known winner but unknown details differently from a score j
 
 Use **Adjust score** to follow the score on court. Check the preview with your player first before applying. Changing the game totals keeps both players’ point selections. Tie-break points and ordinary game points are kept separately while the form is open. After applying the adjustment, confirm who serves next. The reason defaults to **Different score on court**. You can also select **Dispute / referee decision**, **I made a mistake** or **Other**. With **Other**, you can type a reason or leave it blank. Match history shows the typed reason if provided, otherwise the selected option.
 
-In **Point by point → All points**, each adjustment appears where it happened, with the scores before and after and the reason. A **Server change** row shows the expected server, the player selected on court, the score and what prompted the switch. Routine service rotations and confirmations of the existing order leave no extra rows. The **Point by point** and **Full combined report** PDFs include the same entries. Adjustments leave point numbers and statistics unchanged. Undoing an adjustment removes its entry from the report.
+In **Points → All points**, each adjustment appears where it happened, with the scores before and after and the reason. A **Server change** row shows the expected server, the player selected on court, the score and what prompted the switch. Routine service rotations and confirmations of the existing order leave no extra rows. The **Point by point** and **Full combined report** PDFs include the same entries. Adjustments leave point numbers and statistics unchanged. Undoing an adjustment removes its entry from the report.
 
 Use **Pause** for a temporary interruption. Under **Finish early**, choose the retiring player and check the winner on the confirmation button, or choose **Abandoned · no winner**. Finishing locks the score.
 
 For timed formats, explicitly define duration, whether an ongoing point finishes, how ties are handled, and whether interruptions pause the clock. Recover timing from persisted timestamps and clock actions after the app is closed.
 
 ## Match review and reports
+
+**Overview** covers the whole match. **Set stats** is available for multi-set formats. Select a set or the deciding match tie-break, then switch to **Points** to review the same stage. **All points** includes score adjustments and server changes. **Pressure** shows break, set and match points for either player, counting a point once even if several labels apply. **Notable** shows written point notes, calls and player observations. Rally length and error direction alone stay in the full log and the statistics.
 
 Lead with each player's winners, unforced errors, and forced errors broken down by stroke. Include totals and an explicit category for an unseen stroke when needed. Aces count as serve winners. Double faults count as unforced serve errors and also have their own tally. These breakdowns must update after editing or undoing a point and be available across matches as well as in a match report.
 
@@ -130,17 +132,21 @@ Cloud backup, device synchronization, coach invitations, and richer longitudinal
 
 ## Event stats and player performance
 
-Open **Event stats** beside a tournament. If only one tracked player is visible, the report includes their whole tournament, even when you searched for a single opponent. If multiple tracked players are visible, choose whose results to review. Returning to the library keeps your search. **Report filters** changes the player, event or date range. **Match results** shows the opponents, rounds, scores and recorded points behind the totals. Matches that have started count, including unfinished matches. A match saved before play starts is excluded.
+Open **Event stats** beside a tournament. If only one tracked player is visible, the report includes their whole tournament, even when you searched for a single opponent. If multiple tracked players are visible, choose whose results to review. On a phone you can switch between the event’s players without expanding the filters. Tap a result to open its match report. A paused match stays paused. Back returns to the expanded results with the same player and dates. Returning to the library keeps your search. **Report filters** changes the player, event or date range. **Match results** shows the opponents, rounds, scores and recorded points behind the totals. Matches that have started count, including unfinished matches. A match saved before play starts is excluded.
 
 The comparison shows your player alongside all opponents combined. Serve and return percentages use all observed attempts across the selection. Fault and unforced error directions refer to your player. The report includes observation counts and keeps free-text notes in individual match reports.
 
-Select **View or share PDF** on mobile to open the event report or share it with another app. In a browser, **Export event PDF** downloads it. Browsers that support sharing PDF files also offer **Share PDF**. For a period spanning several tournaments, use **Performance** and select **All events**.
+For a period spanning several tournaments, use **Performance** and select **All events**.
 
-## Match PDF exports
+## PDF reports
 
-Open **PDF report** from the match report. On a phone you can view or share the PDF. The browser downloads it directly.
+Choose **PDF report** from a match, event or player report. On Android, prepare the PDF to view or share it. Browsers download the file and can also share event or player PDFs when supported.
 
-- **Match stats summary** includes match statistics and match notes.
+**Include personal observations** starts off for each export. Names, match details, measurements, scores and server changes still appear where relevant. Custom score adjustment reasons appear as **Other** unless included. The setting affects PDFs only. CSV files and backups can contain personal notes.
+
+For player and event reports, opting in adds observation and call totals. Written notes stay in the individual match reports. For a match, choose the detail you need.
+
+- **Match stats summary** includes match statistics and optionally match notes.
 - **Match & set stats summaries** adds statistics for each set played and any deciding match tie-break. It is available from the first set of a multi-set format.
-- **Point by point** shows scores, shots, point notes and adjustments in order, without statistics tables.
-- **Full combined report** includes the match summary, observations and the point log with set statistics. For a single-set format, the match and set statistics are identical and appear once.
+- **Point by point** shows scores, shots and adjustments in order, without statistics tables. Opt in to include point notes, behaviour, calls and custom adjustment reasons.
+- **Full combined report** includes the match summary and the point log with set statistics. For a single-set format, the match and set statistics are identical and appear once.

@@ -1,23 +1,23 @@
 import { MatchReportStats } from './MatchReportStats.tsx';
 import { useMemo, useState } from 'react';
-import { Platform, View, useWindowDimensions } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
 import { isMatchDate, localDate, monthsBefore } from '../domain/matchDates.ts';
 import { performanceCountLabels, performanceNotice, playerPerformance } from '../reports/playerPerformance.ts';
-import type { PlayerPerformanceReport } from '../reports/playerPerformance.ts';
+import type { PerformanceFilters, PlayerPerformanceReport } from '../reports/playerPerformance.ts';
 import type { MatchGroup } from '../storage/matchGroups.ts';
 import type { MatchRecord, PlayerProfile } from '../storage/model.ts';
 import { SectionTitle } from './ScreenTitle.tsx';
 import { Icon } from './Icon.tsx';
-import { Button, Card, Choices, Divider, Field, Heading, Notice, Row, Stack, T, useContentWidth, useTheme } from './kit.tsx';
+import { Button, Card, Choices, Field, Heading, Notice, Row, Stack, T, useContentWidth, useTheme } from './kit.tsx';
 
 const periods = [
   { value: 'all', label: 'All dates' }, { value: '1', label: 'Last month' },
   { value: '3', label: 'Last 3 months' }, { value: '6', label: 'Last 6 months' },
   { value: '12', label: 'Last 12 months' }, { value: 'custom', label: 'Custom period' },
 ] as const;
-type Period = (typeof periods)[number]['value'];
+type Period = PerformanceFilters['period'];
 
-export function PlayerPerformance({ players, matches, playerId, event, hasEvents, busy, onPlayer, onChooseEvent, onExport, onShare }: {
+export function PlayerPerformance({ players, matches, playerId, event, hasEvents, busy, onPlayer, onChooseEvent, onExport, onResult, returnFilters }: {
   players: readonly PlayerProfile[];
   matches: readonly MatchRecord[];
   playerId: string;
@@ -27,18 +27,19 @@ export function PlayerPerformance({ players, matches, playerId, event, hasEvents
   onPlayer: (id: string) => void;
   onChooseEvent: () => void;
   onExport: (report: PlayerPerformanceReport) => void;
-  onShare: ((report: PlayerPerformanceReport) => void) | undefined;
+  onResult: (id: string, filters: PerformanceFilters) => void;
+  returnFilters: PerformanceFilters | null;
 }) {
   const c = useTheme();
   const width = useContentWidth();
   const { fontScale } = useWindowDimensions();
   const columns = width >= 900 && fontScale <= 1.3;
-  const [filtersOpen, setFiltersOpen] = useState(!event);
-  const [showMatches, setShowMatches] = useState(false);
-  const [period, setPeriod] = useState<Period>('all');
+  const [filtersOpen, setFiltersOpen] = useState(returnFilters?.filtersOpen ?? !event);
+  const [showMatches, setShowMatches] = useState(!!returnFilters);
+  const [period, setPeriod] = useState<Period>(returnFilters?.period ?? 'all');
   const today = localDate();
-  const [customFrom, setCustomFrom] = useState(() => monthsBefore(today, 1));
-  const [customTo, setCustomTo] = useState(today);
+  const [customFrom, setCustomFrom] = useState(() => returnFilters?.customFrom ?? monthsBefore(today, 1));
+  const [customTo, setCustomTo] = useState(returnFilters?.customTo ?? today);
   const from = period === 'all' ? '' : period === 'custom' ? customFrom.trim() : monthsBefore(today, Number(period));
   const to = period === 'all' ? '' : period === 'custom' ? customTo.trim() : today;
   const valid = period !== 'custom' || (isMatchDate(from) && isMatchDate(to) && from <= to);
@@ -55,14 +56,15 @@ export function PlayerPerformance({ players, matches, playerId, event, hasEvents
   const notice = report && performanceNotice(report);
   const expanded = columns || filtersOpen;
 
+  const participants = new Set(event?.matches.map(match => match.players[0].id));
+  const eventPlayers = players.filter(player => participants.has(player.id));
   if (event && !playerId) {
-    const participants = new Set(event.matches.map(match => match.players[0].id));
     return <Stack>
       <Heading>Event stats</Heading>
       <Card>
         <SectionTitle icon="players" title={event.name} />
         <T muted>Choose a player to see their full event report.</T>
-        {players.filter(player => participants.has(player.id)).map(player =>
+        {eventPlayers.map(player =>
           <Button key={player.id} disabled={busy} onPress={() => onPlayer(player.id)}>{player.name}</Button>)}
       </Card>
     </Stack>;
@@ -73,14 +75,10 @@ export function PlayerPerformance({ players, matches, playerId, event, hasEvents
   return <Stack>
     <Row style={{ justifyContent: 'space-between' }}>
       <Heading>{event ? 'Event stats' : 'Player performance'}</Heading>
-      {report && report.matchCount > 0 && <Row>
-        <Button primary compact icon={Platform.OS === 'web' ? 'download' : 'upload'}
-          testID="performance-pdf-export" disabled={busy} onPress={() => onExport(report)} style={{ paddingHorizontal: 10 }}>
-          {event ? (Platform.OS === 'web' ? 'Export event PDF' : 'View or share PDF') : 'Export player PDF'}
-        </Button>
-        {onShare && <Button compact icon="upload" disabled={busy} onPress={() => onShare(report)}
-          style={{ paddingHorizontal: 10 }}>Share PDF</Button>}
-      </Row>}
+      {report && report.matchCount > 0 && <Button primary compact icon="download"
+        testID="performance-pdf-export" disabled={busy} onPress={() => onExport(report)} style={{ paddingHorizontal: 10 }}>
+        PDF report
+      </Button>}
     </Row>
     <View testID="player-report-columns" style={{ flexDirection: columns ? 'row' : 'column', alignItems: 'flex-start', gap: 16 }}>
       <View testID="player-report-filters" style={{ width: columns ? 300 : '100%', minWidth: 0 }}>
@@ -96,6 +94,8 @@ export function PlayerPerformance({ players, matches, playerId, event, hasEvents
                 </View>
               </Row>
             </Button>}
+          {!expanded && eventPlayers.length > 1 && <Choices columns={2} value={playerId}
+            options={eventPlayers.map(player => ({ value: player.id, label: player.name }))} onChange={onPlayer} disabled={busy} />}
           {expanded && <>
             <Choices columns={2} label="Player" value={playerId} options={players.map(player => ({ value: player.id, label: player.name }))} onChange={onPlayer} disabled={busy} />
             {hasEvents && <Button label={eventLabel} disabled={busy} onPress={onChooseEvent} style={{ backgroundColor: c.bg }}>
@@ -135,15 +135,22 @@ export function PlayerPerformance({ players, matches, playerId, event, hasEvents
                   </View>
                 </Row>
               </Button>
-              {showMatches && report.results.map(result => <View key={result.id} style={{ gap: 4 }}>
-                <Divider />
-                <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
-                  <T bold style={{ flex: 1 }}>vs {result.opponent}</T>
-                  <T small bold muted>{result.outcome}</T>
+              {showMatches && report.results.map(result => <Button key={result.id} compact disabled={busy}
+                testID={`event-result-${result.id}`} label={`Open match report against ${result.opponent}, ${result.date}, ${result.outcome}, ${result.score}`}
+                onPress={() => onResult(result.id, { period, customFrom, customTo, filtersOpen })}
+                style={{ padding: 11, backgroundColor: c.bg }}>
+                <Row style={{ flexWrap: 'nowrap' }}>
+                  <View style={{ flex: 1, gap: 4 }}>
+                    <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
+                      <T bold style={{ flex: 1 }}>vs {result.opponent}</T>
+                      <T small bold muted>{result.outcome}</T>
+                    </Row>
+                    <T bold style={{ fontVariant: ['tabular-nums'] }}>{result.score}</T>
+                    <T small muted>{[result.date, result.round, result.points + (result.points === 1 ? ' point' : ' points')].filter(Boolean).join(' · ')}</T>
+                  </View>
+                  <Icon name="chevron-right" color={c.accent} size={17} />
                 </Row>
-                <T bold style={{ fontVariant: ['tabular-nums'] }}>{result.score}</T>
-                <T small muted>{[result.date, result.round, result.points + (result.points === 1 ? ' point' : ' points')].filter(Boolean).join(' · ')}</T>
-              </View>)}
+              </Button>)}
             </Card>}
             {notice ? <Notice>{notice}</Notice> : null}
             <MatchReportStats title={event ? 'Event totals' : 'Player totals'} names={report.names} stats={report.stats} showPressure />

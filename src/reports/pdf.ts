@@ -452,7 +452,7 @@ function overviewStats(writer: ReportWriter, title: string, names: readonly [str
   pointDetails(names[0], stats.details, 'other');
 }
 
-export async function createMatchPDF(record: MatchRecord, assets: ReportAssets, variant: MatchPDFVariant = 'combined'): Promise<Uint8Array> {
+export async function createMatchPDF(record: MatchRecord, assets: ReportAssets, variant: MatchPDFVariant = 'combined', includeObservations = false): Promise<Uint8Array> {
   const option = availableMatchPDFs(record.format).find(item => item.variant === variant);
   if (!option) throw new Error('This PDF is unavailable for the selected match format.');
   const title = `${record.players[0].name} vs ${record.players[1].name}`;
@@ -470,15 +470,15 @@ export async function createMatchPDF(record: MatchRecord, assets: ReportAssets, 
     if (variant !== 'point-by-point') {
       overviewStats(writer, 'Match stats', names, stats);
       const notes = record.matchNotes?.trim();
-      if (notes) matchNotes(notes);
-      if (variant === 'combined') notesSummary(pointNoteSummary(points, names));
+      if (includeObservations && notes) matchNotes(notes);
+      if (includeObservations && variant === 'combined') notesSummary(pointNoteSummary(points, names));
     }
 
     if (variant === 'summary') return;
     const showPoints = variant === 'point-by-point' || variant === 'combined';
     // A single set has the same figures as the match summary already in the combined report.
     const showSetStats = variant === 'match-and-sets' || (variant === 'combined' && record.format.stages.length > 1);
-    const stages = buildPointByPoint(projection, names);
+    const stages = buildPointByPoint(projection, names, includeObservations);
     const logIntro: TextBlock[] = [
       ['Point by point', 'heading', 4],
       [`Scores are shown before each point, with ${names[0]} first. Green W and blue L show whether ${names[0]} won or lost the point.`, 'caption', 8],

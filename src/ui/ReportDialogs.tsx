@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import { ActivityIndicator, Platform, View } from 'react-native';
 import { availableMatchPDFs, type MatchPDFVariant } from '../reports/matchPDFOptions.ts';
-import { Button, Heading, Row, Stack, T, useTheme } from './kit.tsx';
+import { Button, Checkbox, Heading, Row, Stack, T, useTheme } from './kit.tsx';
 import { PDFReady } from './PDFReady.tsx';
 import { Icon } from './Icon.tsx';
 import type { IconName } from './Icon.tsx';
@@ -10,39 +11,56 @@ const reportIcons: Record<MatchPDFVariant, IconName> = {
   summary: 'chart', 'match-and-sets': 'court', 'point-by-point': 'history', combined: 'report',
 };
 type DialogState = Pick<NotebookController,
-  'panel' | 'busy' | 'record' | 'exportMatchPDF' | 'viewPDF' | 'sharePDF'>;
+  'panel' | 'busy' | 'record' | 'exportMatchPDF' | 'exportPlayerPDF' | 'sharePlayerPDF' | 'viewPDF' | 'sharePDF'>;
 
 export function ReportDialogs({ state }: { state: DialogState }) {
+  const { panel, busy, viewPDF, sharePDF } = state;
+  if (panel?.kind === 'pdf-ready') return <PDFReady title={panel.title} description={panel.description}
+    canView={panel.pdf.canView} busy={busy}
+    onView={() => void viewPDF(panel.pdf)} onShare={() => void sharePDF(panel.pdf)} />;
+  if (panel?.kind !== 'export-match-pdf' && panel?.kind !== 'export-performance-pdf') return null;
+  // Mount afresh for every export. Permission to include observations is per file.
+  return <PDFOptions key={panel.kind} state={state} />;
+}
+
+function PDFOptions({ state }: { state: DialogState }) {
   const c = useTheme();
-  const {
-    panel, busy, record, exportMatchPDF, viewPDF, sharePDF
-  } = state;
-  return <>
-    {panel?.kind === 'export-match-pdf' && record && <Stack>
-      <View style={{ gap: 4 }}>
-        <Heading>Export match PDF</Heading>
-        <T small muted>{Platform.OS === 'web' ? 'Choose a report to download.' : 'Choose a report, then view or share the PDF.'}</T>
-      </View>
+  const { panel, record, busy, exportMatchPDF, exportPlayerPDF, sharePlayerPDF } = state;
+  const [include, setInclude] = useState(false);
+  const performance = panel?.kind === 'export-performance-pdf' ? panel.report : null;
+  const web = Platform.OS === 'web';
+  return <Stack>
+    <View style={{ gap: 4 }}>
+      <Heading>{performance ? (performance.eventName ? 'Export event PDF' : 'Export player PDF') : 'Export match PDF'}</Heading>
+      <T small muted>{performance ? `${performance.name} · ${performance.scope}`
+        : web ? 'Choose a report to download.' : 'Choose a report, then view or share the PDF.'}</T>
+    </View>
+    {(!performance || performance.noteSummary.length > 0) &&
+      <Checkbox testID="pdf-observations" label="Include personal observations" checked={include}
+        disabled={busy} onPress={() => setInclude(value => !value)}>
+        <T small bold>Include personal observations</T>
+        <T small muted>{performance ? 'Add totals for player behaviour and calls. Written notes stay private.'
+          : 'Add match notes to summaries. Add point notes, behaviour, calls and custom adjustment reasons to point logs.'}</T>
+      </Checkbox>}
+    {performance ? <>
+      <Button primary icon={web ? 'download' : 'report'} disabled={busy} testID="prepare-performance-pdf"
+        onPress={() => void exportPlayerPDF(performance, include)}>{web ? 'Download PDF' : 'Prepare PDF'}</Button>
+      {sharePlayerPDF && <Button icon="upload" disabled={busy} onPress={() => void sharePlayerPDF(performance, include)}>Share PDF</Button>}
+    </> : record &&
       <View style={{ gap: 8 }}>
         {availableMatchPDFs(record.format).map(({ variant, title, description }) => <Button
           key={variant} testID={`match-pdf-${variant}`} label={`${title}. ${description}`} disabled={busy}
-          onPress={() => void exportMatchPDF(variant, title)}>
+          onPress={() => void exportMatchPDF(variant, title, include)}>
           <Row style={{ flexWrap: 'nowrap', gap: 12 }}>
             <View style={{ padding: 9, borderRadius: 9, backgroundColor: c.soft }}><Icon name={reportIcons[variant]} color={c.accent} /></View>
             <View style={{ flex: 1, minWidth: 0 }}><T bold>{title}</T><T small muted>{description}</T></View>
             <Icon name={Platform.OS === 'web' ? 'download' : 'chevron-right'} color={c.sub} size={16} />
           </Row>
         </Button>)}
-      </View>
-      {busy && <Row style={{ justifyContent: 'center' }}>
-        <ActivityIndicator color={c.accent} />
-        <View accessibilityLiveRegion="polite"><T small muted>Preparing PDF…</T></View>
-      </Row>}
-    </Stack>}
-    {panel?.kind === 'pdf-ready' && <PDFReady title={panel.title} description={panel.description}
-      canView={panel.pdf.canView} busy={busy}
-      onView={() => void viewPDF(panel.pdf)}
-      onShare={() => void sharePDF(panel.pdf)}
-    />}
-  </>;
+      </View>}
+    {busy && <Row style={{ justifyContent: 'center' }}>
+      <ActivityIndicator color={c.accent} />
+      <View accessibilityLiveRegion="polite"><T small muted>Preparing PDF…</T></View>
+    </Row>}
+  </Stack>;
 }

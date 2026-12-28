@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Text, View, useWindowDimensions } from 'react-native';
 import type { MatchProjection } from '../domain/history.ts';
-import { buildPointByPoint } from '../reports/pointByPoint.ts';
+import { buildPointByPoint, matchesFilter, type PointFilter } from '../reports/pointByPoint.ts';
 import { pointNoteSummary } from '../reports/pointNotes.ts';
 import { adjustmentSummary, timingLabels } from '../reports/report.ts';
 import type { MatchRecord } from '../storage/model.ts';
@@ -10,7 +10,12 @@ import { Button, Card, Divider, Eyebrow, Heading, Notice, Row, Stack, T, useCont
 import { MatchReportPoints } from './MatchReportPoints.tsx';
 import { MatchReportStats } from './MatchReportStats.tsx';
 
-type Section = 'overview' | 'points';
+const sections = [
+  { value: 'overview', label: 'Overview', icon: 'chart' },
+  { value: 'sets', label: 'Set stats', icon: 'court' },
+  { value: 'points', label: 'Points', icon: 'history' },
+] as const;
+type Section = typeof sections[number]['value'];
 
 export function MatchReport({ record, projection, scoreboard, busy, onExportPDF, onExportCSV, onEditNotes, renderPointActions, scrollToTop }: {
   record: MatchRecord;
@@ -28,20 +33,29 @@ export function MatchReport({ record, projection, scoreboard, busy, onExportPDF,
   const { fontScale } = useWindowDimensions();
   const columns = width >= 900 && fontScale <= 1.3;
   const [section, setSection] = useState<Section>('overview');
-  const [initialFilter, setInitialFilter] = useState<'all' | 'notable'>('all');
+  const [filter, setFilter] = useState<PointFilter>('all');
+  const [selected, selectStage] = useState(0);
+  const multiSet = record.format.stages.length > 1;
   const [yourPlayer, opponent] = record.players;
   const yourName = yourPlayer.name;
   const opponentName = opponent.name;
   const names = useMemo(() => [yourName, opponentName] as const, [yourName, opponentName]);
   const stages = useMemo(() => buildPointByPoint(projection, names), [projection, names]);
   const noteSummary = useMemo(() => pointNoteSummary(projection.points, names), [projection.points, names]);
-  const notableCount = stages.reduce((sum, stage) => sum + stage.points.filter(p => p.notes || p.labels.length).length, 0);
+  const count = (choice: PointFilter) => stages.reduce((sum, stage) =>
+    sum + stage.points.filter(point => matchesFilter(point, choice)).length, 0);
+  const notableCount = count('notable');
+  const pressureCount = count('pressure');
   const matchNotes = record.matchNotes?.trim();
   const times = timingLabels(projection.timing);
   const details = [record.group, record.round, record.venue, record.surface, record.courtSetting, record.conditions].filter(Boolean).join(' · ');
-  const switchSection = (next: Section, filter: 'all' | 'notable' = 'all') => {
+  const switchSection = (next: Section, shortcut?: PointFilter) => {
     if (next === section) return;
-    setInitialFilter(filter);
+    // The overview counts the whole match. Jump to the first matching set.
+    if (shortcut) {
+      setFilter(shortcut);
+      selectStage(Math.max(0, stages.findIndex(stage => stage.points.some(point => matchesFilter(point, shortcut)))));
+    }
     setSection(next);
     scrollToTop();
   };
@@ -56,22 +70,26 @@ export function MatchReport({ record, projection, scoreboard, busy, onExportPDF,
     <View accessibilityRole="toolbar" accessibilityLabel="Match report sections" style={{
       flexDirection: 'row', gap: 4, padding: 4, borderRadius: 16, backgroundColor: '#e3ebe6',
     }}>
-      {([{ value: 'overview', label: 'Overview', icon: 'chart' }, { value: 'points', label: 'Point by point', icon: 'history' }] as const)
-        .map(({ value, label, icon }) => <Button key={value} toggle compact icon={icon} selected={section === value}
+      {sections.filter(item => multiSet || item.value !== 'sets')
+        .map(({ value, label, icon }) => <Button key={value} toggle compact {...(width / fontScale >= 365 || !multiSet ? { icon } : {})} selected={section === value}
           testID={`match-report-${value}`} style={{ flex: 1, minWidth: 0, borderRadius: 12, borderColor: 'transparent', backgroundColor: section === value ? c.accent : 'transparent' }}
           onPress={() => switchSection(value)}>{label}</Button>)}
     </View>
     {section === 'overview' && scoreboard}
     {projection.adjustments.length > 0 && <Notice>{adjustmentSummary(projection)}</Notice>}
-    {section === 'points' ? <MatchReportPoints stages={stages} names={names} initialFilter={initialFilter}
+    {section !== 'overview' ? <MatchReportPoints stages={stages} names={names} view={section}
+      selected={selected} selectStage={selectStage} filter={filter} setFilter={setFilter}
       renderActions={number => {
         const entry = projection.pointEntries[number - 1];
         return entry ? renderPointActions(entry) : null;
       }}
-      renderStats={(stats, title) => <MatchReportStats names={names} stats={stats} title={`${title} stats`} />}
+      renderStats={(stats, title) => <MatchReportStats names={names} stats={stats} title={`${title} stats`} showPressure />}
     /> : <View testID="match-report-columns" style={{ flexDirection: columns ? 'row' : 'column', alignItems: 'flex-start', gap: 16 }}>
       <View testID="match-report-primary" style={{ width: columns ? undefined : '100%', flex: columns ? 1.3 : undefined, minWidth: 0 }}>
-        <MatchReportStats title="Match stats" names={names} stats={projection.stats} showPressure />
+        <MatchReportStats title="Match stats" names={names} stats={projection.stats} showPressure
+          pressureLink={pressureCount > 0 && <Button compact icon="record" onPress={() => switchSection('points', 'pressure')}>
+            {`View pressure points (${pressureCount})`}
+          </Button>} />
       </View>
       <View testID="match-report-secondary" style={{ width: columns ? undefined : '100%', flex: columns ? 1 : undefined, minWidth: 0, gap: 14 }}>
         <Card style={{ gap: 9 }}>

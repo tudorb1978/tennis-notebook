@@ -6,6 +6,13 @@ import type { MatchRecord } from '../storage/model.ts';
 import { pointNoteSummary } from './pointNotes.ts';
 import { resultLabel } from './report.ts';
 
+export interface PerformanceFilters {
+  period: 'all' | '1' | '3' | '6' | '12' | 'custom';
+  customFrom: string;
+  customTo: string;
+  filtersOpen: boolean;
+}
+
 interface EventResult {
   id: string;
   date: string;

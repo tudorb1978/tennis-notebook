@@ -22,7 +22,7 @@ import { groupMatches, matchEventKey } from '../storage/matchGroups.ts';
 import type { MatchGroup } from '../storage/matchGroups.ts';
 import type { Backup, MatchDraft, MatchRecord, PlayerProfile, RecordingMode, UnstartedMatchRecord } from '../storage/model.ts';
 import { reportCSV } from '../reports/report.ts';
-import type { PlayerPerformanceReport } from '../reports/playerPerformance.ts';
+import type { PerformanceFilters, PlayerPerformanceReport } from '../reports/playerPerformance.ts';
 import type { MatchPDFVariant } from '../reports/pdf.ts';
 import { pointSavedSummary } from '../reports/pointSaved.ts';
 import type { PointSavedSummary } from '../reports/pointSaved.ts';
@@ -43,6 +43,7 @@ type Panel =
   | { kind: 'match-details' }
   | { kind: 'match-notes' }
   | { kind: 'export-match-pdf' }
+  | { kind: 'export-performance-pdf'; report: PlayerPerformanceReport }
   | { kind: 'pdf-ready'; pdf: PreparedPDF; title: string; description: string }
   | { kind: 'pick-event-for-match' }
   | { kind: 'pick-event-for-report' }
@@ -70,7 +71,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
   const [record, setRecord] = useState<MatchRecord | null>(null);
   const [selectedTab, setTab] = useState<Tab>('record');
   const [dialog, setPanel] = useState<Panel>(null);
-  const panel: Panel = dialog ?? (screen === 'match' && record?.draft.finishing ? { kind: 'point-details' } : null);
+  const panel: Panel = dialog ?? (screen === 'match' && selectedTab === 'record' && record?.draft.finishing ? { kind: 'point-details' } : null);
   const [guideOpen, setGuideOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -82,6 +83,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
   const [search, setSearch] = useState<string | null>(null);
   const [createdMatchId, setCreatedMatchId] = useState<string | null>(null);
   const [setupEvent, setSetupEvent] = useState<MatchGroup | null>(null);
+  const [eventReturn, setEventReturn] = useState<PerformanceFilters | null>(null);
   const [reportPlayerId, setReportPlayerId] = useState('');
   const [reportEventKey, setReportEventKey] = useState<string | null>(null);
   const setCurrent = (next: MatchRecord | null) => { current.current = next; setRecord(next); };
@@ -105,7 +107,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
       const active = library.matches.find(m => m.id === resumeId);
       if (active && active.firstServer !== null && canRecordMatch(matchSummary(active).score.status)) {
         current.current = active; setRecord(active); setTab('record'); setScreen('match');
-      } else { setCurrent(null); setScreen('home'); }
+      } else { setCurrent(null); setEventReturn(null); setScreen('home'); }
     } catch (e) { setFailure({ message: e instanceof Error ? e.message : 'Could not open saved records.', reload: true }); setScreen('home'); }
   }, [dependencies]);
   useEffect(() => { void load(); }, [load]);
@@ -204,8 +206,14 @@ export function useNotebook(dependencies: NotebookDependencies) {
   const skipToLastShot = () => mutate(skipDraftToLastShot, notifyEntrySaved);
   const revisitService = (step: 'first-serve' | 'return-result') => mutate(m => revisitDraftService(m, step), notifyEntrySaved);
   const backServiceDetail = () => mutate(backDraftService, notifyEntrySaved);
-  const home = () => external(async () => { await repository.current!.setResumeId(null); setPanel(null); setCurrent(null); setScreen('home'); setNotice(''); });
-  const openMatch = async (id: string, choice?: 'resume' | 'report') => {
+  const backToEvent = screen === 'match' && eventReturn !== null;
+  const home = () => external(async () => {
+    await repository.current!.setResumeId(null);
+    setPanel(null); setCurrent(null); setNotice('');
+    setScreen(backToEvent ? 'player-report' : 'home');
+    if (!backToEvent) setEventReturn(null);
+  });
+  const openMatch = async (id: string, choice?: 'resume' | 'report', returnFilters?: PerformanceFilters) => {
     let resume = false;
     await external(async () => {
       const latest = await repository.current!.getMatch(id);
@@ -219,7 +227,9 @@ export function useNotebook(dependencies: NotebookDependencies) {
         setPanel({ kind: 'open-paused-match', match: latest });
         return;
       }
-      await repository.current!.setResumeId(latest.id);
+      // Viewing a result must never resume a paused match or redirect the next cold launch.
+      if (!returnFilters) await repository.current!.setResumeId(latest.id);
+      setEventReturn(returnFilters ?? null);
       setCreatedMatchId(null);
       setCurrent(latest); setPanel(null); setScreen('match'); setNotice('');
       setTab(choice !== 'report' && canRecordMatch(status) ? 'record' : 'report');
@@ -308,6 +318,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
     // An empty selection asks which player to report on for a shared event.
     const defaultPlayer = event ? visiblePlayer : players[0]?.id;
     setReportPlayerId(filter === 'all' ? defaultPlayer ?? '' : filter);
+    setEventReturn(null);
     setReportEventKey(event?.key ?? null);
     setScreen('player-report');
   };
@@ -426,6 +437,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
     setPanel(null);
     setGuideOpen(false);
     if (activeId && !current.current) {
+      setEventReturn(null);
       setScreen('home');
       setNotice('This match is no longer available. The match list has been refreshed.');
     } else {
@@ -443,7 +455,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
     if (!record) return;
     await repository.current!.deleteMatch(record.id, record.revision);
     setMatches(rows => rows.filter(match => match.id !== record.id));
-    setPanel(null); setCurrent(null); setScreen('home'); setNotice('Match deleted.');
+    setPanel(null); setCurrent(null); setEventReturn(null); setScreen('home'); setNotice('Match deleted.');
   });
   const saveMatchNotes = (matchNotes: string) => mutate(m => ({ ...m, matchNotes }), () => {
     setPanel(null); setNotice('Match notes saved.');
@@ -473,17 +485,24 @@ export function useNotebook(dependencies: NotebookDependencies) {
       setPanel(null); setScreen('home'); setNotice(`Restored ${result.newMatches} matches. Existing records were kept.`);
     });
   };
-  const exportMatchPDF = (variant: MatchPDFVariant, title: string) => external(async () => {
+  const exportMatchPDF = (variant: MatchPDFVariant, title: string, includeObservations: boolean) => external(async () => {
     if (!record) return;
-    const pdf = await dependencies.files.exportMatchPDF(record, variant);
-    setPanel(pdf ? { kind: 'pdf-ready', pdf, title, description: `${record.players[0].name} vs ${record.players[1].name}` } : null);
+    const pdf = await dependencies.files.exportMatchPDF(record, variant, includeObservations);
+    setPanel(pdf ? { kind: 'pdf-ready', pdf, title, description: `${record.players[0].name} vs ${record.players[1].name}${includeObservations ? ' · Personal observations included' : ''}` } : null);
   });
-  const exportPlayerPDF = (report: PlayerPerformanceReport) => external(async () => {
-    const pdf = await dependencies.files.exportPlayerPDF(report);
-    if (pdf) setPanel({ kind: 'pdf-ready', pdf, title: report.eventName ? 'Event report' : 'Player performance', description: `${report.name} · ${report.scope}` });
+  const exportPlayerPDF = (report: PlayerPerformanceReport, include: boolean, share = false) => external(async () => {
+    // Apply the same privacy choice to download, native preview and web sharing.
+    const output = include ? report : { ...report, noteSummary: [] };
+    if (share && dependencies.files.sharePlayerPDF) {
+      await dependencies.files.sharePlayerPDF(output);
+      setPanel(null);
+      return;
+    }
+    const pdf = await dependencies.files.exportPlayerPDF(output);
+    setPanel(pdf ? { kind: 'pdf-ready', pdf, title: report.eventName ? 'Event report' : 'Player performance', description: `${report.name} · ${report.scope}${include ? ' · Personal observations included' : ''}` } : null);
   });
-  const shareReport = dependencies.files.sharePlayerPDF;
-  const sharePlayerPDF = shareReport && ((report: PlayerPerformanceReport) => external(() => shareReport(report)));
+  const sharePlayerPDF = dependencies.files.sharePlayerPDF &&
+    ((report: PlayerPerformanceReport, include: boolean) => exportPlayerPDF(report, include, true));
   const exportMatchCSV = () => external(async () => {
     if (record) await dependencies.files.shareText(`tennis-match-${record.id}.csv`, reportCSV(record), 'text/csv');
   });
@@ -501,7 +520,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
 
   return {
     screen, players, matches, issues, record, panel, guideOpen, busy, error: failure?.message ?? '', notice, savedPoint, entrySavedVersion,
-    filter, search, setSearch, createdMatchId, setupEvent, reportPlayerId, reportEventKey, projection, canRecord, tab,
+    filter, search, setSearch, createdMatchId, backToEvent, eventReturn, setupEvent, reportPlayerId, reportEventKey, projection, canRecord, tab,
     pointServer, serverCheck, confirmServer, endingDraft, strokeMenuOpen, allowServeStroke, selectedEntry, groups, events, reportEvent,
     available: repository.current !== null, canRetrySave: !!failure?.retry, canReload: !!failure?.reload,
     setFilter, setReportPlayerId, setReportEventKey, selectTab, openPanel, setPanel, setGuideOpen, setError, setNotice,

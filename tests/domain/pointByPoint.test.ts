@@ -4,7 +4,7 @@ import { replayMatch } from '../../src/domain/history.ts';
 import type { MatchEvent } from '../../src/domain/history.ts';
 import { emptyObservations } from '../../src/domain/points.ts';
 import { presets } from '../../src/domain/presets.ts';
-import { buildPointByPoint } from '../../src/reports/pointByPoint.ts';
+import { buildPointByPoint, matchesFilter } from '../../src/reports/pointByPoint.ts';
 
 const format = presets['fast4-match-tiebreak'];
 const names = ['Stefan', 'Harry'] as const;
@@ -43,13 +43,21 @@ test('Point-by-point reports preserve point order, stage scores and the recorded
     serve: 'Stefan served out of turn · First serve fault · Second serve in · Return in (backhand)',
     pressure: ['Set point for Stefan'],
     labels: [
-      { text: 'Very long rally (est. over 25 shots)', tone: 'rally' },
-      { text: 'Call was disputed and incorrect · Call by Official', tone: 'neutral' },
-      { text: 'Stefan · Great effort', tone: 'positive' },
-      { text: 'Harry · Anger or frustration (racket smashing or tears)', tone: 'negative' },
+      { measurement: true, text: 'Very long rally (est. over 25 shots)', tone: 'rally' },
+      { measurement: false, text: 'Call was disputed and incorrect · Call by Official', tone: 'neutral' },
+      { measurement: false, text: 'Stefan · Great effort', tone: 'positive' },
+      { measurement: false, text: 'Harry · Anger or frustration (racket smashing or tears)', tone: 'negative' },
     ],
     notes: 'Recovered after chasing a drop shot.',
   });
+  const [shared] = buildPointByPoint(replayMatch(format, 0, events), names, false);
+  assert.deepEqual(shared?.rows[0], { id: 'first-score', scoreBefore: '0–0 · 0–0', scoreAfter: '3–3 · TB 6–5', reason: 'Other' });
+  assert.deepEqual(shared?.points[0]?.labels, [{ measurement: true, text: 'Very long rally (est. over 25 shots)', tone: 'rally' }]);
+  assert.equal(shared?.points[0]?.notes, '');
+  assert.equal(matchesFilter(shared!.points[0]!, 'pressure'), true);
+  assert.equal(matchesFilter(shared!.points[0]!, 'notable'), false);
+  assert.equal(matchesFilter(stages[0]!.points[0]!, 'notable'), true);
+  assert.deepEqual(shared?.stats, stages[0]?.stats);
   assert.equal(stages[1]?.points[0]?.scoreBefore, '2–3 30–40');
   assert.equal(stages[1]?.points[0]?.winnerSide, 1);
   assert.equal(stages[2]?.points[0]?.scoreBefore, '9–8');

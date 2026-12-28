@@ -48,9 +48,17 @@ function Main() {
     entrySavedVersion, filter, setupEvent, reportPlayerId, projection, canRecord, tab, strokeMenuOpen,
     groups, events, reportEvent, available, canRetrySave, canReload, setFilter, setReportPlayerId,
     selectTab, openPanel, dismissSavedPoint, home, openMatch, handleBack, togglePointServer, showSetup,
-    showPlayerReport, saveSetup, openMatchNotes, undo, reloadSavedRecords, retrySave, exportPlayerPDF,
+    showPlayerReport, saveSetup, openMatchNotes, undo, reloadSavedRecords, retrySave,
     exportMatchCSV
   } = state;
+  const reportOffset = useRef(0);
+  useEffect(() => {
+    if (screen !== 'player-report') return;
+    if (!state.eventReturn) { reportOffset.current = 0; return; }
+    const y = reportOffset.current;
+    const frame = requestAnimationFrame(() => mainScroll.current?.scrollTo({ y, animated: false }));
+    return () => cancelAnimationFrame(frame);
+  }, [screen, state.eventReturn]);
   const layout = useLayout({ wide: screen === 'home' || screen === 'player-report' || (screen === 'match' && tab === 'report') });
   useKeyboardReveal(mainScroll, !panel && !guideOpen && !strokeMenuOpen);
   useEffect(() => {
@@ -60,6 +68,8 @@ function Main() {
     const listener = BackHandler.addEventListener('hardwareBackPress', handleBack);
     return () => listener.remove();
   });
+  const busyLabel = panel?.kind === 'export-match-pdf' || panel?.kind === 'export-performance-pdf'
+    ? 'Preparing PDF…' : panel?.kind === 'pdf-ready' ? 'Opening PDF…' : 'Saving…';
   const errorBlock = error ? <Stack>
     <Notice error>{error}</Notice>
     {canRetrySave && <Button disabled={busy} onPress={() => void retrySave()}>Retry saving</Button>}
@@ -95,8 +105,8 @@ function Main() {
         <Image source={require('./assets/tennis-notebook-mark.png')} resizeMode="contain" style={{ width: 37, height: 37 }} accessible={false} />
         <Image source={require('./assets/tennis-notebook-wordmark.png')} accessible accessibilityLabel="Tennis Notebook"
           resizeMode="contain" style={{ width: 114, height: 36, tintColor: c.ink }} />
-      </View> : <Button quiet compact icon="chevron-left" testID="back-to-matches" disabled={busy} onPress={() => void home()}>Matches</Button>}
-      {busy ? <View accessibilityLiveRegion="polite"><T small muted>Saving…</T></View>
+      </View> : <Button quiet compact icon="chevron-left" testID="back-to-matches" disabled={busy} onPress={() => void home()}>{state.backToEvent ? (state.reportEventKey ? 'Event stats' : 'Performance') : 'Matches'}</Button>}
+      {busy ? <View accessibilityLiveRegion="polite"><T small muted>{busyLabel}</T></View>
         : screen === 'home' ? <Button icon="settings" compact style={{ paddingHorizontal: 12, borderRadius: 16 }} disabled={!available} onPress={() => openPanel('settings')}>Settings</Button>
         : screen === 'match' && record && <Row style={{ flex: 1, minWidth: 0, justifyContent: 'flex-end', gap: 6 }}>
           {showRecordingNotes && <Button compact icon="note" label="Match notes" onPress={openMatchNotes} style={{ paddingHorizontal: 7 }}>Match notes</Button>}
@@ -125,7 +135,9 @@ function Main() {
             onOpenMatch={id => void openMatch(id)}
           />
         </Content>
-      </View> : <ScrollView ref={mainScroll} key={`${screen}-${tab}-${screen === 'match' && tab === 'record' ? record?.mode : ''}`} keyboardShouldPersistTaps="handled" contentContainerStyle={[layout.content, compact && { paddingTop: 0 }]}
+      </View> : <ScrollView ref={mainScroll}
+        onScroll={screen === 'player-report' ? e => { reportOffset.current = e.nativeEvent.contentOffset.y; } : undefined}
+        scrollEventThrottle={64} key={`${screen}-${tab}-${screen === 'match' && tab === 'record' ? record?.mode : ''}`} keyboardShouldPersistTaps="handled" contentContainerStyle={[layout.content, compact && { paddingTop: 0 }]}
         onKeyboardDidShow={() => { if (!panel && !guideOpen) revealFocusedInput(mainScroll); }}
         onLayout={() => { if (!panel && !guideOpen) revealFocusedInput(mainScroll); }}>
         <Content testID="app-content">
@@ -135,8 +147,8 @@ function Main() {
           : screen === 'player-report' ? <PlayerPerformance
             players={players} matches={matches} playerId={reportPlayerId} event={reportEvent} hasEvents={events.length > 0} busy={busy}
             onPlayer={setReportPlayerId} onChooseEvent={() => openPanel('pick-event-for-report')}
-            onExport={report => void exportPlayerPDF(report)}
-            onShare={state.sharePlayerPDF}
+            onExport={report => state.setPanel({ kind: 'export-performance-pdf', report })}
+            onResult={(id, filters) => void openMatch(id, 'report', filters)} returnFilters={state.eventReturn}
           />
           : record && projection ? tab === 'report'
             ? <MatchReport key={record.id} record={record} projection={projection} scoreboard={scoreboard} busy={busy}

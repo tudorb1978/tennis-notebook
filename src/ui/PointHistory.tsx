@@ -3,9 +3,7 @@ import { other } from '../domain/scoring.ts';
 import { serverReasons } from '../domain/serviceOrder.ts';
 import { hasPointNotes } from '../domain/pointNotes.ts';
 import type { PointObservations } from '../domain/points.ts';
-import { pointEndingLabel, pointScoreBefore } from '../reports/report.ts';
-import { pointNoteLabels } from '../reports/pointNotes.ts';
-import { serveDescription } from '../reports/pointByPoint.ts';
+import { pointEntry } from '../reports/pointByPoint.ts';
 import { Button, Card, Eyebrow, Heading, Notice, Row, Stack, T, useTheme } from './kit.tsx';
 import type { NotebookController } from '../application/useNotebook.ts';
 
@@ -35,23 +33,27 @@ export function PointHistory({ state }: { state: PointControls & Pick<NotebookCo
       <T small muted>{projection.points.length} {projection.points.length === 1 ? 'point' : 'points'} recorded · Newest first</T>
     </View>
     {projection.hasScoreCorrections && <Notice>The score was adjusted. Statistics use recorded points only.</Notice>}
-    {[...projection.pointEntries].reverse().map(({ id, point }, index) => <Card key={id} style={{ gap: 5 }}>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Eyebrow>Point {projection.points.length - index} · {point.context.phase === 'match-tie-break' ? 'Match tie-break' : `Set ${point.context.stage + 1}` }</Eyebrow>
-        <T small muted>Before · {pointScoreBefore(point, true)}</T>
-      </Row>
-      <Row style={{ flexWrap: 'nowrap' }}>
-        <View style={{ borderRadius: 8, paddingHorizontal: 9, paddingVertical: 3, backgroundColor: c.reportPlayers[point.winner].header }}>
-          <T small bold style={{ color: c.reportPlayers[point.winner].ink }}>{point.winner ? 'L' : 'W'}</T>
-        </View>
-        <T bold style={{ flex: 1 }}>{names[point.winner]} won</T>
-      </Row>
-      <T small>{pointEndingLabel(point, names)}</T>
-      <T small muted>{serveDescription(point, names)}</T>
-      {pointNoteLabels(point.observations, names).map((label, i) => <T key={i} small muted>{label}</T>)}
-      {point.observations?.notes ? <T small>{point.observations.notes}</T> : null}
-      <PointActions state={state} id={id} observations={point.observations} />
-    </Card>)}
+    {[...projection.pointEntries].reverse().map(({ id, point }, index) => {
+      const entry = pointEntry(point, projection.points.length - index, names);
+      return <Card key={id} style={{ gap: 5 }}>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <Eyebrow>Point {entry.number} · {point.context.phase === 'match-tie-break' ? 'Match tie-break' : `Set ${point.context.stage + 1}` }</Eyebrow>
+          <T small muted>Before · {entry.scoreBefore}</T>
+        </Row>
+        <Row style={{ flexWrap: 'nowrap' }}>
+          <View style={{ borderRadius: 8, paddingHorizontal: 9, paddingVertical: 3, backgroundColor: c.reportPlayers[point.winner].header }}>
+            <T small bold style={{ color: c.reportPlayers[point.winner].ink }}>{point.winner ? 'L' : 'W'}</T>
+          </View>
+          <T bold style={{ flex: 1 }}>{names[point.winner]} won</T>
+        </Row>
+        <T small>{entry.ending}</T>
+        <T small muted>{entry.serve}</T>
+        {entry.pressure.length > 0 && <T small bold style={{ color: c.accent }}>{entry.pressure.join(' · ')}</T>}
+        {entry.labels.map(({ text }, i) => <T key={i} small muted>{text}</T>)}
+        {entry.notes ? <T small>{entry.notes}</T> : null}
+        <PointActions state={state} id={id} observations={point.observations} />
+      </Card>;
+    })}
     {!projection.points.length && <Card><T muted>Recorded points will appear here.</T></Card>}
     {actions.length > 0 && <Card style={{ gap: 7 }}>
       <T bold>Score and match actions</T>

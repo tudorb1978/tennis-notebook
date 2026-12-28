@@ -20,6 +20,8 @@ function fixture() {
       returnResult: i === 1 ? 'winner' : i === 8 ? 'error' : 'unknown',
       returnStroke: i === 1 ? 'forehand' : 'unknown',
       errorDirection: i === 23 ? 'net' : i === 5 ? 'unknown' : null,
+      playerNotes: i === 10 ? [['great-effort'], ['frustration']] : [[], []],
+      disputed: i === 11, callBy: i === 11 ? 'official' : null,
       notes: i === 2 ? 'Aim <deep> & wide' : '',
     };
     const input = i === 0 ? { type: 'ace', actor: 0 } : i === 23 ? { type: 'double-fault', actor: 0 }
@@ -103,6 +105,20 @@ function fixture() {
     await expect(page.getByLabel('First, Wide: 1', { exact: true })).toBeVisible();
     await expect(page.getByLabel('Second, Net: 1', { exact: true })).toBeVisible();
     await page.getByTestId('match-report-points').click();
+    await page.getByTestId('report-points-notable').click();
+    await expect(page.locator('[data-testid^="report-point-"]')).toHaveCount(3);
+    await expect(page.getByTestId('report-point-11')).toContainText('Great effort');
+    await expect(page.getByTestId('report-point-12')).toContainText('Call was disputed');
+    await expect(page.getByTestId('report-point-6')).toHaveCount(0);
+    await page.screenshot({ path: path.join(output, 'notable.png') });
+    await page.getByTestId('match-report-sets').click();
+    await expect(page.getByText('Set 1 stats', { exact: true })).toBeVisible();
+    await page.screenshot({ path: path.join(output, 'set-stats.png') });
+    await page.getByTestId('match-report-points').click();
+    await expect(page.getByTestId('report-points-notable')).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('report-points-all').click();
+    await expect(page.getByTestId('report-point-6')).toContainText('Normal rally');
+    console.log('PASS Only personal observations and written notes enter Notable. Measurements stay in All points');
     const change = page.getByTestId('report-server-change');
     await expect(change).toHaveCount(1);
     for (const label of ['Server change', 'Alex', 'Jamie', 'Manual switch', '1–1 · 40–40']) await expect(change).toContainText(label);
@@ -116,13 +132,28 @@ function fixture() {
     await expect(page.getByTestId('report-point-4')).toContainText('1–1 15–0');
     await adjustment.scrollIntoViewIfNeeded();
     await page.screenshot({ path: path.join(output, 'score-adjustment.png') });
+    const observations = page.getByTestId('pdf-observations');
+    async function withObservations() {
+      await button('PDF report').click();
+      await expect(observations).not.toBeChecked();
+      await observations.click();
+    }
     await button('PDF report').click();
+    await expect(observations).not.toBeChecked();
+    await expect.poll(() => page.getByTestId('match-pdf-match-and-sets').locator('img')
+      .evaluateAll(images => images.filter(image => image.complete && image.naturalWidth > 0).length)).toBe(2);
+    await page.screenshot({ path: path.join(output, 'export.png') });
+    const shared = await pdf('without-observations', button(/^Full combined report\./));
+    assert.doesNotMatch(shared, /Worked on consistency|Aim <deep>|Great effort|frustration|Call was disputed|player observations/);
+    assert.match(shared, /Normal rally/);
+    assert.match(shared, /Dispute \/ referee decision/);
+    await withObservations();
     const summary = await pdf('summary', button(/^Match stats summary\./));
-    await button('PDF report').click();
+    await withObservations();
     const sets = await pdf('match-and-sets', button(/^Match & set stats summaries\./));
-    await button('PDF report').click();
+    await withObservations();
     const detailed = await pdf('points', button(/^Point by point\./));
-    await button('PDF report').click();
+    await withObservations();
     const combined = await pdf('combined', button(/^Full combined report\./));
     for (const text of [summary, sets, combined]) {
       assert.match(text, /Match stats /);
@@ -148,6 +179,8 @@ function fixture() {
     }
     console.log('PASS Multi-set exports include only played sets, even during the first set');
     for (const text of [detailed, combined]) {
+      assert.match(text, /Great effort/);
+      assert.match(text, /Call was disputed/);
       assert.match(text, /Service order changed once/);
       assert.equal(text.match(/Server change/g)?.length, 1);
       assert.match(text, /Server change · Alex → Jamie · 1-1 · 40-40 Reason · Manual switch/);
@@ -169,9 +202,34 @@ function fixture() {
     await page.screenshot({ path: path.join(output, 'event-overview.png') });
     await button('Show match results').click();
     await expect(page.getByText('vs Jamie', { exact: true })).toBeVisible();
+    await button('Show report filters').click();
+    await button('Custom period').click();
+    const from = page.getByRole('textbox', { name: 'From (YYYY-MM-DD)' });
+    await from.fill('2026-11-01');
+    await page.getByRole('textbox', { name: 'To (YYYY-MM-DD)' }).fill('2026-11-30');
+    await button('Hide report filters').click();
+    await page.getByTestId('event-result-rate').click();
+    await expect(page.getByRole('heading', { name: 'Match report' })).toBeVisible();
+    await button('Event stats').click();
+    await expect(page.getByTestId('event-result-rate')).toBeVisible();
+    await page.screenshot({ path: path.join(output, 'event-return.png') });
+    await button('Show report filters').click();
+    await expect(from).toHaveValue('2026-11-01');
+    await expect(button('Custom period')).toHaveAttribute('aria-pressed', 'true');
+    await button('Hide report filters').click();
+    console.log('PASS Opening a result goes directly to Report and returns to the same event, custom dates and expanded results');
+    await button('PDF report').click();
     await button('Share PDF').click();
     await expect.poll(() => page.evaluate(() => window.sharedPDF)).toEqual({ name: 'Alex-Practice-event-report.pdf', header: '%PDF-' });
-    const eventReport = await pdf('event', button('Export event PDF'));
+    await button('PDF report').click();
+    const eventReport = await pdf('event', button('Download PDF'));
+    assert.doesNotMatch(eventReport, /Great effort|frustration|Disputed calls/);
+    await withObservations();
+    const eventWithNotes = await pdf('event-with-observations', button('Download PDF'));
+    assert.match(eventWithNotes, /Great effort/);
+    assert.match(eventWithNotes, /Disputed calls/);
+    assert.doesNotMatch(eventWithNotes, /Worked on consistency|Aim <deep>/);
+    console.log('PASS Optional personal observations apply per file and event PDFs never include written notes');
     assert.match(eventReport, /EVENT REPORT/);
     assert.match(eventReport, /Match results .*Jamie .*In progress 40/);
     assert.match(eventReport, /Event totals Metric Alex Opponents Points won 20 20 Aces 1 Not recorded Double faults 1 Not recorded Return winners Not recorded 1/);

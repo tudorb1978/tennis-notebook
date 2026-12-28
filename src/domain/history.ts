@@ -7,6 +7,8 @@ import type { PointInput, RecordedPoint } from './points.ts';
 import { checkAfterPoint, serverReasons } from './serviceOrder.ts';
 import type { ServerCheck, ServerReason } from './serviceOrder.ts';
 
+export const adjustmentReasons = ['Different score on court', 'Dispute / referee decision', 'I made a mistake', 'Other'] as const;
+
 export type MatchEvent = { readonly id: string; readonly recordedAt?: string } & (
   | { readonly type: 'point'; readonly input: PointInput }
   | { readonly type: 'edit-point'; readonly targetId: string; readonly input: PointInput;

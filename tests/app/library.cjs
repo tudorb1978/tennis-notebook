@@ -15,7 +15,8 @@ function season() {
       group: 'Practice', venue: '', round: '', surface: '', conditions: '', mode: 'score',
       players: [{ id: player.id, name: player.name }, { id: null, name: 'Opponent ' + i }],
       format: presets['fast4-single'], firstServer: 0, draft: emptyDraft(),
-      events: [{ type: 'point', id: 'p', input: { type: 'winner-only', winner: 0 } }],
+      events: [{ type: 'point', id: 'p', input: { type: 'winner-only', winner: 0 } },
+        ...(i === 248 ? [{ type: 'lifecycle', id: 'pause', action: { type: 'suspend' } }] : [])],
     };
   });
   return { application: 'tennis-tracker', schemaVersion: 1, exportedAt: createdAt, players, matches };
@@ -41,6 +42,20 @@ function season() {
     await expect(page.getByText('Choose a player to see their full event report.')).toBeVisible();
     await button('Alex').click();
     await expect(page.getByTestId('player-report-results')).toContainText('Alex');
+    await button('Sam').click();
+    await expect(page.getByTestId('player-report-results')).toContainText('Sam');
+    await button('Alex').click();
+    await button('Show match results').click();
+    const paused = page.getByTestId('event-result-game-248');
+    await expect(paused).toContainText('Paused');
+    await paused.scrollIntoViewIfNeeded();
+    await paused.click();
+    await expect(page.getByRole('heading', { name: 'Match report' })).toBeVisible();
+    await expect(page.getByText('Match paused', { exact: true })).toBeVisible();
+    await button('Event stats').click();
+    await expect(paused).toBeInViewport();
+    await expect(paused).toContainText('Paused');
+    console.log('PASS Shared events switch player directly and return to the paused result without resuming');
     await page.getByTestId('back-to-matches').click();
     await page.getByTestId('library-search').click();
     const search = page.getByRole('textbox', { name: 'Search matches' });
@@ -52,7 +67,8 @@ function season() {
     await expect(page.getByText('125 matches · 125 recorded points')).toBeVisible();
     await expect(page.getByLabel('Sam, Aces: not recorded', { exact: true })).toBeVisible();
     const eventPDF = page.waitForEvent('download');
-    await button('Export event PDF').click();
+    await button('PDF report').click();
+    await button('Download PDF').click();
     assert.equal((await eventPDF).suggestedFilename(), 'Sam-Practice-event-report.pdf');
     await page.getByTestId('back-to-matches').click();
     await expect(search).toHaveValue('opponent 249');

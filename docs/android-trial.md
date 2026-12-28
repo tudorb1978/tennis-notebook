@@ -34,7 +34,7 @@ For a large library, save **every numbered file** from the same export. Use **Re
 
 If the home screen warns about unreadable records, open **Settings → Backup and restore**. Choose **Back up readable records** and **Save recovery file**. Keep both private. The records backup can be restored normally. The recovery file contains the original unreadable rows for manual repair. Keep the original installation until those records are recovered. If the app says a newer version is needed, update it and check again.
 
-PDF report and Export points CSV are available from a match's Report tab. Sharing opens the device's chooser; the app does not publish reports or send them automatically.
+PDF report and Export points CSV are available from a match's Report tab. Personal observations are off by default for each PDF. Names and match details still appear. Check the PDF before sharing. CSV files may include notes. Sharing opens the device’s chooser.
 
 ## Current scope
 

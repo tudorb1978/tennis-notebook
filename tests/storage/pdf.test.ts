@@ -33,25 +33,25 @@ test('Match and set summaries require a multi-set format even when called outsid
 test('Long point notes paginate into a valid report without a native print renderer', async () => {
   const match = fixture();
   match.events = Array.from({ length: 20 }, (_, i) => ({ id: `point-${i}`, type: 'point' as const, input: { type: 'winner-only' as const, winner: 0 as const, observations: { ...emptyDraft().observations, notes: 'Backhand depth under pressure. '.repeat(30) } } }));
-  const pdf = await PDFDocument.load(await createMatchPDF(match, assets));
+  const pdf = await PDFDocument.load(await createMatchPDF(match, assets, 'combined', true));
   assert.ok(pdf.getPageCount() > 2);
 });
 test('An adjustment without any recorded points can carry a multi-page reason', async () => {
   const match = fixture();
   match.events = [{ type: 'correction', id: 'adjust', reason: 'Score agreed after the break. '.repeat(300),
     correction: { games: [2, 1], points: [0, 0], nextServer: 1 } }];
-  const pdf = await PDFDocument.load(await createMatchPDF(match, assets, 'point-by-point'));
+  const pdf = await PDFDocument.load(await createMatchPDF(match, assets, 'point-by-point', true));
   assert.ok(pdf.getPageCount() > 1);
 });
 test('Multi-page match notes start below their heading without wasting a page', async () => {
   const match = fixture();
   match.matchNotes = Array(48).fill('Use more depth on the return.').join('\n');
-  const pdf = await PDFDocument.load(await createMatchPDF(match, assets));
+  const pdf = await PDFDocument.load(await createMatchPDF(match, assets, 'combined', true));
   assert.equal(pdf.getPageCount(), 2);
 });
 test('Unsupported font characters fail explicitly rather than losing player names', async () => {
   const match = fixture(); match.players[0].name = '\u{10FFFF}';
-  await assert.rejects(createMatchPDF(match, assets), /font cannot display/);
+  await assert.rejects(createMatchPDF(match, assets, 'combined', true), /font cannot display/);
 });
 
 test('Event results exclude unstarted matches and pool attempts from both sides before calculating rates', async () => {

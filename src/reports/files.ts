@@ -118,16 +118,16 @@ function matchPDFFilename(record: MatchRecord, variant: MatchPDFVariant): string
   return `${players.join('-vs-')}-${record.date}-${variant}.pdf`;
 }
 
-export function prepareMatchPDF(record: MatchRecord, variant: MatchPDFVariant): Promise<PreparedPDF> {
-  return prepareReportPDF(matchPDFFilename(record, variant), assets => createMatchPDF(record, assets, variant));
+export function prepareMatchPDF(record: MatchRecord, variant: MatchPDFVariant, includeObservations: boolean): Promise<PreparedPDF> {
+  return prepareReportPDF(matchPDFFilename(record, variant), assets => createMatchPDF(record, assets, variant, includeObservations));
 }
 
 export function preparePlayerPerformancePDF(report: PlayerPerformanceReport): Promise<PreparedPDF> {
   return prepareReportPDF(performanceFilename(report), assets => createPlayerPerformancePDF(report, assets));
 }
 
-export function sharePDF(record: MatchRecord, variant: MatchPDFVariant): Promise<void> {
-  return shareReportPDF(matchPDFFilename(record, variant), assets => createMatchPDF(record, assets, variant));
+export function sharePDF(record: MatchRecord, variant: MatchPDFVariant, includeObservations: boolean): Promise<void> {
+  return shareReportPDF(matchPDFFilename(record, variant), assets => createMatchPDF(record, assets, variant, includeObservations));
 }
 
 export function downloadPlayerPerformancePDF(report: PlayerPerformanceReport): Promise<void> {

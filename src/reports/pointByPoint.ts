@@ -1,4 +1,4 @@
-import type { MatchProjection } from '../domain/history.ts';
+import { adjustmentReasons, type MatchProjection } from '../domain/history.ts';
 import { errorDirections } from '../domain/pointDetails.ts';
 import { summarisePoints } from '../domain/points.ts';
 import type { RecordedPoint } from '../domain/points.ts';
@@ -66,7 +66,17 @@ export function serveDescription(point: RecordedPoint, names: readonly [string, 
   return details.join(' · ');
 }
 
-function pointEntry(point: RecordedPoint, number: number, names: readonly [string, string]): PointByPointEntry {
+export type PointFilter = 'all' | 'notable' | 'pressure';
+
+export function isNotable(point: PointByPointEntry) {
+  return Boolean(point.notes) || point.labels.some(label => !label.measurement);
+}
+
+export function matchesFilter(point: PointByPointEntry, filter: PointFilter) {
+  return filter === 'all' || (filter === 'pressure' ? point.pressure.length > 0 : isNotable(point));
+}
+
+export function pointEntry(point: RecordedPoint, number: number, names: readonly [string, string], includeObservations = true): PointByPointEntry {
   const { observations } = point;
   return {
     number,
@@ -77,8 +87,8 @@ function pointEntry(point: RecordedPoint, number: number, names: readonly [strin
     pressure: point.stakes.flatMap((stakes, side) => stakes
       .filter(stake => stake !== 'set' || !stakes.includes('match'))
       .map(stake => `${stake[0]!.toUpperCase()}${stake.slice(1)} point for ${names[side]}`)),
-    labels: pointNoteDetails(observations, names),
-    notes: observations?.notes.trim() ?? '',
+    labels: pointNoteDetails(observations, names).filter(label => includeObservations || label.measurement),
+    notes: includeObservations ? observations?.notes.trim() ?? '' : '',
   };
 }
 
@@ -88,7 +98,7 @@ function adjustmentScore(stage: CurrentStage): string {
   return `${stage.games.join('–')} · ${stage.phase === 'set-tie-break' ? 'TB ' : ''}${points}`;
 }
 
-export function buildPointByPoint(projection: MatchProjection, names: readonly [string, string]): PointByPointStage[] {
+export function buildPointByPoint(projection: MatchProjection, names: readonly [string, string], includeObservations = true): PointByPointStage[] {
   const { score, points, adjustments } = projection;
   const buckets = score.format.stages.map(() => ({
     recorded: [] as RecordedPoint[],
@@ -103,13 +113,14 @@ export function buildPointByPoint(projection: MatchProjection, names: readonly [
       const scoreBefore = adjustmentScore(before);
       buckets[before.index]!.rows.push(change.type === 'server-change'
         ? { id, score: scoreBefore, from: names[change.from], to: names[other(change.from)], reason: serverReasons[change.reason] }
-        : { id, scoreBefore, scoreAfter: adjustmentScore(change.after), reason: change.reason });
+        : { id, scoreBefore, scoreAfter: adjustmentScore(change.after), reason:
+            includeObservations || adjustmentReasons.some(choice => choice === change.reason) ? change.reason : 'Other' });
     }
     const point = points[index];
     if (!point) break;
     const stage = buckets[point.context.stage]!;
     stage.recorded.push(point);
-    stage.rows.push(pointEntry(point, index + 1, names));
+    stage.rows.push(pointEntry(point, index + 1, names, includeObservations));
   }
   const stageData = (index: number) => {
     const { recorded, rows } = buckets[index]!;

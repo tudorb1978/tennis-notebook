@@ -310,7 +310,7 @@ try:
     for variant in ('summary', 'match-and-sets', 'point-by-point', 'combined'):
         tap(resource='match-pdf-export', scroll=True)
         wait_for(text='Export match PDF')
-        tap(resource=f'match-pdf-{variant}')
+        tap(resource=f'match-pdf-{variant}', scroll=True)
         exercise_prepared_pdf(f'Match {variant}', variant)
         wait_for(resource='match-pdf-export')
     capture('tennis-native-report.png')
@@ -318,12 +318,14 @@ try:
     tap(resource='back-to-matches')
     tap(label='Event performance', scroll=True)
     tap(resource='performance-pdf-export')
+    tap(resource='prepare-performance-pdf')
     exercise_prepared_pdf('Event report', 'event')
     tap(resource='back-to-matches')
     tap(label='Player performance', scroll=True)
-    tap(text='Export player PDF', scroll=True)
+    tap(resource='performance-pdf-export', scroll=True)
+    tap(resource='prepare-performance-pdf')
     exercise_prepared_pdf('Player performance', 'player')
-    wait_for(text='Export player PDF')
+    wait_for(resource='performance-pdf-export')
 except Exception:
     try:
         capture('tennis-native-failure.png')

@@ -8,6 +8,8 @@ export function callSourceLabel(source: CallSource, names: readonly [string, str
 }
 
 export interface PointNoteDetail {
+  // Only measurements may be shared without opting in to observations.
+  measurement: boolean;
   text: string;
   tone: 'rally' | 'positive' | 'negative' | 'neutral';
 }
@@ -16,10 +18,10 @@ export function pointNoteDetails(observations: PointObservations | undefined, na
   if (!observations) return [];
   const labels: PointNoteDetail[] = [];
   const rally = rallyLengthOf(observations);
-  if (rally) labels.push({ text: rallyLengthLabels[rally], tone: 'rally' });
-  if (observations.errorDirection && observations.secondServe !== 'fault') labels.push({ text: `Unforced error · ${errorDirections[observations.errorDirection]}`, tone: 'neutral' });
+  if (rally) labels.push({ measurement: true, text: rallyLengthLabels[rally], tone: 'rally' });
+  if (observations.errorDirection && observations.secondServe !== 'fault') labels.push({ measurement: true, text: `Unforced error · ${errorDirections[observations.errorDirection]}`, tone: 'neutral' });
   for (const source of questionableCallSources(observations)) {
-    labels.push({ text: `Questionable call by ${callSourceLabel(source, names)}`, tone: 'neutral' });
+    labels.push({ measurement: false, text: `Questionable call by ${callSourceLabel(source, names)}`, tone: 'neutral' });
   }
   const callOutcomes: string[] = [];
   if (observations.disputed) callOutcomes.push('disputed');
@@ -27,12 +29,12 @@ export function pointNoteDetails(observations: PointObservations | undefined, na
   if (callOutcomes.length) {
     const source = observations.callBy;
     const callMaker = source === null || source === 'unknown' ? '' : ` · Call by ${callSourceLabel(source, names)}`;
-    labels.push({ text: `Call was ${callOutcomes.join(' and ')}${callMaker}`, tone: 'neutral' });
+    labels.push({ measurement: false, text: `Call was ${callOutcomes.join(' and ')}${callMaker}`, tone: 'neutral' });
   }
   for (const side of [0, 1] as const) {
     for (const note of observations.playerNotes?.[side] ?? []) {
       const group = playerNoteGroups.find(({ notes }) => notes.includes(note));
-      labels.push({ text: `${names[side]} · ${playerNoteLabels[note]}`, tone: group?.title === 'Positive' ? 'positive' : 'negative' });
+      labels.push({ measurement: false, text: `${names[side]} · ${playerNoteLabels[note]}`, tone: group?.title === 'Positive' ? 'positive' : 'negative' });
     }
   }
   return labels;
