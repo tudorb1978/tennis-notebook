@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { Modal, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { analyseSituations, pressure, recovery, type SituationSelection } from '../reports/situations.ts';
 import { percent, rateLabel } from '../reports/trends.ts';
 import type { Sample } from '../reports/trendMetrics.ts';
-import { Button, Card, Checkbox, Choices, Divider, Eyebrow, Row, Stack, T, useContentWidth, useLayout, useTheme } from './kit.tsx';
+import { Button, Card, Checkbox, Choices, Divider, Eyebrow, InfoButton, Row, Stack, T, useContentWidth, useLayout, useTheme } from './kit.tsx';
 import { Icon } from './Icon.tsx';
 
 type Analysis = ReturnType<typeof analyseSituations>;
@@ -18,15 +19,53 @@ function referenceLabel({ view, trigger, context }: SituationSelection) {
   return 'Other points';
 }
 
-function Comparison({ label, subject, selected, reference, other, main = false }: {
-  label: string; subject: string; selected: Sample; reference: string; other: Sample; main?: boolean;
+function RecoveryExample({ close }: { close: () => void }) {
+  const c = useTheme();
+  const layout = useLayout();
+  return <Modal visible transparent animationType="fade" onRequestClose={close}>
+    <SafeAreaView style={layout.modal}>
+      <View style={[layout.sheet, { maxWidth: 480 }]}>
+        <Row style={{ paddingHorizontal: 14, paddingVertical: 6, backgroundColor: c.card }}>
+          <T bold style={{ flex: 1 }}>How it’s calculated</T>
+          <Button quiet compact icon="close" onPress={close}>Close</Button>
+        </Row>
+        <ScrollView contentContainerStyle={layout.dialogContent}>
+          <T>After each event, we count how many of the next 3 points your player wins. We only include events with all 3 follow-up points recorded.</T>
+          <Card style={{ padding: 12 }}>
+            <T bold>Example · Stefan’s double faults</T>
+            <T small muted>Read each row from left to right. W means Stefan won the point and L means he lost it.</T>
+            {['WWL', 'LWW', 'WLL'].map((sequence, index) =>
+              <Row key={sequence} style={{ flexWrap: 'nowrap' }}>
+                <T small bold style={{ flex: 1 }}>Double fault {index + 1}</T>
+                {sequence.split('').map((result, i) => {
+                  const color = c.reportPlayers[result === 'W' ? 0 : 1];
+                  return <View key={i} style={{ backgroundColor: color.header, minWidth: 30, padding: 5, borderRadius: 7 }}>
+                    <T small bold style={{ color: color.ink, textAlign: 'center' }}>{result}</T>
+                  </View>;
+                })}
+              </Row>)}
+            <Divider />
+            <T bold style={{ color: c.accent }}>Stefan won 5 of 9 points (55.6%).</T>
+          </Card>
+          <T small muted>Each double fault starts a sequence. The fault itself doesn’t count towards its own three points.</T>
+        </ScrollView>
+      </View>
+    </SafeAreaView>
+  </Modal>;
+}
+
+function Comparison({ label, subject, selected, reference, other, main = false, help }: {
+  label: string; subject: string; selected: Sample; reference: string; other: Sample; main?: boolean; help?: React.ReactNode;
 }) {
   const c = useTheme();
   const a = percent(selected);
   const b = percent(other);
   const delta = a === null || b === null ? null : Math.round((a - b) * 10) / 10;
   return <View style={{ gap: 7 }}>
-    <T bold small={!main} style={{ color: main ? c.courtInk : c.ink }}>{label}</T>
+    <Row style={{ flexWrap: 'nowrap' }}>
+      <T bold small={!main} style={{ flex: 1, color: main ? c.courtInk : c.ink }}>{label}</T>
+      {help}
+    </Row>
     {([selected, other] as const).map((sample, i) => {
       const color = main ? i ? c.courtSub : c.highlight : i ? c.sub : c.accent;
       return <View key={i} style={{ gap: 4 }}>
@@ -98,7 +137,7 @@ export function SituationPanel({ indices, selection, onChange, single, children 
   const c = useTheme();
   const { fontScale } = useWindowDimensions();
   const wide = useContentWidth() >= 830 && fontScale < 1.3;
-  const [menu, setMenu] = useState(false);
+  const [menu, setMenu] = useState<'situations' | 'example' | null>(null);
   const change: Change = value => onChange({ ...selection, page: 0, ...value });
   const analysis = useMemo(() => analyseSituations(indices, selection, single), [indices, selection, single]);
   const { chosen, other } = analysis;
@@ -110,7 +149,7 @@ export function SituationPanel({ indices, selection, onChange, single, children 
   const closing = context === 'servingForSet' || context === 'servingForMatch';
   const unit = after ? 'occurrence' : 'point';
   const metric = after ? 'next' : 'won';
-  const stats = after ? [['three', 'Points won over the next three']] as const : [
+  const stats = after ? [['three', 'Points won in the following 3 points']] as const : [
     ['held', 'Service games won'], ['serving', 'Service points won'], ['returning', 'Return points won'], ['firstIn', 'First serves in'],
     ['doubleFaults', 'Double faults'], ['errors', 'Unforced errors'],
   ] as const;
@@ -119,7 +158,7 @@ export function SituationPanel({ indices, selection, onChange, single, children 
     <View style={{ flexDirection: wide ? 'row' : 'column', gap: 12 }}>
       <View style={[wide && { flex: 1 }, { gap: 12 }]}>
         <Card style={{ padding: 12, gap: 6 }}>
-          <Button label="Choose situation" onPress={() => setMenu(true)} style={{ backgroundColor: c.bg }}>
+          <Button label="Choose situation" onPress={() => setMenu('situations')} style={{ backgroundColor: c.bg }}>
             <Row style={{ flexWrap: 'nowrap' }}>
               <View style={{ flex: 1 }}>
                 <Eyebrow>{after ? 'After' : 'Situation'}</Eyebrow>
@@ -145,6 +184,7 @@ export function SituationPanel({ indices, selection, onChange, single, children 
                 if (context === 'breakChance' && key !== 'errors') return null;
               }
               return <Comparison key={key} label={label} subject={subject} selected={chosen[key]}
+                help={key === 'three' && <InfoButton label="How the following 3 points are calculated" onPress={() => setMenu('example')} />}
                 reference={key === 'held' ? 'Other service games' : reference} other={other[key]} />;
             })}
             <Divider />
@@ -161,6 +201,7 @@ export function SituationPanel({ indices, selection, onChange, single, children 
       </View>
       {!!chosen.occurrences && <View style={wide ? { flex: 1 } : {}}>{children(analysis)}</View>}
     </View>
-    {menu && <SituationMenu selection={selection} change={change} close={() => setMenu(false)} indices={indices} />}
+    {menu === 'situations' && <SituationMenu selection={selection} change={change} close={() => setMenu(null)} indices={indices} />}
+    {menu === 'example' && <RecoveryExample close={() => setMenu(null)} />}
   </Stack>;
 }

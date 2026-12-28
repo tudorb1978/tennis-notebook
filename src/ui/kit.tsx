@@ -63,6 +63,15 @@ export function Button({ children, onPress, primary = false, quiet = false, comp
     </View> : content}
   </Pressable>;
 }
+export function InfoButton({ label, onPress, disabled = false }: { label: string; onPress: () => void; disabled?: boolean }) {
+  const c = useTheme();
+  return <Button quiet compact label={label} style={{ width: 48, alignItems: 'center' }} disabled={disabled} onPress={onPress}>
+    <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 1, borderColor: c.sub, alignItems: 'center', justifyContent: 'center' }}>
+      <T small bold muted style={{ lineHeight: 16 }}>i</T>
+    </View>
+  </Button>;
+}
+
 export function Card({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) { const c = useTheme(); return <View style={[{ backgroundColor: c.card, borderColor: c.line, borderWidth: 1, borderRadius: 18, padding: 16, gap: 12 }, style]}>{children}</View>; }
 export function Row({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) { return <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }, style]}>{children}</View>; }
 export function Stack({ children }: { children: React.ReactNode }) { return <View style={{ gap: 14 }}>{children}</View>; }

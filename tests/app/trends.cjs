@@ -58,7 +58,15 @@ function fixture() {
     await button('Done').click();
     await expect(page.getByTestId('trend-previous')).toBeDisabled();
     await expect(page.getByTestId('trend-recent')).toContainText('18 of 36');
+    const checkRecoveryHelp = async () => {
+      await expect(page.getByText('Points won in the following 3 points', { exact: true })).toBeVisible();
+      await button('How the following 3 points are calculated').click();
+      await expect(page.getByText('Stefan won 5 of 9 points (55.6%).')).toBeVisible();
+      await button('Close').click();
+      await expect(page.getByText('How it’s calculated')).toHaveCount(0);
+    };
     await button('Situations').click();
+    await checkRecoveryHelp();
     await expect(page.getByText('6 occurrences across 6 of 12 matches')).toBeVisible();
     await expect(page.getByText('After a double fault · 0/6', { exact: true })).toBeVisible();
     await page.getByTestId('same-game').click();
@@ -66,10 +74,12 @@ function fixture() {
     await page.getByTestId('same-game').click();
     await page.getByTestId('situation-match-test-11').click();
     await expect(page.getByTestId('match-report-situations')).toHaveAttribute('aria-pressed', 'true');
+    await checkRecoveryHelp();
     await expect(page.getByTestId('report-point-1')).toContainText(/double fault/i);
     await expect(page.getByTestId('report-point-4')).toBeVisible();
     await page.getByTestId('back-to-matches').click();
     await button('Pressure').click();
+    await expect(button('How the following 3 points are calculated')).toHaveCount(0);
     await button('Choose situation').click();
     await page.getByTestId('situation-tieBreak').click();
     await expect(page.getByText('84 points across 12 of 12 matches')).toBeVisible();

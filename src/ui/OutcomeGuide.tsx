@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import { endingNames } from '../reports/report.ts';
 import { Icon } from './Icon.tsx';
-import { Button, Card, Heading, Row, Stack, T, useTheme } from './kit.tsx';
+import { Button, Card, Heading, InfoButton, Row, Stack, T } from './kit.tsx';
 import { outcomeOrder, shotOutcome } from './shotOutcome.ts';
 
 const definitions = {
@@ -10,13 +10,8 @@ const definitions = {
   'forced-error': 'The player reaches the ball, but it is too difficult to get back into play.',
 };
 
-export function OutcomeHelpButton({ onPress, disabled = false }: { onPress: () => void; disabled?: boolean }) {
-  const c = useTheme();
-  return <Button quiet compact label="Definitions" style={{ width: 48, alignItems: 'center' }} disabled={disabled} onPress={onPress}>
-    <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 1, borderColor: c.sub, alignItems: 'center', justifyContent: 'center' }}>
-      <T small bold muted style={{ lineHeight: 16 }}>i</T>
-    </View>
-  </Button>;
+export function OutcomeHelpButton(props: { onPress: () => void; disabled?: boolean }) {
+  return <InfoButton label="Definitions" {...props} />;
 }
 
 export function OutcomeGuide({ onClose }: { onClose: () => void }) {
