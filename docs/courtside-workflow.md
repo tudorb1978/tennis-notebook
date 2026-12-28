@@ -166,6 +166,14 @@ Open **Performance → Situations**. Tap the player and period to select the las
 
 Counts are pooled across the selected matches. Check the denominators, especially when recording modes vary. A dash means no sample. These comparisons are on screen only.
 
+### Momentum
+
+Open **Situations → Momentum** in player performance or a match report. Tap a row to see the matches and points behind it. Score-only matches count too.
+
+- **Streaks** shows the longest winning and losing runs. Select either side to see how often a run reached 2, 3, 4, 5 or 7 points and how often the player won the very next point. Five losses in a row count once in each of the 2, 3, 4 and 5 rows. The next point can cross games and sets. Runs stop at score adjustments and match boundaries. A run with no next point still counts as a run.
+- **Games** shows how often the player held after breaking or broke back after losing serve in the same set. It also shows opening games after winning or losing a set. Only completed regular games with no intervening score adjustment count. To include the start of a deciding match tie-break, use **Recovery → Lost set tie-break**.
+- **Set score** uses the game score before each point. A player ahead 1–0 after holding serve is ahead in games but level on breaks. Breaks use the actual server on game point. If the game score is adjusted, break comparisons resume at the next set. Select a row to compare serve, return and shot results against all regular games. Missing observations stay out of the relevant percentages.
+
 ## PDF reports
 
 Choose **PDF report** from a match, event or player report. On Android, prepare the PDF to view or share it. Browsers download the file and can also share event or player PDFs when supported.

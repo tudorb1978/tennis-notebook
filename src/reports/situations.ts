@@ -1,3 +1,5 @@
+import { empty, tally, pointRates, recordPointRates } from './pointRates.ts';
+import type { MomentumKey } from './momentum.ts';
 import type { TrendWindow } from './trends.ts';
 import { fact as f } from '../domain/situations.ts';
 import type { Sample } from './trendMetrics.ts';
@@ -7,6 +9,7 @@ export const recovery = {
   unforced: { title: 'Unforced error', label: 'After an unforced error', flag: f.unforced, compare: 'Other known losses' },
   missedBreak: { title: 'Missed break point', label: 'After a missed break point', flag: f.breakChance, compare: 'Other losses on return' },
   broken: { title: 'Serve broken', label: 'After losing serve', flag: f.breakFaced, compare: 'Other losses on serve' },
+  lostTieBreak: { title: 'Lost set tie-break', label: 'After losing a set tie-break', flag: f.tieBreak, compare: 'After other lost sets' },
   disputed: { title: 'Disputed call', label: 'After a disputed call', flag: f.disputed, compare: 'Other points' },
   frustration: { title: 'Frustration noted', label: 'After frustration', flag: f.frustration, compare: 'Other points' },
 } as const;
@@ -28,7 +31,8 @@ export const pressure = {
 } as const;
 
 export interface SituationSelection {
-  view: 'recovery' | 'pressure';
+  view: 'recovery' | 'pressure' | 'momentum';
+  momentum: MomentumKey;
   trigger: keyof typeof recovery;
   context: keyof typeof pressure;
   sameGame: boolean;
@@ -36,18 +40,11 @@ export interface SituationSelection {
   page: number;
 }
 export const initialSituation: SituationSelection = {
-  window: '4w', view: 'recovery', trigger: 'doubleFault', context: 'stakes', sameGame: false, page: 0,
+  window: '4w', momentum: 'loss3', view: 'recovery', trigger: 'doubleFault', context: 'stakes', sameGame: false, page: 0,
 };
 
-const empty = (): Sample => ({ count: 0, total: 0 });
-function tally(sample: Sample, hit: number) {
-  sample.total++;
-  if (hit) sample.count++;
-}
-
 function counters() {
-  return { occurrences: 0, next: empty(), three: empty(), held: empty(), won: empty(), serving: empty(),
-    returning: empty(), firstIn: empty(), doubleFaults: empty(), errors: empty() };
+  return { occurrences: 0, next: empty(), three: empty(), ...pointRates() };
 }
 
 type Trigger = SituationSelection['trigger'];
@@ -58,17 +55,9 @@ function eligible(flags: number, trigger: Trigger) {
     case 'doubleFault': return !!(flags & f.serving) && !!(flags & f.knownEnding);
     case 'unforced': return !!(flags & f.knownEnding);
     case 'missedBreak': return !(flags & (f.serving | f.tieBreak));
+    case 'lostTieBreak': return true; // The following point must open another set.
     case 'broken': return !!(flags & f.serving) && !(flags & f.tieBreak);
   }
-}
-
-function recordPressure(row: ReturnType<typeof counters>, flags: number) {
-  tally(row.won, flags & f.won);
-  if (flags & f.gameEnd) tally(row.held, flags & f.won);
-  tally(flags & f.serving ? row.serving : row.returning, flags & f.won);
-  if (flags & (f.firstIn | f.firstFault)) tally(row.firstIn, flags & f.firstIn);
-  if (flags & f.serveObserved) tally(row.doubleFaults, flags & f.doubleFault);
-  if (flags & f.knownEnding) tally(row.errors, flags & (f.unforced | f.doubleFault));
 }
 
 // Keep each response within one match. A score adjustment may hide intervening
@@ -84,7 +73,7 @@ function following(index: Uint32Array, i: number, sameGame: boolean) {
   return n;
 }
 
-export interface Occurrence { index: number; following: number }
+export interface Occurrence { index: number; following: number; response?: number }
 export function analyseSituations(indices: readonly Uint32Array[], selection: SituationSelection, includePoints = false) {
   const chosen = counters();
   const other = counters();
@@ -102,6 +91,7 @@ export function analyseSituations(indices: readonly Uint32Array[], selection: Si
       const row = selected ? chosen : other;
       if (isRecovery) {
         if (!eligible(flags, trigger)) return;
+        if (trigger === 'lostTieBreak' && !((index[i + 1] ?? 0) & f.newSet)) return;
         if (sameGame && (flags & f.tieBreak)) return;
         const length = following(index, i, sameGame);
         if (selected && includePoints) points.push({ index: i, following: length });
@@ -116,7 +106,7 @@ export function analyseSituations(indices: readonly Uint32Array[], selection: Si
         if ((context === 'breakFaced' || context === 'servingForSet' || context === 'servingForMatch') && !(flags & f.serving)) return;
         row.occurrences++;
         if (selected && includePoints) points.push({ index: i, following: 0 });
-        recordPressure(row, flags);
+        recordPointRates(row, flags);
       }
     });
     if (chosen.occurrences > occurrences) matches.push({

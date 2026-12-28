@@ -5,11 +5,18 @@ import { analyseSituations, pressure, recovery, type SituationSelection } from '
 import { percent, rateLabel } from '../reports/trends.ts';
 import type { Sample } from '../reports/trendMetrics.ts';
 import { Button, Card, Checkbox, Choices, Divider, Eyebrow, InfoButton, Row, Stack, T, useContentWidth, useLayout, useTheme } from './kit.tsx';
+import { MomentumPanel } from './MomentumPanel.tsx';
 import { Icon } from './Icon.tsx';
 
-type Analysis = ReturnType<typeof analyseSituations>;
+export interface SituationPanelProps {
+  indices: readonly Uint32Array[];
+  selection: SituationSelection;
+  onChange: (value: SituationSelection) => void;
+  single: boolean;
+  children: (analysis: Pick<ReturnType<typeof analyseSituations>, 'points' | 'matches'>) => React.ReactNode;
+}
 type Change = (value: Partial<SituationSelection>) => void;
-const modes = [{ value: 'recovery', label: 'Recovery' }, { value: 'pressure', label: 'Pressure' }] as const;
+const modes = [{ value: 'recovery', label: 'Recovery' }, { value: 'pressure', label: 'Pressure' }, { value: 'momentum', label: 'Momentum' }] as const;
 
 function referenceLabel({ view, trigger, context }: SituationSelection) {
   if (view === 'recovery') return recovery[trigger].compare;
@@ -99,7 +106,7 @@ function SituationMenu({ selection, change, close, indices }: {
       title: pressure[context].title, context, trigger: selection.trigger,
     }));
     return options.map(({ title, trigger, context }) => {
-      const sameGame = trigger !== 'broken' && selection.sameGame;
+      const sameGame = trigger !== 'broken' && trigger !== 'lostTieBreak' && selection.sameGame;
       const next = { trigger, context, sameGame };
       const { chosen } = analyseSituations(indices, { ...selection, ...next });
       return { title, next, id: after ? trigger : context, sample: after ? chosen.next : chosen.won };
@@ -130,10 +137,16 @@ function SituationMenu({ selection, change, close, indices }: {
   </Modal>;
 }
 
-export function SituationPanel({ indices, selection, onChange, single, children }: {
-  indices: readonly Uint32Array[]; selection: SituationSelection; onChange: (value: SituationSelection) => void;
-  single: boolean; children: (analysis: Analysis) => React.ReactNode;
-}) {
+export function SituationPanel(props: SituationPanelProps) {
+  const { selection, onChange } = props;
+  return <Stack>
+    <Choices value={selection.view} options={modes} columns={3} compact
+      onChange={view => onChange({ ...selection, view, page: 0 })} />
+    {selection.view === 'momentum' ? <MomentumPanel {...props} /> : <ComparisonPanel {...props} />}
+  </Stack>;
+}
+
+function ComparisonPanel({ indices, selection, onChange, single, children }: SituationPanelProps) {
   const c = useTheme();
   const { fontScale } = useWindowDimensions();
   const wide = useContentWidth() >= 830 && fontScale < 1.3;
@@ -154,7 +167,6 @@ export function SituationPanel({ indices, selection, onChange, single, children 
     ['doubleFaults', 'Double faults'], ['errors', 'Unforced errors'],
   ] as const;
   return <Stack>
-    <Choices value={view} options={modes} columns={2} onChange={view => change({ view })} />
     <View style={{ flexDirection: wide ? 'row' : 'column', gap: 12 }}>
       <View style={[wide && { flex: 1 }, { gap: 12 }]}>
         <Card style={{ padding: 12, gap: 6 }}>
@@ -167,7 +179,7 @@ export function SituationPanel({ indices, selection, onChange, single, children 
               <Icon name="chevron-right" color={c.accent} size={18} />
             </Row>
           </Button>
-          {after && trigger !== 'broken' && <Checkbox label="Same game only" compact testID="same-game" disabled={false}
+          {after && trigger !== 'broken' && trigger !== 'lostTieBreak' && <Checkbox label="Same game only" compact testID="same-game" disabled={false}
             checked={sameGame} onPress={() => change({ sameGame: !sameGame })}><T small bold>Same game only</T></Checkbox>}
           <T small muted>{chosen.occurrences} {unit}{chosen.occurrences === 1 ? '' : 's'}{!single && ` across ${analysis.matches.length} of ${indices.length} ${indices.length === 1 ? 'match' : 'matches'}`}</T>
         </Card>
@@ -192,6 +204,7 @@ export function SituationPanel({ indices, selection, onChange, single, children 
               ? `Complete sequences of three points · ${chosen.three.total / 3}. Sequences can overlap. ${sameGame ? 'Regular games only, with the same server.' : 'Sequences can cross games and sets.'} They stop at a score adjustment or the end of the match.`
               : 'First serves use observed attempts. Double faults use observed service outcomes. Unforced errors include double faults and use known endings.'}</T>
             {!after && closing && <T small muted>Service games use the server on the last point of each completed game.</T>}
+            {after && trigger === 'lostTieBreak' && <T small muted>Includes a deciding match tie-break when it follows the lost set. The last set of a match has no follow-up.</T>}
             {after && trigger === 'unforced' && <T small muted>Double faults have their own category and are excluded from this trigger.</T>}
             {after && (trigger === 'frustration' || trigger === 'disputed') && <T small muted>Only tagged points are identified. A missing tag tells us nothing about what the player felt.</T>}
             {!after && context === 'stakes' && <T small muted>Break, set or match points for either player. A point with multiple stakes counts once.</T>}

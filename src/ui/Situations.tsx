@@ -4,6 +4,7 @@ import { indexSituations } from '../domain/situations.ts';
 import type { MatchProjection } from '../domain/history.ts';
 import type { MatchRecord, PlayerProfile } from '../storage/model.ts';
 import { initialSituation, type SituationSelection } from '../reports/situations.ts';
+import { momentumGroup } from '../reports/momentum.ts';
 import { pointEntry } from '../reports/pointByPoint.ts';
 import { resultLabel } from '../reports/report.ts';
 import { percent, rateLabel, trendPeriods, windows } from '../reports/trends.ts';
@@ -36,6 +37,8 @@ export function PlayerSituations({ players, matches, playerId, onPlayer, selecti
   const { window, page } = selection;
   const recent = useMemo(() => trendPeriods(matches, playerId, window)?.recent, [matches, playerId, window]);
   const indices = useMemo(() => recent?.entries.map(e => e.summary.situations) ?? [], [recent]);
+  const group = selection.view === 'momentum' ? momentumGroup(selection.momentum) : null;
+  const metric = group === 'games' ? 'Games won' : group === 'streaks' || selection.view === 'recovery' ? 'Next point won' : 'Points won';
   const size = 8;
   return <Stack>
     <Button compact label="Situation filters" onPress={() => setFilters(!filters)} style={{ paddingHorizontal: 12 }}>
@@ -57,7 +60,7 @@ export function PlayerSituations({ players, matches, playerId, onPlayer, selecti
       <SituationPanel indices={indices} selection={selection} onChange={onChange} single={false}>
         {analysis => <Card style={{ padding: 12, gap: 8 }}>
           <T bold>Matches · {analysis.matches.length}</T>
-          <T small muted>{selection.view === 'recovery' ? 'Next point won' : 'Points won'} · Tap a match to see the points.</T>
+          <T small muted>{metric} · Tap a match to see the points.</T>
           <Pages selection={selection} onChange={onChange} count={analysis.matches.length} size={size} />
           {analysis.matches.slice().reverse().slice(page * size, (page + 1) * size).map(({ index, score }) => {
             const { match, summary } = recent.entries[index]!;
@@ -83,24 +86,34 @@ export function PlayerSituations({ players, matches, playerId, onPlayer, selecti
   </Stack>;
 }
 
+function sequenceLabel(group: ReturnType<typeof momentumGroup> | null, offset: number, response: number | undefined, won: boolean) {
+  if (group === 'streaks') return offset === response ? ' · Next point' : ` · Point ${offset + 1} of run`;
+  if (group !== 'games') return '';
+  if (!offset) return ' · Previous game';
+  if (offset === response) return won ? ' · Game won' : ' · Game lost';
+  return ' · Next game';
+}
+
 export function MatchSituations({ projection, names, initial }: {
   projection: MatchProjection; names: readonly [string, string]; initial: SituationSelection | undefined;
 }) {
   const [selection, onChange] = useState({ ...(initial ?? initialSituation), page: 0 });
   const indices = useMemo(() => [indexSituations(projection)], [projection]);
   const after = selection.view === 'recovery';
-  const size = after ? 3 : 8;
+  const group = selection.view === 'momentum' ? momentumGroup(selection.momentum) : null;
+  const sequence = after || group === 'games' || group === 'streaks';
+  const size = sequence ? 3 : 8;
   const start = selection.page * size;
   return <Stack>
     <T bold>{names[0]} vs {names[1]}</T>
     <SituationPanel indices={indices} selection={selection} onChange={onChange} single>
       {({ points }) => <Stack>
         <Card style={{ gap: 7 }}>
-          <T bold>{after ? 'Point sequences' : 'Matching points'} · {points.length}</T>
+          <T bold>{sequence ? 'Point sequences' : 'Matching points'} · {points.length}</T>
           <T small muted>Scores before each point, with {names[0]} first. W and L show {names[0]}’s results.</T>
           <Pages selection={selection} onChange={onChange} count={points.length} size={size} />
         </Card>
-        {points.slice(start, start + size).map(({ index, following }) =>
+        {points.slice(start, start + size).map(({ index, following, response }) =>
           <Card key={index} style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
             {projection.points.slice(index, index + following + 1).map((point, offset) => {
               const { stage, phase } = point.context;
@@ -108,11 +121,12 @@ export function MatchSituations({ projection, names, initial }: {
               return <View key={offset}>
                 <T small bold muted style={{ paddingHorizontal: 12, paddingVertical: 6 }}>
                   {label}{after && (offset === 0 ? ' · Starting point' : ` · Follow-up ${offset}`)}
+                  {sequenceLabel(group, offset, response, point.winner === 0)}
                 </T>
                 <ReportPoint point={pointEntry(point, index + offset + 1, names)} trackedPlayer={names[0]} split={false} actions={null} />
               </View>;
             })}
-            {after && !following && <T small muted style={{ padding: 12 }}>No following point in this selection.</T>}
+            {((after && !following) || (group === 'streaks' && response === undefined)) && <T small muted style={{ padding: 12 }}>No following point in this selection.</T>}
           </Card>)}
       </Stack>}
     </SituationPanel>
