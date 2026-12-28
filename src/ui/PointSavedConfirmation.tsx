@@ -3,7 +3,8 @@ import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, Text, View }
 import type { PointSavedSummary } from '../reports/pointSaved.ts';
 import { useTheme } from './kit.tsx';
 
-export function PointSavedConfirmation({ summary, names, onDone }: {
+export function PointSavedConfirmation({ summary, names, onDone, compact }: {
+  compact: boolean;
   summary: PointSavedSummary;
   names: readonly [string, string];
   onDone: () => void;
@@ -13,7 +14,7 @@ export function PointSavedConfirmation({ summary, names, onDone }: {
   const lost = summary.winnerSide === 1;
   const accent = lost ? c.reportPlayers[1].header : c.lime;
   const accentInk = lost ? c.reportPlayers[1].ink : c.limeInk;
-  const pointResult = won ? 'Point won' : lost ? 'Point lost' : '';
+  const pointResult = summary.winnerSide === null ? '' : `${names[summary.winnerSide]} won`;
   const opacity = useRef(new Animated.Value(0)).current;
   const scale = useRef(new Animated.Value(1)).current;
   const done = useRef(onDone);
@@ -63,13 +64,13 @@ export function PointSavedConfirmation({ summary, names, onDone }: {
     };
   }, [announcement, opacity, scale, won]);
 
-  const scoreSize = summary.score.length > 18 ? 21 : summary.score.length > 12 ? 30 : summary.score.length > 8 ? 36 : 46;
+  const scoreSize = summary.score.length > 18 ? 21 : compact ? 32 : summary.score.length > 12 ? 30 : summary.score.length > 8 ? 36 : 46;
   return <Animated.View testID="point-saved-confirmation" pointerEvents="none" accessible={Platform.OS !== 'web'} role="status"
     accessibilityLabel={Platform.OS === 'web' ? undefined : announcement} accessibilityLiveRegion="polite"
     style={[StyleSheet.absoluteFill, { backgroundColor: c.court, opacity, alignItems: 'center', justifyContent: 'center', zIndex: 2 }]}>
     {Platform.OS === 'web' && <Text style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden' }}>{webAnnouncement}</Text>}
     <Animated.View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-      style={{ width: '100%', maxWidth: 480, paddingHorizontal: 16, paddingVertical: 10, alignItems: 'center', gap: 4, transform: [{ scale }] }}>
+      style={{ width: '100%', maxWidth: 480, paddingHorizontal: 16, paddingVertical: compact ? 4 : 10, alignItems: 'center', gap: compact ? 1 : 4, transform: [{ scale }] }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
         <View testID="point-saved-accent" style={{ width: 23, height: 23, borderRadius: 12, backgroundColor: accent, alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ color: accentInk, fontSize: 16, lineHeight: 21, fontWeight: '700' }}>✓</Text>
@@ -80,8 +81,8 @@ export function PointSavedConfirmation({ summary, names, onDone }: {
         style={{ alignSelf: 'stretch', textAlign: 'center', color: c.courtInk, fontSize: scoreSize, lineHeight: Math.round(scoreSize * 1.17), fontWeight: '700', letterSpacing: 0.3, fontVariant: ['tabular-nums'] }}>
         {summary.score}
       </Text>
-      <Text testID="point-saved-context" style={{ color: c.courtInk, fontSize: 13, lineHeight: 18, textAlign: 'center' }}>{summary.context}</Text>
-      <Text testID="point-saved-result" style={{ color: pointResult ? accent : c.courtSub, fontSize: 12, lineHeight: 17, textAlign: 'center' }}>
+      <Text numberOfLines={1} testID="point-saved-context" style={{ color: c.courtInk, fontSize: 13, lineHeight: 18, textAlign: 'center' }}>{summary.context}</Text>
+      <Text numberOfLines={1} testID="point-saved-result" style={{ color: pointResult ? accent : c.courtSub, fontSize: 12, lineHeight: 17, textAlign: 'center' }}>
         {pointResult ? `${pointResult} · ${summary.next}` : summary.next}
       </Text>
     </Animated.View>

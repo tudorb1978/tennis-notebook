@@ -13,7 +13,8 @@ type MoreShotStroke = 'volley' | 'overhead' | 'other' | 'unknown' | 'serve';
 
 const quickStrokes: readonly QuickShotStroke[] = ['forehand', 'backhand'];
 
-export function LastShotCard({ name, side, busy, onShot, onMore }: {
+export function LastShotCard({ name, side, busy, onShot, onMore, tight }: {
+  tight: boolean;
   name: string;
   side: Side;
   busy: boolean;
@@ -26,9 +27,9 @@ export function LastShotCard({ name, side, busy, onShot, onMore }: {
   const narrow = width / fontScale < 375;
   const { top, bottom } = useSafeAreaInsets();
   const compact = height - top - bottom < 880;
-  return <Card style={{ paddingHorizontal: narrow ? 7 : 9, paddingVertical: compact ? 6 : 9, gap: compact ? 4 : 6, borderRadius: 15 }}>
+  return <Card style={{ paddingHorizontal: narrow ? 7 : 9, paddingVertical: tight ? 4 : compact ? 6 : 9, gap: tight ? 3 : compact ? 4 : 6, borderRadius: 15 }}>
     <Row style={{ flexWrap: 'nowrap', gap: 5 }}>
-      <PlayerBadge side={side}>{name}</PlayerBadge>
+      <PlayerBadge side={side} numberOfLines={tight ? 1 : 2}>{name}</PlayerBadge>
       <View style={{ height: 2, flex: 1, borderRadius: 1, backgroundColor: player.backgroundColor }} />
     </Row>
     {outcomeOrder.map(ending => {

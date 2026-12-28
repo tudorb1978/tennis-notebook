@@ -4,7 +4,7 @@ import { matchSummary } from '../storage/validateHistory.ts';
 import type { MatchScore } from '../domain/scoring.ts';
 import { resultLabel, resultParts } from '../reports/report.ts';
 import type { MatchGroup } from '../storage/matchGroups.ts';
-import type { PlayerProfile } from '../storage/model.ts';
+import type { StartedMatchRecord, UnstartedMatchRecord, PlayerProfile } from '../storage/model.ts';
 import { ScreenTitle, SectionTitle } from './ScreenTitle.tsx';
 import { Icon } from './Icon.tsx';
 import { Button, Card, Row, Stack, T, useContentWidth, useTheme } from './kit.tsx';
@@ -23,7 +23,25 @@ const welcomeFeatures = [
   { icon: 'report', title: 'Share a report', detail: 'Send a match PDF to your coach.' },
 ] as const;
 
-export function MatchLibrary({ groups, players, filter, search, setSearch, busy, available, incomplete, onFilter, onNewMatch, onAddToEvent, onPerformance, onOpenMatch, before, after }: {
+// Keep the event order intact. A newly saved match takes priority until
+// opened, even when its scheduled date puts it far down the list.
+function libraryShortcut(groups: readonly Pick<MatchGroup, 'matches'>[], createdId: string | null, showRecent: boolean) {
+  let recent: StartedMatchRecord | undefined;
+  for (const { matches } of groups) {
+    for (const match of matches) {
+      if (match.firstServer === null) {
+        if (match.id === createdId) return match;
+        continue;
+      }
+      if (!showRecent || (recent && match.updatedAt <= recent.updatedAt)) continue;
+      const status = matchSummary(match).score.status;
+      if (status === 'in-progress' || status === 'suspended') recent = match;
+    }
+  }
+  return recent;
+}
+
+export function MatchLibrary({ groups, players, filter, search, setSearch, busy, available, incomplete, onFilter, onNewMatch, onAddToEvent, onPerformance, onOpenMatch, createdMatchId, onStart, onDetails, before, after }: {
   before: React.ReactNode;
   after: React.ReactNode;
   groups: readonly MatchGroup[];
@@ -38,6 +56,9 @@ export function MatchLibrary({ groups, players, filter, search, setSearch, busy,
   onNewMatch: () => void;
   onAddToEvent: () => void;
   onPerformance: (group: MatchGroup | null, visiblePlayer?: string) => void;
+  createdMatchId: string | null;
+  onStart: (match: UnstartedMatchRecord) => void;
+  onDetails: (match: UnstartedMatchRecord) => void;
   onOpenMatch: (id: string) => void;
 }) {
   const c = useTheme();
@@ -71,10 +92,41 @@ export function MatchLibrary({ groups, players, filter, search, setSearch, busy,
     }
     return items;
   });
+  const shortcut = search === null ? libraryShortcut(visibleGroups, createdMatchId, rows.length > 1) : undefined;
+  const ready = shortcut?.firstServer === null ? shortcut : undefined;
+  const current = shortcut?.firstServer !== null ? shortcut : undefined;
+  const currentScore = current && matchSummary(current).score;
   const header = <Stack>
     {before}
-    <ScreenTitle label={empty ? 'Courtside companion' : 'Match library'} title="Your tennis notebook" welcome={empty}
-      detail={empty ? 'Keep score, track shots and share a report after play.' : totals} />
+    {ready ? <Card style={{ backgroundColor: c.court, borderColor: c.court, gap: 9 }}>
+      <Row style={{ gap: 6 }}>
+        <Icon name="check" size={17} color={c.lime} />
+        <T small bold style={{ color: c.lime }}>Match saved</T>
+        <T small style={{ color: c.courtSub, flex: 1, textAlign: 'right' }}>{ready.date}</T>
+      </Row>
+      <T bold style={{ color: c.courtInk, fontSize: 21, lineHeight: 26 }}>{ready.players[0].name} vs {ready.players[1].name}</T>
+      {ready.group ? <T small style={{ color: c.courtSub }}>{ready.group}</T> : null}
+      <Row style={{ flexWrap: 'nowrap' }}>
+        <Button compact icon="record" label="Start saved match" disabled={busy} onPress={() => onStart(ready)}
+          style={{ flex: 1, backgroundColor: c.lime, borderColor: c.lime }}>Start match</Button>
+        <Button compact icon="sliders" label="Edit saved match details" disabled={busy} onPress={() => onDetails(ready)}
+          style={{ flex: 1 }}>Details</Button>
+      </Row>
+    </Card> : <ScreenTitle label={empty ? 'Courtside companion' : 'Match library'} title="Your tennis notebook" welcome={empty}
+      detail={empty ? 'Keep score, track shots and share a report after play.' : totals} />}
+    {!ready && current && currentScore && <Button testID="recent-match" disabled={busy} onPress={() => onOpenMatch(current.id)}
+      label={`Open recent match, ${current.players[0].name} vs ${current.players[1].name}`}
+      style={{ paddingVertical: 9, backgroundColor: c.soft }}>
+      <Row style={{ flexWrap: 'nowrap' }}>
+        <Icon name={currentScore.status === 'suspended' ? 'pause' : 'record'} color={c.accent} />
+        <View style={{ flex: 1 }}>
+          <T small bold style={{ color: c.accent }}>{currentScore.status === 'suspended' ? 'Paused' : 'In progress'} · {current.date}</T>
+          <T bold>{current.players[0].name} vs {current.players[1].name}</T>
+        </View>
+        <T bold style={{ maxWidth: '36%' }}>{resultLabel(currentScore)}</T>
+        <Icon name="chevron-right" size={16} color={c.accent} />
+      </Row>
+    </Button>}
     {empty ? <Button primary icon="plus" testID="new-match" disabled={busy || !available} onPress={onNewMatch}
       style={{ minHeight: 58, borderRadius: 16 }}>
       Start recording your first match

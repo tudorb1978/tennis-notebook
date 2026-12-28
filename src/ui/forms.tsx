@@ -1,7 +1,7 @@
 import { activeExtras, noExtras } from '../domain/pointDetails.ts';
 import type { RecordingExtras } from '../domain/pointDetails.ts';
-import { useState } from 'react';
-import { View } from 'react-native';
+import { useRef, useState } from 'react';
+import { type TextInput, View } from 'react-native';
 import { isMatchDate, localDate } from '../domain/matchDates.ts';
 import { describeFormat } from '../domain/formatDescription.ts';
 import { matchDetailsFrom, scoreAdjustment, setupFormat } from '../application/matchCommands.ts';
@@ -19,9 +19,9 @@ import { Icon } from './Icon.tsx';
 export const modeOptions: { value: RecordingMode; label: string }[] = [{ value: 'score', label: 'Score' }, { value: 'endings', label: 'Score & last shot' }, { value: 'detailed', label: 'Score, serve & last shot' }];
 const surfaces = ['Clay', 'Artificial clay', 'Grass', 'Artificial grass (astro turf)', 'Acrylic', 'Tarmac', 'Carpet', 'Other'];
 
-function MatchContextFields({ values, update }: { values: MatchDetails; update: (details: Partial<MatchDetails>) => void }) {
+function MatchContextFields({ values, update, dateRef }: { dateRef?: React.Ref<React.ComponentRef<typeof TextInput>>; values: MatchDetails; update: (details: Partial<MatchDetails>) => void }) {
   return <>
-    <Field label="Date (YYYY-MM-DD)" value={values.date} onChange={date => update({ date })} maxLength={10} />
+    <Field inputRef={dateRef} label="Date (YYYY-MM-DD)" value={values.date} onChange={date => update({ date })} maxLength={10} />
     {!isMatchDate(values.date.trim()) && <Notice error>Enter a valid date in YYYY-MM-DD format.</Notice>}
     <Field label="Round" value={values.round} onChange={round => update({ round })} />
     <Field label="Venue" value={values.venue} onChange={venue => update({ venue })} />
@@ -177,11 +177,21 @@ export function SetupForm({ players, event, preferredPlayerId, busy, onSave }: {
   }));
   const [extra, setExtra] = useState(Boolean(event));
   const [attempted, setAttempted] = useState(false);
-  const missingName = (!values.playerId && !values.playerName.trim()) || !values.opponent.trim();
+  const playerRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const opponentRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const dateRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const missingPlayer = !values.playerId && !values.playerName.trim();
+  const missingOpponent = !values.opponent.trim();
+  const invalidDate = !isMatchDate(values.date.trim());
+  const message = missingPlayer ? 'Enter your player’s name.' : missingOpponent
+    ? 'Enter the opponent’s name or choose Name unknown.' : invalidDate ? 'Check the date under Event.' : '';
   const save = () => {
     setAttempted(true);
-    if (!isMatchDate(values.date.trim())) { setExtra(true); return; }
-    if (!missingName) onSave(values);
+    if (!message) { onSave(values); return; }
+    const field = missingPlayer ? playerRef : missingOpponent ? opponentRef : dateRef;
+    if (field === dateRef) setExtra(true);
+    // The date input can still be collapsed when Save is pressed.
+    requestAnimationFrame(() => field.current?.focus());
   };
   const update = <K extends keyof SetupValues>(key: K, value: SetupValues[K]) => setValues(v => ({ ...v, [key]: value }));
 
@@ -191,9 +201,19 @@ export function SetupForm({ players, event, preferredPlayerId, busy, onSave }: {
     <Card>
       <SectionTitle icon="players" title="Players" />
       {players.length > 0 && <Choices compact label="Your player" value={values.playerId} options={[...players.map(p => ({ value: p.id, label: p.name })), { value: '', label: '+ New player' }]} onChange={v => update('playerId', v)} disabled={busy} />}
-      {!values.playerId && <Field label="Your player’s name" testID="new-player-name" value={values.playerName} onChange={v => update('playerName', v)} maxLength={80} />}
-      <Field label="Opponent’s name" testID="opponent-name" value={values.opponent} onChange={v => update('opponent', v)} maxLength={80} />
-      {attempted && missingName && <Notice error>Enter a name for each player.</Notice>}
+      {!values.playerId && <Field inputRef={playerRef} label="Your player’s name" testID="new-player-name" value={values.playerName} onChange={v => update('playerName', v)} maxLength={80} />}
+      {attempted && missingPlayer && <Notice error>Enter your player’s name.</Notice>}
+      <View style={{ gap: 2 }}>
+        <Field inputRef={opponentRef} label="Opponent’s name" testID="opponent-name" value={values.opponent}
+          onChange={v => update('opponent', v)} maxLength={80} />
+        {attempted && !missingPlayer && missingOpponent && <Notice error>{message}</Notice>}
+        {(missingOpponent || values.opponent === 'Opponent') && <Checkbox compact testID="unknown-opponent" label="Name unknown"
+          checked={values.opponent === 'Opponent'} disabled={busy}
+          onPress={() => update('opponent', missingOpponent ? 'Opponent' : '')}>
+          <T small bold>Name unknown</T>
+          <T small muted>Add the name later in Match details.</T>
+        </Checkbox>}
+      </View>
     </Card>
     <Card style={{ gap: 10 }}>
       <SectionTitle icon="calendar" title="Event" />
@@ -208,7 +228,7 @@ export function SetupForm({ players, event, preferredPlayerId, busy, onSave }: {
           </View>
         </Row>
       </Button>
-      {extra && <MatchContextFields values={values} update={details => setValues(previous => ({ ...previous, ...details }))} />}
+      {extra && <MatchContextFields dateRef={dateRef} values={values} update={details => setValues(previous => ({ ...previous, ...details }))} />}
     </Card>
     <Card>
       <SectionTitle icon="court" title="Match format" />
@@ -225,6 +245,7 @@ export function SetupForm({ players, event, preferredPlayerId, busy, onSave }: {
       <RecordingOptions mode={values.mode} extras={values.extras} busy={busy}
         onMode={value => update('mode', value)} onExtras={value => update('extras', value)} />
     </Card>
+    {attempted && message ? <T small bold style={{ color: c.error }}>{message}</T> : null}
     <Button primary icon="check" style={{ minHeight: 56 }} testID="save-match" disabled={busy} onPress={save}>{busy ? 'Saving…' : 'Save match'}</Button>
   </Stack>;
 }

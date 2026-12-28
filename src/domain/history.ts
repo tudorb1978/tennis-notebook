@@ -76,6 +76,8 @@ export function validateServerChange(event: Extract<MatchEvent, { type: 'server-
   }
 }
 
+export type UndoTarget = Exclude<MatchEvent['type'], 'undo' | 'lifecycle'> | LifecycleAction['type'] | 'notes';
+
 export interface MatchProjection {
   readonly score: MatchScore;
   readonly points: readonly RecordedPoint[];
@@ -86,6 +88,7 @@ export interface MatchProjection {
   readonly hasScoreCorrections: boolean;
   readonly canDeleteLastPoint: boolean;
   readonly lastActionId: string | null;
+  readonly undoTarget: UndoTarget | null;
   readonly timing: MatchTiming | null;
 }
 
@@ -101,6 +104,9 @@ export function replayMatch(format: MatchFormat, firstServer: Side, events: read
   let pausedMs = 0;
   let timingComplete = Number.isFinite(lastChangeMs);
   const active = activeEvents(events);
+  const last = active.at(-1);
+  let undoTarget: UndoTarget | null = !last || last.type === 'undo' ? null
+    : last.type === 'lifecycle' ? last.action.type : last.type;
 
   // Apply edits at the original point. A note added later must not move the
   // point or extend the playing time of a finished match.
@@ -120,6 +126,9 @@ export function replayMatch(format: MatchFormat, firstServer: Side, events: read
       if (target.index < lastCorrectionIndex && pointWinner(target.input) !== pointWinner(event.input)) {
         throw new Error('Undo the later score adjustment before changing this point’s winner.');
       }
+      // Point notes and scoring edits share one event type. Compare against
+      // the version immediately before the edit, including after an Undo.
+      if (event === last && sameDecision(target.input, event.input)) undoTarget = 'notes';
       target.input = event.input;
       // Old points sometimes relied on the schedule. Keep their original server
       // with this edit so Undo can still restore the exact original history.
@@ -182,7 +191,7 @@ export function replayMatch(format: MatchFormat, firstServer: Side, events: read
   };
   return { score, points, pointEntries, stats: summarisePoints(points), adjustments, serverCheck,
     hasScoreCorrections: adjustments.some(entry => entry.type === 'correction'),
-    canDeleteLastPoint: (livePoints.at(-1)?.index ?? -1) > lastCorrectionIndex, lastActionId: active.at(-1)?.id ?? null, timing };
+    canDeleteLastPoint: (livePoints.at(-1)?.index ?? -1) > lastCorrectionIndex, lastActionId: last?.id ?? null, undoTarget, timing };
 }
 
 function prepareEvent(format: MatchFormat, firstServer: Side, events: readonly MatchEvent[], event: MatchEvent): MatchEvent {

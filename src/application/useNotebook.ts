@@ -80,6 +80,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
   }, []);
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState<string | null>(null);
+  const [createdMatchId, setCreatedMatchId] = useState<string | null>(null);
   const [setupEvent, setSetupEvent] = useState<MatchGroup | null>(null);
   const [reportPlayerId, setReportPlayerId] = useState('');
   const [reportEventKey, setReportEventKey] = useState<string | null>(null);
@@ -219,6 +220,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
         return;
       }
       await repository.current!.setResumeId(latest.id);
+      setCreatedMatchId(null);
       setCurrent(latest); setPanel(null); setScreen('match'); setNotice('');
       setTab(choice !== 'report' && canRecordMatch(status) ? 'record' : 'report');
       resume = status === 'suspended' && choice === 'resume';
@@ -298,6 +300,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
   const reportEvent = events.find(event => event.key === reportEventKey) ?? null;
 
   const showSetup = (event: MatchGroup | null) => {
+    setCreatedMatchId(null);
     setNotice(''); setError(''); setPanel(null); setSetupEvent(event); setScreen('setup');
   };
   const showPlayerReport = (event: MatchGroup | null, visiblePlayer?: string) => {
@@ -315,10 +318,11 @@ export function useNotebook(dependencies: NotebookDependencies) {
     if (newPlayer) setPlayers(previous => [...previous, newPlayer].sort((a, b) => a.name.localeCompare(b.name)));
     if (filter !== 'all') setFilter(saved.players[0].id ?? 'all');
     setSearch(null);
-    updateList(saved); setScreen('home'); setNotice('Match saved. Open it when you’re ready to start.');
+    updateList(saved); setCreatedMatchId(saved.id); setScreen('home');
   });
   const startMatch = (match: UnstartedMatchRecord, firstServer: Side) => external(async () => {
     const saved = await repository.current!.startMatch(match, firstServer);
+    setCreatedMatchId(null);
     updateList(saved); setCurrent(saved); setPanel(null); setTab('record'); setScreen('match');
     setNotice('');
   });
@@ -497,7 +501,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
 
   return {
     screen, players, matches, issues, record, panel, guideOpen, busy, error: failure?.message ?? '', notice, savedPoint, entrySavedVersion,
-    filter, search, setSearch, setupEvent, reportPlayerId, reportEventKey, projection, canRecord, tab,
+    filter, search, setSearch, createdMatchId, setupEvent, reportPlayerId, reportEventKey, projection, canRecord, tab,
     pointServer, serverCheck, confirmServer, endingDraft, strokeMenuOpen, allowServeStroke, selectedEntry, groups, events, reportEvent,
     available: repository.current !== null, canRetrySave: !!failure?.retry, canReload: !!failure?.reload,
     setFilter, setReportPlayerId, setReportEventKey, selectTab, openPanel, setPanel, setGuideOpen, setError, setNotice,

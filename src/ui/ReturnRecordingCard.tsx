@@ -21,7 +21,9 @@ export function ReturnRecordingCard({ receiver, name, busy, onHelp, onIn, onEndi
   const inPlay = { ...playerBadgeColors(c, receiver), icon: 'check' } as const;
   const unclassified = { backgroundColor: c.bg, borderColor: c.line, ink: c.sub, icon: null };
   const narrow = width / fontScale < 375;
-  const compact = height < 840;
+  const compact = height < 860;
+  const tiny = width / fontScale < 350;
+  const receiverBadge = <PlayerBadge side={receiver} numberOfLines={1}>{name}</PlayerBadge>;
   const card = { paddingHorizontal: narrow ? 7 : 9, paddingTop: 0, paddingBottom: compact ? 7 : 10, gap: compact ? 5 : 7 };
 
   const strokeRow = (result: 'in' | ReturnEnding) => {
@@ -35,12 +37,12 @@ export function ReturnRecordingCard({ receiver, name, busy, onHelp, onIn, onEndi
         return <Button key={stroke} compact disabled={busy} testID={prefix + result + '-' + stroke}
           label={result === 'in' ? inLabel : [name, titles[result], label].join(', ')}
           onPress={() => result === 'in' ? onIn(stroke) : onEnding(result, stroke)}
-          style={{ ...(unknown ? { width: narrow ? 48 : 56 } : { flex: 1, minWidth: 0 }),
+          style={{ ...(unknown ? { width: tiny ? 60 : 64 } : { flex: 1, minWidth: 0 }),
             minHeight: compact ? 48 : 52, borderRadius: 10, paddingHorizontal: 1, paddingVertical: 4,
             backgroundColor: unknown ? c.card : colours.backgroundColor, borderColor: colours.borderColor,
             borderWidth: unknown ? 2 : 1 }}>
-          <T small bold style={{ fontSize: narrow || unknown ? 13 : 14, lineHeight: 17, textAlign: 'center', color: colours.ink }}>
-            {strokeNames[stroke]}
+          <T small bold style={{ fontSize: unknown ? (tiny ? 11 : 12) : narrow ? 13 : 14, lineHeight: 17, textAlign: 'center', color: colours.ink }}>
+            {unknown ? 'Stroke unknown' : strokeNames[stroke]}
           </T>
         </Button>;
       })}
@@ -50,20 +52,23 @@ export function ReturnRecordingCard({ receiver, name, busy, onHelp, onIn, onEndi
   return <View testID="service-step-return-result">
     <View testID="service-choices" style={{ gap: compact ? 7 : 10 }}>
       <Card style={{ ...card, paddingTop: compact ? 7 : 10 }}>
-        <Row style={{ gap: 6 }}>
-          <PlayerBadge side={receiver}>{name}</PlayerBadge>
-          <T bold>Rally continues</T>
+        <Row style={{ gap: 6, flexWrap: tiny ? 'wrap' : 'nowrap' }}>
+          <T bold style={{ flexShrink: 1 }}>Rally continues</T>
+          {receiverBadge}
         </Row>
         {strokeRow('in')}
       </Card>
       <Card style={card}>
         <Row style={{ flexWrap: 'nowrap', gap: 6 }}>
-          <T bold style={{ flex: 1 }}>Point ends on return</T>
+          <View style={{ flex: 1, flexDirection: tiny ? 'column' : 'row', alignItems: tiny ? 'flex-start' : 'center', gap: 6 }}>
+            <T bold style={{ flexShrink: 0 }}>Point ends on return</T>
+            <View style={!tiny && { flex: 1, minWidth: 0 }}>{receiverBadge}</View>
+          </View>
           <OutcomeHelpButton onPress={onHelp} disabled={busy} />
         </Row>
         {endingOrder.map(strokeRow)}
       </Card>
-      <Button compact testID="skip-service-detail" disabled={busy} onPress={onSkip}>Not sure about the return</Button>
+      <Button compact icon="arrow" testID="skip-service-detail" disabled={busy} onPress={onSkip}>Skip return</Button>
     </View>
   </View>;
 }

@@ -44,7 +44,7 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     await expect(page.getByTestId('first-in')).toHaveCSS('background-color','rgb(224, 242, 174)');
     await correction([0,0],[0,0],'Jamie','Alex');await serviceStatus('Jamie');
     await correction([0,0],[0,3],'Alex','Jamie');await serviceStatus('Alex',false);
-    await expect(page.getByTestId('point-stakes-1')).toHaveText('Jamie · Break point');
+    await expect(page.getByTestId('point-stakes-1')).toHaveAccessibleName('Jamie · Break point');
     await page.getByTestId('first-ace').click();await points('15','40');await serviceStatus('Alex',false);
     await page.getByTestId('tab-report').click();
     await expect(page.getByLabel('Jamie, Aces: 4',{exact:true})).toBeVisible();

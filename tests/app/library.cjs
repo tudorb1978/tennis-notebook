@@ -78,6 +78,7 @@ function season() {
     await page.getByTestId('back-to-matches').click();
     await expect(button('Sam')).toHaveAttribute('aria-pressed', 'true');
     await expect(cards.first()).toContainText('Sam vs');
+    await expect(button('Open recent match, Sam vs Opponent 249')).toBeInViewport({ ratio: 1 });
     console.log('PASS A filtered 250-match event opens its last row and preserves the filter after recording');
     await page.getByTestId('library-search').click();
     await search.fill('opponent 249');
@@ -88,6 +89,7 @@ function season() {
     await expect(button('Alex')).toHaveAttribute('aria-pressed', 'true');
     await expect(search).toHaveCount(0);
     await expect(button('Alex vs Casey, Not started')).toBeVisible();
+    await expect(button('Start saved match')).toBeInViewport({ ratio: 1 });
     console.log('PASS Creating a match for another player removes incompatible filters');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

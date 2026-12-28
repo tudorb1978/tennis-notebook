@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import { ActivityIndicator, BackHandler, Image, KeyboardAvoidingView, Platform, ScrollView, useWindowDimensions, View } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { useKeepAwake } from 'expo-keep-awake';
 import { AppTheme, Button, Content, Heading, Notice, Row, Stack, T, useLayout, useTheme } from './src/ui/kit.tsx';
+import type { UndoTarget } from './src/domain/history.ts';
 import { SetupForm } from './src/ui/forms.tsx';
 import { Scoreboard } from './src/ui/Scoreboard.tsx';
 import { MatchReport } from './src/ui/MatchReport.tsx';
@@ -18,6 +19,12 @@ import { notebookDependencies } from './src/platform/notebookDependencies.ts';
 import { NotebookDialogs } from './src/ui/NotebookDialogs.tsx';
 import { RecordingPanel } from './src/ui/RecordingPanel.tsx';
 import { PointActions, PointHistory } from './src/ui/PointHistory.tsx';
+
+const undoLabels: Record<UndoTarget, string> = {
+  point: 'Undo point', notes: 'Undo notes', 'edit-point': 'Undo edit', 'delete-point': 'Restore point',
+  'server-change': 'Undo switch', correction: 'Undo score', suspend: 'Undo pause',
+  resume: 'Undo resume', retire: 'Undo retirement', abandon: 'Undo abandonment',
+};
 
 const matchTabs = [
   { value: 'record', label: 'Record', icon: 'record' },
@@ -61,10 +68,17 @@ function Main() {
     </Button>}
   </Stack> : null;
 
-  const pinScore = screen === 'match' && tab === 'record' && projection?.score.status === 'in-progress'
-    && height >= 720 && fontScale <= 1.3;
+  const { top, bottom } = useSafeAreaInsets();
+  const availableHeight = height - top - bottom;
+  const live = screen === 'match' && tab === 'record' && projection?.score.status === 'in-progress';
+  // Use the same layout throughout the point. A pressure alert or a change
+  // from serve to return must not move the controls under the recorder's thumb.
+  const compact = live && record?.mode !== 'score' && availableHeight < 900;
+  const tight = compact && availableHeight < 825;
+  const pinScore = live && availableHeight >= 670 && fontScale <= 1.3;
+  const undoLabel = projection?.undoTarget ? undoLabels[projection.undoTarget] : 'Undo';
   const showRecordingNotes = tab === 'record' && canRecord;
-  const scoreboard = record && projection && <Scoreboard
+  const scoreboard = record && projection && <Scoreboard compact={compact} tight={tight} hideEvent={tight && availableHeight < 780}
     record={record} score={projection.score} timing={projection.timing} awaitingServer={!!state.serverCheck} showPointStakes={tab === 'record' && !state.serverCheck} reportView={tab === 'report'} busy={busy}
     onPause={tab === 'record' && projection.score.status === 'in-progress' ? () => void state.pauseMatch() : undefined}
     toggleServer={tab === 'record' && !state.serverCheck ? togglePointServer : undefined}
@@ -76,7 +90,7 @@ function Main() {
   return <SafeAreaView style={layout.root}>
     <StatusBar style="dark" />
     {screen === 'match' && tab === 'record' && projection?.score.status === 'in-progress' && <AwakeWhileRecording />}
-    <View style={layout.header}>
+    <View style={[layout.header, tight && { paddingVertical: 0 }]}>
       {screen === 'home' || screen === 'loading' ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <Image source={require('./assets/tennis-notebook-mark.png')} resizeMode="contain" style={{ width: 37, height: 37 }} accessible={false} />
         <Image source={require('./assets/tennis-notebook-wordmark.png')} accessible accessibilityLabel="Tennis Notebook"
@@ -89,7 +103,7 @@ function Main() {
           <Button quiet compact icon="sliders" label="Match details" onPress={() => openPanel('match-details')}>Details</Button>
         </Row>}
     </View>
-    {pinScore && <View style={{ width: '100%', maxWidth: 620, alignSelf: 'center', paddingHorizontal: layout.header.paddingHorizontal, paddingBottom: 3 }}>{scoreboard}</View>}
+    {pinScore && <View style={{ width: '100%', maxWidth: 620, alignSelf: 'center', paddingHorizontal: layout.header.paddingHorizontal, paddingBottom: compact ? 0 : 3 }}>{scoreboard}</View>}
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       {screen === 'home' ? <View style={[layout.content, { flex: 1, paddingTop: 0, paddingBottom: 0 }]}>
         <Content testID="app-content" style={{ flex: 1 }}>
@@ -105,10 +119,13 @@ function Main() {
             onNewMatch={() => showSetup(null)}
             onAddToEvent={() => openPanel('pick-event-for-match')}
             onPerformance={showPlayerReport}
+            createdMatchId={state.createdMatchId}
+            onStart={match => { state.setError(''); state.setPanel({ kind: 'start-match', match }); }}
+            onDetails={state.showMatchDetails}
             onOpenMatch={id => void openMatch(id)}
           />
         </Content>
-      </View> : <ScrollView ref={mainScroll} key={`${screen}-${tab}-${screen === 'match' && tab === 'record' ? record?.mode : ''}`} keyboardShouldPersistTaps="handled" contentContainerStyle={layout.content}
+      </View> : <ScrollView ref={mainScroll} key={`${screen}-${tab}-${screen === 'match' && tab === 'record' ? record?.mode : ''}`} keyboardShouldPersistTaps="handled" contentContainerStyle={[layout.content, compact && { paddingTop: 0 }]}
         onKeyboardDidShow={() => { if (!panel && !guideOpen) revealFocusedInput(mainScroll); }}
         onLayout={() => { if (!panel && !guideOpen) revealFocusedInput(mainScroll); }}>
         <Content testID="app-content">
@@ -129,15 +146,15 @@ function Main() {
               renderPointActions={({ id, point }) => <PointActions state={state} id={id} observations={point.observations} />}
               scrollToTop={scrollToTop}
             />
-            : <Stack>{!pinScore && scoreboard}{tab === 'record' ? <RecordingPanel state={state} /> : <PointHistory state={state} />}</Stack>
+            : <Stack>{!pinScore && scoreboard}{tab === 'record' ? <RecordingPanel state={state} compact={compact} tight={tight} /> : <PointHistory state={state} />}</Stack>
           : null}
         {notice && !panel ? <View accessibilityLiveRegion="polite"><T small muted>{notice}</T></View> : null}
         </Content>
       </ScrollView>}
     </KeyboardAvoidingView>
-    {screen === 'match' && <View style={layout.footer}><View style={layout.footerContent}>
-      {state.showUndo && <Button testID="undo" label="Undo last action" quiet compact style={{ paddingHorizontal: 6 }} disabled={busy || !projection?.lastActionId} onPress={() => void undo()}>
-        <View style={{ alignItems: 'center', gap: 3 }}><Icon name="undo" color={c.sub} size={20} /><T small muted style={{ fontSize: 12, lineHeight: 16 }}>Undo</T></View>
+    {screen === 'match' && <View testID="match-navigation" style={layout.footer}><View style={[layout.footerContent, tight && { paddingVertical: 1 }]}>
+      {state.showUndo && <Button testID="undo" label={undoLabel} quiet compact style={{ flex: 1.2, paddingHorizontal: 1 }} disabled={busy || !projection?.lastActionId} onPress={() => void undo()}>
+        <View style={{ alignItems: 'center', gap: 3 }}><Icon name="undo" color={c.sub} size={20} /><T small muted style={{ fontSize: 12, lineHeight: 16 }}>{undoLabel}</T></View>
       </Button>}
       {matchTabs.filter(({ value }) => canRecord || value !== 'record').map(({ value, label, icon }) => {
         const selected = tab === value;

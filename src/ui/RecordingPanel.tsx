@@ -6,7 +6,7 @@ import { serverReasons } from '../domain/serviceOrder.ts';
 import { other } from '../domain/scoring.ts';
 import type { Side } from '../domain/scoring.ts';
 import { serveEntryStep } from '../domain/serveEntry.ts';
-import { describeEnding, strokeNames } from '../reports/report.ts';
+import { pointEndingLabel } from '../reports/report.ts';
 import { Button, Card, Eyebrow, Heading, playerBadgeColors, Row, Stack, T, useLayout, useTheme } from './kit.tsx';
 import { modeOptions } from './forms.tsx';
 import { ReturnRecordingCard } from './ReturnRecordingCard.tsx';
@@ -23,7 +23,8 @@ const stages = [
   { name: 'Last shot', target: null },
 ] as const;
 
-function PointProgress({ number, mode, step, busy, onHelp, onRevisit }: {
+function PointProgress({ number, mode, step, busy, onHelp, onRevisit, condensed }: {
+  condensed: boolean;
   number: number; mode: RecordingMode; step: ServeEntryStep; busy: boolean; onHelp: () => void;
   onRevisit: NotebookController['revisitService'];
 }) {
@@ -37,8 +38,9 @@ function PointProgress({ number, mode, step, busy, onHelp, onRevisit }: {
   </Text>;
   const lastShot = mode === 'endings' || (mode === 'detailed' && step === 'point-ending');
   const wrap = compact || fontScale > 1.3;
-  return <View style={mode === 'detailed' && { marginTop: -10, marginBottom: lastShot ? 0 : -10 }}>
-    {mode !== 'endings' && <Row style={{ paddingLeft: 3, gap: 10, flexWrap: 'nowrap' }}>
+  const singleRow = condensed && lastShot && mode === 'detailed' && !wrap;
+  return <View style={!condensed && mode === 'detailed' && { marginTop: -10, marginBottom: lastShot ? 0 : -10 }}>
+    {mode !== 'endings' && <Row style={{ paddingLeft: 3, gap: singleRow ? 4 : 10, flexWrap: 'nowrap' }}>
       {pointNumber}
       {mode === 'detailed' && <View testID="point-progress" style={{ flex: 1, flexDirection: 'row', gap: 4 }}>
         {stages.map(({ name, target }, i) => {
@@ -46,7 +48,7 @@ function PointProgress({ number, mode, step, busy, onHelp, onRevisit }: {
           const editable = i < current && target !== null;
           const content = <>
             <Row style={{ gap: 4, justifyContent: 'center', flexWrap: 'nowrap' }}>
-              {editable && !compact && <Icon name="edit" size={13} color={c.accent} />}
+              {editable && !compact && (!singleRow || width >= 375) && <Icon name="edit" size={13} color={c.accent} />}
               <Text style={{ fontSize: 12, textAlign: 'center', flexShrink: 1, color: i <= current ? c.accent : c.sub,
                 fontWeight: active ? '700' : '400' }}>{name}</Text>
             </Row>
@@ -62,9 +64,10 @@ function PointProgress({ number, mode, step, busy, onHelp, onRevisit }: {
             accessibilityLabel={`${name}, step ${i + 1} of ${stages.length}${active ? ', current' : ''}`}>{content}</View>;
         })}
       </View>}
+      {singleRow && <OutcomeHelpButton disabled={busy} onPress={onHelp} />}
     </Row>}
-    {lastShot && <Row style={{ paddingLeft: 3, gap: 5, flexWrap: wrap ? 'wrap' : 'nowrap',
-      marginTop: mode === 'endings' ? -8 : -10, marginBottom: mode === 'endings' ? -6 : -9 }}>
+    {lastShot && !singleRow && <Row style={{ paddingLeft: 3, gap: 5, flexWrap: wrap ? 'wrap' : 'nowrap',
+      marginTop: condensed ? 0 : mode === 'endings' ? -8 : -10, marginBottom: condensed ? 0 : mode === 'endings' ? -6 : -9 }}>
       {mode === 'endings' && pointNumber}
       <T bold style={{ flexGrow: 1, flexBasis: wrap ? '65%' : 0, fontSize: 16, lineHeight: 20 }}>Last shot of the rally</T>
       <OutcomeHelpButton disabled={busy} onPress={onHelp} />
@@ -86,7 +89,11 @@ function WinnerButtons({ names, busy, scoreOnly, onWinner }: {
       return <Button key={side} testID={`point-winner-${side}`} label={scoreOnly ? title : title + ', outcome only'}
         compact={!scoreOnly} style={[layout.cell, { backgroundColor, borderColor, minHeight: scoreOnly ? 108 : 48, paddingHorizontal: 6 }]}
         disabled={busy} onPress={() => onWinner(side)}>
-        <T bold style={{ color: ink, fontSize: scoreOnly ? 18 : 14, lineHeight: scoreOnly ? 23 : 17, textAlign: 'center' }}>{title}</T>
+        {scoreOnly ? <T bold style={{ color: ink, fontSize: 18, lineHeight: 23, textAlign: 'center' }}>{title}</T>
+          : <View style={{ alignItems: 'center' }}>
+            <Text numberOfLines={1} style={{ color: ink, fontSize: 14, lineHeight: 17, fontWeight: '700', maxWidth: '100%' }}>{names[side]}</Text>
+            <T small style={{ color: ink, lineHeight: 17 }}>won</T>
+          </View>}
       </Button>;
     })}
   </View>;
@@ -152,16 +159,15 @@ function PreviousPoint({ state }: { state: Pick<NotebookController, 'record' | '
   if (!record || !last) return null;
   const noted = hasPointNotes(last.point.observations);
   const { ink, backgroundColor } = playerBadgeColors(c, last.point.winner);
-  const { actor, ending, stroke } = describeEnding(last.point);
+  const names = [record.players[0].name, record.players[1].name] as const;
   return <Card style={{ marginTop: 6, padding: 11, gap: 6, backgroundColor: '#e9efeb', borderRadius: 16 }}>
     <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
       <View style={{ width: 32, height: 32, borderRadius: 10, backgroundColor, alignItems: 'center', justifyContent: 'center' }}>
         <T small bold style={{ color: ink }}>{last.point.winner === 0 ? 'W' : 'L'}</T>
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <T small bold>Previous point · {record.players[last.point.winner].name}</T>
-        <T small muted>{ending}{stroke ? ` · ${strokeNames[stroke]}` : ''}</T>
-        {actor !== null && actor !== last.point.winner && <T small muted>By {record.players[actor].name}</T>}
+        <T small bold>Previous point · {names[last.point.winner]} won</T>
+        <T small muted>{pointEndingLabel(last.point, names)}</T>
       </View>
       <Button compact icon="note" label={noted ? 'Edit notes' : 'Add notes'}
         style={{ minWidth: 76, paddingHorizontal: 9 }} disabled={busy}
@@ -184,7 +190,7 @@ type RecordingState = Pick<NotebookController,
   'saveDraft' | 'saveServiceEnding' | 'skipServiceDetail' | 'choosePointWinner' |
   'openPanel'>;
 
-export function RecordingPanel({ state }: { state: RecordingState }) {
+export function RecordingPanel({ state, compact, tight }: { state: RecordingState; compact: boolean; tight: boolean }) {
   const c = useTheme();
   const {
     record, projection, busy, canRecord, pointServer, resumeMatch, selectPointDetail,
@@ -219,11 +225,11 @@ export function RecordingPanel({ state }: { state: RecordingState }) {
     : null;
   const serviceQuestion = detailed && serviceStep !== 'point-ending';
   const lastShot = !serviceQuestion && record.mode !== 'score';
-  const gap = !lastShot ? 11 : detailed ? 5 : 7;
+  const gap = tight ? 4 : compact ? 6 : !lastShot ? 11 : detailed ? 5 : 7;
   return <View style={{ gap }}>
-    <PointProgress number={projection.points.length + 1} mode={record.mode} step={serviceStep}
+    <PointProgress condensed={compact} number={projection.points.length + 1} mode={record.mode} step={serviceStep}
       busy={busy} onHelp={() => setGuideOpen(true)} onRevisit={revisitService} />
-    {lastShot && ([0, 1] as const).map(side => <LastShotCard key={side} name={names[side]} side={side}
+    {lastShot && ([0, 1] as const).map(side => <LastShotCard tight={tight} key={side} name={names[side]} side={side}
       busy={busy} onShot={recordShot} onMore={(actor, ending) => void selectPointDetail({ actor, ending })} />)}
     {serviceQuestion && pointServer !== undefined && (serviceStep === 'return-result' ? <ReturnRecordingCard
       receiver={other(pointServer)} name={names[other(pointServer)]} busy={busy}

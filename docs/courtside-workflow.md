@@ -4,9 +4,11 @@ The first version should let a parent follow a junior match on an Android phone 
 
 ## Match setup
 
-Select the tracked player and opponent, then choose a saved format or customize one. The presets are one FAST4 set, two FAST4 sets with a deciding match tie-break, two normal sets with a deciding match tie-break, and best of three full normal sets. Show a plain-language summary of the actual rules before starting. A format name alone must not silently determine ambiguous rules.
+Select your player and enter the opponent’s name. If you haven’t met the opponent yet, select **Name unknown**. The match will show “Opponent” until you enter their name in **Match details**. If you miss a required field, **Save match** takes you to the first one that needs attention.
 
-Choose the recording depth and save the match before play begins. Ask for the first server only when starting the saved match, which also starts its clock. Tournament, round, date, venue, court surface, indoor or outdoor conditions, weather, ball stage, and notes belong to the match but can be added later. Setup should not require completing every optional field.
+Choose a match format. The presets are one FAST4 set, two FAST4 sets with a deciding match tie-break, two normal sets with a deciding match tie-break, and best of three full normal sets. Show a plain-language summary of the actual rules before starting. A format name alone must not silently determine ambiguous rules.
+
+Choose the recording depth and save the match before play begins. The saved match appears at the top of the library with **Start match** and **Details**. Choosing the first server and confirming **Start match** starts the clock. When the list spans multiple rows, a shortcut opens the most recently updated live or paused match for the selected player. Opening search hides the shortcut. Tournament, round, date, venue, court surface, indoor or outdoor conditions, weather, ball stage, and notes belong to the match but can be added later. Setup should not require completing every optional field.
 
 Remember useful defaults and offer a rematch shortcut that copies relevant setup into a new match. Keep each match's rules and participant details historically stable when presets or player profiles change.
 
@@ -51,13 +53,13 @@ Enable **Serve fault type** in match setup or **Recording** to see **Long**, **W
 
 The **Serve faults by type** table appears once a fault has been tracked. The first and second serve percentages each use all of your player’s faults on that attempt, including unknown directions. The overall percentages use both attempts together. A double fault contributes one fault to each row.
 
-**In** opens the return choices. In **Rally continues**, tap Forehand, Backhand or Not sure to record a successful return and open the last shot cards. **Not sure about the return** leaves both the result and stroke unknown. Serves and returns in play use the player's colour. Aces use the winner bolt and double faults use the unforced-error cross.
+**In** opens the return choices. In **Rally continues**, tap **Forehand**, **Backhand** or **Stroke unknown** to record a successful return and open the last shot cards. **Skip return** leaves both the result and stroke unknown. Serves and returns in play use the player's colour. Aces use the winner bolt and double faults use the unforced-error cross.
 
-Under **Point ends on return**, choose the stroke on the Unforced error, Return winner or Forced error row. The final row records a miss when the type of error is unclear. The outlined **Not sure** button in any row leaves the stroke unknown. A return winner awards the receiver the point and records a successful return and a winner on that stroke. All misses award the server the point. If you saw the stroke but could not tell which type of error it was, History and the detailed report keep the stroke and mark the error type as unknown. Neither error total increases.
+Under **Point ends on return**, choose the stroke on the Unforced error, Return winner or Forced error row. The final row records a miss when the type of error is unclear. The outlined **Stroke unknown** button in any row records the result without a stroke. A return winner awards the receiver the point and records a successful return and a winner on that stroke. All misses award the server the point. If you saw the stroke but could not tell which type of error it was, History and the detailed report keep the stroke and mark the error type as unknown. Neither error total increases.
 
 **Not sure** on either serve advances to the return result while keeping the unobserved serve unknown. **Skip to last shot** skips both the serve and return questions. Both shortcuts preserve a first fault already entered. Tap a completed step in the progress bar or the pencil on a summary row to revisit that question. Changing the return keeps the serve. Changing the serve prompts for the return again. Android Back revisits the preceding question without saving a point. Save the current question alongside observations so explicit unknown answers survive a restart.
 
-Support both entering serve details as play happens and filling them in after the rally. Save partial observations so an interruption does not erase work. Keep the next point ready after completion and provide clear save feedback.
+Support both entering serve details as play happens and filling them in after the rally. Save partial observations so an interruption does not erase work. After saving, the scoreboard briefly shows who won and the new score. **Previous point** and **History** identify the winner and describe the ending using the same wording. Check the label on **Undo** before tapping. For example, **Undo notes** reverses the most recent change to a point’s notes and leaves the score alone. **Undo point** removes the point.
 
 ### Point examples
 
@@ -68,7 +70,7 @@ Support both entering serve details as play happens and filling them in after th
 
 ### Design review for the evaluation branch
 
-The old stack of serve, return and winner cards could push the last shot choices below the fold. The current question now sits directly under the point number and progress strip. On a 390 × 844 screen with default text size, all six shot rows and both winner-only buttons fit above the navigation bar. At larger text sizes the controls can wrap and scroll.
+The old stack of serve, return and winner cards could push the last shot choices below the fold. The current question now sits directly under the point number and progress strip. On a 360 × 740 screen with default text size, all six shot rows and both winner-only buttons fit above the navigation bar. The clock moves to the serving row on short screens and the event name stays available in Details. Break, set and match point alerts sit beside each player so the shot buttons stay in place. At larger text sizes the controls can wrap and scroll.
 
 | Situation | Taps | What to try |
 | --- | ---: | --- |
