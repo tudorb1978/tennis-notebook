@@ -154,7 +154,7 @@ Trends stays on screen. Choose **Summary** for a printable player report.
 
 ### Player insights
 
-Open **Performance → Insights** to review the latest ten completed matches. Tap the player and period to change the selection or focus on **Serve & return**, **Shots & errors** or **Rally length**. Tap a finding to see the counts, coverage and contributing matches. In a comparison, use **Recent** and **Previous** to switch match lists. Opening a match and coming back keeps the selected finding and page.
+Open **Performance → Insights** to review the latest ten completed matches. Tap the player and period to change the selection or focus on **Serve & return**, **Shots & errors**, **Rally length**, **Pressure**, **Recovery** or **Momentum**. Tap a finding to see the counts, coverage and contributing matches. In a comparison, use **Recent** and **Previous** to switch match lists. Opening a match and coming back keeps the selected finding and page.
 
 The app calculates up to six findings on the device. Findings describe the recorded results only. Opponents and conditions can vary, so a change in results alone cannot explain why it happened.
 
@@ -165,6 +165,12 @@ The app calculates up to six findings on the device. Findings describe the recor
 - The app highlights a direction when at least 60% of this player's unforced errors with a known direction go long, wide or into the net. It checks each stroke first, then combines non-serve strokes if no single stroke qualifies. Serve faults stay in **Serve & return**.
 - Rally results use **3–4**, **5–10** and **11+** shots. The last group combines all three longer bands. Aces, double faults, missed returns and return winners are outside these groups and their coverage calculation. Unknown lengths lower coverage. We compare short and long rallies when win rates differ by at least 12 percentage points. Individual groups can appear at 60% or more or 40% or less.
 - Changes use adjacent periods and pooled counts, with at most a 15 percentage point difference in coverage. The minimum change is eight percentage points, five for the share of points with a known final stroke ending in the player's non-serve winners or errors, and four for double faults and return winners. Match-count comparisons require two full periods.
+
+The **Pressure**, **Recovery** and **Momentum** findings compare two groups of points in the selected period. Both groups must meet the sample and coverage requirements and the gap must be at least 12 percentage points. Tap **View evidence** to see how each match contributed, or use **Situations** for the underlying counts even when no finding appears.
+
+- **Pressure** compares break points faced with other service points and break opportunities with other return points. It also compares all break, set and match points with other points, and tie-break points with regular games. Overlapping stakes count once.
+- **Recovery** compares the very next point after an unforced error, double fault, missed break point or loss of serve with the next point after other relevant losses. Unforced errors and double faults need known endings. The score alone is enough for missed break points and loss of serve.
+- **Momentum** compares the next point after losing three in a row with the next point after winning three in a row. Each run contributes once when it reaches three. Another comparison uses points played ahead and behind in games, excluding level scores and tie-breaks. Runs and next-point sequences stop at score adjustments and match boundaries.
 
 These thresholds control which topics appear on screen. They are neither age benchmarks nor technical assessments.
 

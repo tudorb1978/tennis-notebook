@@ -29,6 +29,9 @@ function fixture() {
       })),
     });
   }
+  const situations = require('../fixtures/situationLibrary.ts').situationLibrary();
+  players.push(...situations.players);
+  matches.push(...situations.matches);
   const extra = require('../fixtures/shotLibrary.ts').shotLibrary();
   players.push(...extra.players);
   matches.push(...extra.matches);
@@ -167,5 +170,25 @@ function fixture() {
     await page.getByTestId('insight-direction-backhand-net').click();
     await expect(latest).toContainText('6/8');
     console.log('PASS Rally comparison, topic selection, report round trip and stroke-specific directions');
+    await button('Close').click();
+    for (const [topic, id, text] of [
+      ['Pressure', 'pressure-breakChance', 'Break chances · 1/12'],
+      ['Recovery', 'recovery-unforced', 'Unforced error · 6/6'],
+      ['Momentum', 'momentum-runs', 'After 3 losses · 4/6'],
+    ]) {
+      await button('Insight filters').click();
+      if (topic === 'Pressure') await button('Riley (demo)').click();
+      await button(topic).click();
+      await button('Done').click();
+      await page.getByTestId('insight-' + id).click();
+      const row = page.getByTestId('insight-match-riley-9');
+      await expect(row).toContainText(text);
+      await expect(page.getByText(/ask the coach/i)).toHaveCount(0);
+      await row.click();
+      await page.getByTestId('back-to-matches').click();
+      await expect(row).toBeVisible();
+      await button('Close').click();
+    }
+    console.log('PASS Factual pressure, recovery and momentum comparisons with match evidence');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

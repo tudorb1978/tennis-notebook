@@ -76,8 +76,12 @@ function Evidence({ card, selection, onChange, onOpen, busy }: Navigation & { ca
             {comparison && <Measure sample={comparison} secondary />}
             <T small muted>{card.explanation}</T>
             <Divider />
-            <T small bold>Recording coverage · {card.coverageLabel}</T>
-            <T small muted>{trend ? 'Recent · ' : ''}{coverage(recent)}{trend && comparison ? `\nPrevious · ${coverage(comparison)}` : ''}</T>
+            {card.area === 'Pressure' || card.id === 'momentum-score' ?
+              <T small muted>This comparison uses the recorded score. Shot details are optional.</T> :
+              <View style={{ gap: 5 }}>
+                <T small bold>Recording coverage · {card.coverageLabel}</T>
+                <T small muted>{trend ? 'Recent · ' : ''}{coverage(recent)}{trend && comparison ? `\nPrevious · ${coverage(comparison)}` : ''}</T>
+              </View>}
           </Card>
           <Card style={{ gap: 8, padding: 12 }}>
             <T bold>Contributing matches · {rows.length}</T>
@@ -85,7 +89,7 @@ function Evidence({ card, selection, onChange, onOpen, busy }: Navigation & { ca
               options={[{ value: 'recent', label: 'Recent' }, { value: 'previous', label: 'Previous' }]}
               onChange={v => onChange({ ...selection, previous: v === 'previous', page: 0 })} />}
             <T small muted>{shown.from} – {shown.to}</T>
-            {paired && <T small muted>{card.area === 'Rally length' ? 'Points won by rally length.' : card.area === 'Serving' ? 'Points won on own serve.' : 'Points won on opponent’s serve.'} A dash means no sample.</T>}
+            {paired && <T small muted>{card.area === 'Recovery' || card.id === 'momentum-runs' ? 'Next points won' : 'Points won'} in each group. A dash means no sample.</T>}
             {rows.slice(page * size, (page + 1) * size).map(({ match, other }) =>
               <Button key={match.id} testID={`insight-match-${match.id}`} disabled={busy} onPress={() => onOpen(match.id)}
                 label={`Open match vs ${match.opponent}, ${match.date}`} style={{ backgroundColor: c.bg, padding: 10 }}>
@@ -161,7 +165,7 @@ export function PlayerInsights({ players, matches, playerId, onPlayer, ...nav }:
       {help && <View style={{ gap: 8, marginTop: 8 }}>
         <T small style={{ color: c.courtInk }}>Each rate needs at least {limits.sample} observations and {limits.coverage}% recording coverage. At least {limits.matches} matches and {limits.support}% of contributing matches must support the finding.</T>
         <T small style={{ color: c.courtInk }}>We check that removing any one match leaves a pattern. Period comparisons use the preceding matches or weeks with similar coverage. Opponents and playing conditions can vary.</T>
-        <T small style={{ color: c.courtInk }}>Tap the player above to focus on serving, shots and errors, or rally length. Each topic can show up to {limits.cards} findings.</T>
+        <T small style={{ color: c.courtInk }}>Tap the player above to choose a topic or period. Each topic can show up to {limits.cards} findings.</T>
         <T small style={{ color: c.courtSub }}>These thresholds determine which patterns appear. They aren’t targets for your player.</T>
       </View>}
     </Card>
@@ -171,6 +175,8 @@ export function PlayerInsights({ players, matches, playerId, onPlayer, ...nav }:
         ? 'Choose a longer period or complete at least three matches for this player.'
         : topic === 'rallies' ? 'Try a longer period or record rally lengths more often. We compare rallies of 3–4, 5–10 and 11+ shots.'
         : topic === 'shots' ? 'Try a longer period or record more final strokes and the direction of unforced errors.'
+        : topic === 'pressure' || topic === 'recovery' || topic === 'momentum'
+          ? 'The results may be close or there may be too few examples. Try a longer period or open Situations to see all the counts.'
         : 'Results may be close or observations too sparse. Try a longer period or record more serve, shot and rally details.'}</T>
     </Card>}
     {(Object.keys(groups) as (keyof typeof groups)[]).map(key => {

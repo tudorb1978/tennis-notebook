@@ -1,11 +1,14 @@
+import { situationInsights } from './situationInsights.ts';
 import { shotInsights, rallyInsights } from './shotInsights.ts';
 import { changed, evidence, limits, pairedGap, recurring, sufficient, type Coverage, type Measured } from './insightEvidence.ts';
 import { findMetric, type TrendMetric } from './trendMetrics.ts';
 import { rateLabel, type TrendPeriod, type TrendWindow } from './trends.ts';
 
 export const topics = [
-  { value: 'all', label: 'All topics' }, { value: 'serve', label: 'Serve & return' },
-  { value: 'shots', label: 'Shots & errors' }, { value: 'rallies', label: 'Rally length' },
+  { value: 'serve', label: 'Serve & return' }, { value: 'shots', label: 'Shots & errors' },
+  { value: 'rallies', label: 'Rally length' }, { value: 'pressure', label: 'Pressure' },
+  { value: 'recovery', label: 'Recovery' }, { value: 'momentum', label: 'Momentum' },
+  { value: 'all', label: 'All topics' },
 ] as const;
 type Topic = typeof topics[number]['value'];
 export interface InsightSelection {
@@ -19,7 +22,7 @@ export const initialInsights: InsightSelection = { window: '10m' };
 export const groups = {
   strength: 'Strengths', focus: 'Areas to work on', improving: 'Improvements', pattern: 'Interesting patterns',
 } as const;
-type Area = 'Serving' | 'Returning' | 'Shot making' | 'Error direction' | 'Rally length';
+type Area = 'Serving' | 'Returning' | 'Shot making' | 'Error direction' | 'Rally length' | 'Pressure' | 'Recovery' | 'Momentum';
 export interface Insight {
   id: string;
   group: keyof typeof groups;
@@ -61,16 +64,25 @@ export function playerInsights(recent: TrendPeriod, previous: TrendPeriod, windo
   const comparable = previous.entries.length >= limits.matches
     && (!window.endsWith('m') || previous.entries.length === parseInt(window, 10));
   const prior = comparable ? previous : null;
-  const cards = [
-    ...(topic === 'all' || topic === 'serve' ? serveInsights(recent, prior) : []),
-    ...(topic === 'all' || topic === 'shots' ? shotInsights(recent, prior) : []),
-    ...(topic === 'all' || topic === 'rallies' ? rallyInsights(recent, prior) : []),
-  ];
+  const byTopic = topics.flatMap(({ value }) => {
+    if (value === 'all' || (topic !== 'all' && value !== topic)) return [];
+    switch (value) {
+      case 'serve': return [serveInsights(recent, prior)];
+      case 'shots': return [shotInsights(recent, prior)];
+      case 'rallies': return [rallyInsights(recent, prior)];
+      default: return [situationInsights(recent, value)];
+    }
+  });
 
-  // Reserve space for each recorded area before filling the remaining
-  // slots with changes and other patterns. Topic filters rank independently.
-  const ranked = [...cards.filter(c => c.trend), ...cards.filter(c => !c.trend)];
+  // Reserve one place per topic before filling the six-card overview.
+  // Within a topic, prioritise period changes, then distinct areas.
   const chosen = new Set<Insight>();
+  for (const findings of byTopic) {
+    const first = findings.find(card => card.trend) ?? findings[0];
+    if (first) chosen.add(first);
+  }
+  const cards = byTopic.flat();
+  const ranked = [...cards.filter(c => c.trend), ...cards.filter(c => !c.trend)];
   for (const area of new Set(ranked.map(card => card.area))) {
     chosen.add(ranked.find(card => card.area === area)!);
   }

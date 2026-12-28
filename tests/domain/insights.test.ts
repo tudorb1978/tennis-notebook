@@ -62,11 +62,16 @@ test('Insights pool actual first and second serve results from the player’s pe
 
 test('Two matches, unknown returns and low coverage do not become findings', () => {
   assert.deepEqual(insights(ten('full').slice(0, 2)), []);
-  assert.deepEqual(insights(ten('score')).map(c => c.id), ['serving', 'returning']);
+  // The game score alone is enough to compare playing ahead and behind.
+  const scoreOnly = insights(ten('score'));
+  assert.deepEqual(scoreOnly.map(c => c.id).sort(), ['momentum-score', 'returning', 'serving']);
+  assert.equal(scoreOnly.find(c => c.id === 'momentum-score')?.recent.rate, 50);
   assert.equal(insights(ten('missing')).some(c => c.id === 'returnsIn'), false);
   const sparse = ten('full').map((m, i) => i < 6 ? m : match(i, 'score'));
   assert.equal(insights(sparse).some(c => c.id === 'serve-gap'), false);
-  const faults = insights(ten('faults'));
+  // The overview limits the cards per topic when other patterns qualify.
+  const { recent, previous } = trendPeriods(ten('faults'), 'a', '10m')!;
+  const faults = playerInsights(recent, previous, '10m', 'serve');
   assert.equal(faults.find(c => c.id === 'first-wide')?.recent.total, 40);
   assert.equal(faults.find(c => c.id === 'second-net')?.recent.count, 40);
   assert.equal(faults.find(c => c.id === 'doubleFaults')?.recent.count, 40);
