@@ -102,6 +102,10 @@ export function PointNotesEditor({ input, names, busy, errorBlock, onSave }: {
   const layout = useLayout();
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   useKeyboardReveal(scroll);
+  // TODO (Phase 5B.3) Redesign access to behaviour tags from live scoring so
+  // parents can log observations between points without slowing down play.
+  // Test that courtside before expanding mindset analysis. An untagged point
+  // may simply mean the observer didn't have time to record what happened.
   const [mindsetExpanded, setMindsetExpanded] = useState(false);
   const [observations, setObservations] = useState(() => input.observations ?? emptyObservations());
   const set = <K extends keyof PointObservations>(key: K, value: PointObservations[K]) =>
