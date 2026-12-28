@@ -9,7 +9,7 @@ import type { MatchDetails, MatchDetailsValues, SetupValues } from '../applicati
 import type { MatchGroup } from '../storage/matchGroups.ts';
 import type { PresetId } from '../domain/presets.ts';
 import { pointLabels } from '../domain/scoring.ts';
-import type { MatchScore, Pair, ScoreCorrection, Side } from '../domain/scoring.ts';
+import type { LifecycleAction, MatchScore, Pair, ScoreCorrection, Side } from '../domain/scoring.ts';
 import { matchNotesMaxLength } from '../storage/model.ts';
 import type { MatchRecord, PlayerProfile, RecordingMode } from '../storage/model.ts';
 import { Button, Card, Checkbox, Choices, Divider, Field, Heading, Notice, playerBadgeColors, Row, Stack, T, useTheme } from './kit.tsx';
@@ -262,30 +262,24 @@ function scorePair(values: string[]): Pair {
   return [number(values[0]!), number(values[1]!)];
 }
 
-function PlayerScoreInput({ name, games, points, tieBreak, onGames, onPoints }: {
-  name: string; games: string | null; points: string; tieBreak: boolean;
-  onGames: (value: string) => void; onPoints: (value: string) => void;
-}) {
-  return <Card>
-    <T bold>{name}</T>
-    {games !== null && <Field label={`${name} games`} value={games} numeric maxLength={3} onChange={onGames} />}
-    {tieBreak
-      ? <Field label={`${name} points`} value={points} numeric maxLength={5} onChange={onPoints} />
-      : <Choices label="Points" value={points} onChange={onPoints}
-        options={pointChoices.map((label, i) => ({ value: String(i), label }))} />}
-  </Card>;
-}
-
 export function CorrectionForm({ record, score, busy, onSave }: { record: MatchRecord; score: MatchScore; busy: boolean; onSave: (correction: ScoreCorrection, reason: string) => void }) {
   const current = score.current!;
   const rules = record.format.stages[current.index]!;
   const [games, setGames] = useState(current.games.map(String));
-  const [points, setPoints] = useState(current.phase === 'game'
-    ? pointLabels(score).map(v => String(pointChoices.indexOf(v))) : current.points.map(String));
+  // A games field can be briefly empty while typing. Keep the two scoring
+  // systems separate so passing through 3–3 or 6–6 never loses either draft.
+  const [gamePoints, setGamePoints] = useState(() => current.phase === 'game'
+    ? pointLabels(score).map(v => String(pointChoices.indexOf(v))) : ['0', '0']);
+  const [tiePoints, setTiePoints] = useState(() => current.phase === 'game' ? ['0', '0'] : current.points.map(String));
   const [reason, setReason] = useState<typeof adjustmentReasons[number]>(adjustmentReasons[0]);
   const [otherReason, setOtherReason] = useState('');
   const [error, setError] = useState('');
   const tie = rules.kind === 'match-tie-break' || (rules.tieBreakAt !== null && games.every(n => Number(n) === rules.tieBreakAt));
+  const points = tie ? tiePoints : gamePoints;
+  const advantage = rules.kind === 'set' && rules.deuce === 'advantage';
+  const display = tie ? points : points.map(value => pointChoices[Number(value)]);
+  const preview = rules.kind === 'match-tie-break' ? 'Match tie-break'
+    : games.map(value => value.trim() || '–').join('–') + (tie ? ' · Tie-break' : ' · Points');
   const change = (values: string[], index: number, value: string) => {
     setError('');
     return values.map((v, i) => i === index ? value : v);
@@ -299,22 +293,61 @@ export function CorrectionForm({ record, score, busy, onSave }: { record: MatchR
   };
   return <Stack>
     <Heading>Adjust score</Heading>
-    <T muted>Enter the score being used on court. You’ll confirm the next server after applying the adjustment. Only recorded points count towards statistics.</T>
-    {record.players.map((player, i) => <PlayerScoreInput key={i} name={player.name}
-      games={rules.kind === 'set' ? games[i]! : null} points={points[i]!} tieBreak={tie}
-      onGames={value => { setGames(change(games, i, value)); setPoints(['0', '0']); }}
-      onPoints={value => setPoints(change(points, i, value))}
-    />)}
+    <T small muted>Use the score on court, then confirm the next server. Stats use recorded points only.</T>
+    <Card style={{ gap: 12 }}>
+      {rules.kind === 'set' && <Row style={{ flexWrap: 'nowrap', alignItems: 'flex-end' }}>
+        {record.players.map((player, i) => <View key={i} style={{ flex: 1, minWidth: 0 }}>
+          <Field label={`${player.name} games`} value={games[i]!} numeric maxLength={3}
+            onChange={value => setGames(change(games, i, value))} />
+        </View>)}
+      </Row>}
+      {tie ? <>
+        <T bold>{rules.kind === 'match-tie-break' ? 'Match tie-break' : 'Set tie-break'}</T>
+        <Row style={{ flexWrap: 'nowrap', alignItems: 'flex-end' }}>
+          {record.players.map((player, i) => <View key={i} style={{ flex: 1, minWidth: 0 }}>
+            <Field label={`${player.name} points`} value={tiePoints[i]!} numeric maxLength={5}
+              onChange={value => setTiePoints(change(tiePoints, i, value))} />
+          </View>)}
+        </Row>
+      </> : record.players.map((player, i) => <View key={i} style={{ gap: 6 }}>
+        <T small bold>{player.name} points</T>
+        <Row style={{ gap: 6 }}>
+          {pointChoices.slice(0, advantage ? 5 : 4).map((label, index) => <Button key={label}
+            toggle selected={gamePoints[i] === String(index)} disabled={busy} style={{ flexGrow: 1, paddingHorizontal: 6 }}
+            label={`${player.name} points · ${label}`} onPress={() => setGamePoints(change(gamePoints, i, String(index)))}>
+            {label}
+          </Button>)}
+        </Row>
+      </View>)}
+    </Card>
     <Choices label="Reason" columns={2} compact disabled={busy} value={reason} onChange={setReason}
       options={adjustmentReasons.map(label => ({ value: label, label }))} />
     {reason === 'Other' && <Field label="Other reason (optional)" placeholder="What happened?"
       value={otherReason} onChange={setOtherReason} />}
     {error ? <Notice error>{error}</Notice> : null}
+    <View testID="adjustment-preview" style={{ gap: 3 }}>
+      <T small muted>New score · {record.players[0].name} first</T>
+      <T bold>{preview} {display.map(value => value || '–').join('–')}</T>
+    </View>
     <Button primary disabled={busy} testID="apply-correction" onPress={save}>Apply adjustment</Button>
   </Stack>;
 }
 
-export function FinishForm({ record, busy, onSave }: { record: MatchRecord; busy: boolean; onSave: (kind: 'retire' | 'abandon', player: Side) => void }) {
-  const [kind, setKind] = useState<'retire' | 'abandon'>('retire'); const [player, setPlayer] = useState<Side>(0);
-  return <Stack><Heading>Finish early</Heading><Choices label="Reason" value={kind} options={[{ value: 'retire', label: 'Player retirement' }, { value: 'abandon', label: 'Abandoned' }]} onChange={setKind} />{kind === 'retire' ? <Choices<Side> label="Retiring player" value={player} options={record.players.map((p, i) => ({ value: i as Side, label: p.name }))} onChange={setPlayer} /> : <Notice>The score will be kept without assigning a winner. Use Pause for a match that may resume.</Notice>}<Button primary disabled={busy} onPress={() => onSave(kind, player)}>Finish match</Button></Stack>;
+export function FinishForm({ record, busy, onSave }: { record: MatchRecord; busy: boolean; onSave: (action: Extract<LifecycleAction, { type: 'retire' | 'abandon' }>) => void }) {
+  const [choice, setChoice] = useState<Side | 'abandon' | null>(null);
+  const retiring = choice === 0 || choice === 1;
+  const winner = retiring ? record.players[choice === 0 ? 1 : 0].name : null;
+  return <Stack>
+    <Heading>Finish early</Heading>
+    <T muted>Choose what happened. Once you finish, the score will be locked.</T>
+    {([0, 1] as const).map(side => <Button key={side} toggle selected={choice === side}
+      disabled={busy} onPress={() => setChoice(side)}>{record.players[side].name} retired</Button>)}
+    <Button toggle selected={choice === 'abandon'} disabled={busy} onPress={() => setChoice('abandon')}>
+      Abandoned · no winner
+    </Button>
+    {choice === 'abandon' && <Notice>The score will be kept without a result. Use Pause if play may resume.</Notice>}
+    <Button primary testID="finish-match" disabled={busy || choice === null} onPress={() => {
+      if (choice !== null) onSave(choice === 'abandon' ? { type: 'abandon' } : { type: 'retire', player: choice });
+    }}>{winner ? `Finish · ${winner} wins by retirement` : choice === 'abandon' ? 'Finish without a winner' : 'Finish match'}</Button>
+  </Stack>;
 }

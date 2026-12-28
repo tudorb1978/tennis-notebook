@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { FlatList, ScrollView, TextInput, Text, View, useWindowDimensions } from 'react-native';
 import { matchSummary } from '../storage/validateHistory.ts';
 import type { MatchScore } from '../domain/scoring.ts';
@@ -23,19 +23,21 @@ const welcomeFeatures = [
   { icon: 'report', title: 'Share a report', detail: 'Send a match PDF to your coach.' },
 ] as const;
 
-export function MatchLibrary({ groups, players, filter, busy, available, incomplete, onFilter, onNewMatch, onAddToEvent, onPerformance, onOpenMatch, before, after }: {
+export function MatchLibrary({ groups, players, filter, search, setSearch, busy, available, incomplete, onFilter, onNewMatch, onAddToEvent, onPerformance, onOpenMatch, before, after }: {
   before: React.ReactNode;
   after: React.ReactNode;
   groups: readonly MatchGroup[];
   players: readonly PlayerProfile[];
   filter: string;
+  search: string | null;
+  setSearch: (value: string | null) => void;
   busy: boolean;
   available: boolean;
   incomplete: boolean;
   onFilter: (playerId: string) => void;
   onNewMatch: () => void;
   onAddToEvent: () => void;
-  onPerformance: (group: MatchGroup | null) => void;
+  onPerformance: (group: MatchGroup | null, visiblePlayer?: string) => void;
   onOpenMatch: (id: string) => void;
 }) {
   const c = useTheme();
@@ -44,7 +46,6 @@ export function MatchLibrary({ groups, players, filter, busy, available, incompl
   const wide = width >= 540 && fontScale <= 1.2;
   const grid = width >= 800 && fontScale <= 1.3;
   const empty = !incomplete && groups.length === 0;
-  const [search, setSearch] = useState<string | null>(null);
   const term = search?.trim().toLowerCase();
   const total = groups.reduce((count, group) => count + group.matches.length, 0);
   const visibleGroups = groups.map(group => ({
@@ -59,10 +60,14 @@ export function MatchLibrary({ groups, players, filter, busy, available, incompl
 
   // Bound the first render even when an entire season belongs to one event.
   const rows = visibleGroups.flatMap(({ group, matches }) => {
+    // Infer the player from all visible matches before splitting into grid rows.
+    // The report itself must still cover the whole event.
+    const player = matches[0]!.players[0].id;
+    const visiblePlayer = player && matches.every(match => match.players[0].id === player) ? player : undefined;
     const items = [];
     const columns = grid ? 2 : 1;
     for (let i = 0; i < matches.length; i += columns) {
-      items.push({ group, matches: matches.slice(i, i + columns), first: i === 0 });
+      items.push({ group, visiblePlayer, matches: matches.slice(i, i + columns), first: i === 0 });
     }
     return items;
   });
@@ -97,7 +102,7 @@ export function MatchLibrary({ groups, players, filter, busy, available, incompl
           <Icon name={search === null ? 'search' : 'close'} color={c.accent} size={21} />
         </Button>}
       </View>}
-      {search !== null && <TextInput autoFocus value={search} onChangeText={setSearch} accessibilityLabel="Search matches"
+      {search !== null && <TextInput autoFocus={!search} value={search} onChangeText={setSearch} accessibilityLabel="Search matches"
         placeholder="Player, event, venue or date" placeholderTextColor={c.sub} autoCorrect={false} returnKeyType="search"
         style={{ fontSize: 16, color: c.ink, minHeight: 48, borderWidth: 1, borderRadius: 12, borderColor: c.accent, paddingHorizontal: 12 }} />}
       {!rows.length && (term ? <T small muted>No matches found. Try another search.</T> :
@@ -130,7 +135,7 @@ export function MatchLibrary({ groups, players, filter, busy, available, incompl
     </Card>}
   </Stack>;
 
-  function renderRow({ group, matches, first }: typeof rows[number]) {
+  function renderRow({ group, visiblePlayer, matches, first }: typeof rows[number]) {
     return <View key={matches[0]!.id} style={{ gap: 7, marginTop: first ? 16 : 7 }}>
       {first && <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap', paddingHorizontal: 3 }}>
         <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
@@ -141,7 +146,7 @@ export function MatchLibrary({ groups, players, filter, busy, available, incompl
           <T bold style={{ fontSize: 17, lineHeight: 21, letterSpacing: -0.3 }}>{group.name}</T>
         </View>
         {group.named && <Button compact icon="chart" label="Event performance" style={{ paddingHorizontal: 9 }}
-          disabled={busy} onPress={() => onPerformance(group)}>Event stats</Button>}
+          disabled={busy} onPress={() => onPerformance(group, visiblePlayer)}>Event stats</Button>}
       </Row>}
       <View testID={first ? `match-grid-${group.key}` : undefined} style={{ flexDirection: 'row', alignItems: 'stretch', gap: 10 }}>
         {matches.map(match => {

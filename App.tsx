@@ -101,7 +101,7 @@ function Main() {
             </>}
             after={notice && !panel ? <View accessibilityLiveRegion="polite"><T small muted>{notice}</T></View> : null}
             groups={groups} players={players} filter={filter} busy={busy} available={available} incomplete={issues.length > 0 || !available}
-            onFilter={setFilter}
+            onFilter={setFilter} search={state.search} setSearch={state.setSearch}
             onNewMatch={() => showSetup(null)}
             onAddToEvent={() => openPanel('pick-event-for-match')}
             onPerformance={showPlayerReport}

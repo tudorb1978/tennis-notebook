@@ -29,7 +29,7 @@ export function MatchDialogs({ state }: { state: DialogState }) {
     {panel?.kind === 'point-details' && record?.draft.finishing && <FinishPoint
       record={record} input={record.draft.finishing.input} busy={busy} onFinish={state.finishDetails} />}
     {panel?.kind === 'correct' && record && projection && <CorrectionForm record={record} score={projection.score} busy={busy} onSave={(correction, reason) => void correctScore(correction, reason)} />}
-    {panel?.kind === 'finish' && record && <FinishForm record={record} busy={busy} onSave={(kind, player) => void finishMatch(kind, player)} />}
+    {panel?.kind === 'finish' && record && <FinishForm record={record} busy={busy} onSave={finishMatch} />}
     {panel?.kind === 'return-conflict' && record && <Stack>
       <Heading>Check the return</Heading>
       <Notice>{panel.issue}</Notice>

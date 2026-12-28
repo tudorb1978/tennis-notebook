@@ -47,15 +47,17 @@ export interface PointByPointStage {
   stats: ReturnType<typeof summarisePoints>;
 }
 
-export function serveDetails({ observations }: RecordedPoint): string {
-  const details = [];
+export function serveDescription(point: RecordedPoint, names: readonly [string, string]): string {
+  const { observations, ending, server, servedOutOfTurn } = point;
+  const details = [`${names[server]} served${servedOutOfTurn ? ' out of turn' : ''}`];
   if (observations) {
     const { firstServe, secondServe, returnResult, returnStroke } = observations;
     const first = observations.firstFaultDirection;
     const second = secondServe === 'fault' ? observations.errorDirection : null;
     if (firstServe !== 'unknown') details.push(`First serve ${firstServe}` + (first ? ` (${errorDirections[first].toLowerCase()})` : ''));
     if (secondServe !== 'unknown') details.push(`Second serve ${secondServe}` + (second ? ` (${errorDirections[second].toLowerCase()})` : ''));
-    if (returnResult !== 'winner' && (returnResult !== 'unknown' || returnStroke !== 'unknown')) {
+    const alreadyDescribed = returnResult === 'winner' || (ending === 'unknown' && returnResult === 'error');
+    if (!alreadyDescribed && (returnResult !== 'unknown' || returnStroke !== 'unknown')) {
       const result = returnResult === 'in' ? ' in' : returnResult === 'error' ? ' missed' : '';
       const stroke = returnStroke === 'unknown' ? '' : ` (${strokeNames[returnStroke].toLowerCase()})`;
       details.push(`Return${result}${stroke}`);
@@ -71,7 +73,7 @@ function pointEntry(point: RecordedPoint, number: number, names: readonly [strin
     scoreBefore: pointScoreBefore(point, true),
     winnerSide: point.winner,
     ending: pointEndingLabel(point, names),
-    serve: [`${names[point.server]} served${point.servedOutOfTurn ? ' out of turn' : ''}`, serveDetails(point)].filter(Boolean).join(' · '),
+    serve: serveDescription(point, names),
     pressure: point.stakes.flatMap((stakes, side) => stakes
       .filter(stake => stake !== 'set' || !stakes.includes('match'))
       .map(stake => `${stake[0]!.toUpperCase()}${stake.slice(1)} point for ${names[side]}`)),

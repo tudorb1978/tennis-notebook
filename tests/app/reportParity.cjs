@@ -72,6 +72,8 @@ function fixture() {
     await button(/^Alex vs Jamie, In progress/).click();
     await button('Adjust score').click();
     await expect(page.getByRole('heading', { name: 'Adjust score', exact: true })).toBeVisible();
+    await expect(button('Alex points · Ad')).toBeVisible();
+    await expect(button('Jamie points · Ad')).toBeVisible();
     await page.getByRole('textbox', { name: 'Alex games' }).fill('');
     await page.getByTestId('apply-correction').click();
     await expect(page.getByRole('alert')).toBeVisible();
@@ -81,7 +83,7 @@ function fixture() {
 
     await page.getByTestId('toggle-point-server').click();
     await page.getByTestId('tab-report').click();
-    await expect(page.getByLabel('Alex, Return winners: 0', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('Alex, Return winners: not recorded', { exact: true })).toBeVisible();
     await expect(page.getByLabel('Jamie, Return winners: 1', { exact: true })).toBeVisible();
     await expect(page.getByLabel('Alex, First serves in: 58% (23/40)', { exact: true })).toBeVisible();
     await expect(page.getByLabel('Jamie, First serves in: not recorded', { exact: true })).toBeVisible();
@@ -124,7 +126,7 @@ function fixture() {
     const combined = await pdf('combined', button(/^Full combined report\./));
     for (const text of [summary, sets, combined]) {
       assert.match(text, /Match stats /);
-      assert.match(text, /Aces 1 0 Double faults 1 0 Return winners 0 1 First serves in/);
+      assert.match(text, /Aces 1 Not recorded Double faults 1 Not recorded Return winners Not recorded 1 First serves in/);
       assert.match(text, /Worked on consistency\./);
     }
     for (const text of [summary, sets]) {
@@ -172,7 +174,7 @@ function fixture() {
     const eventReport = await pdf('event', button('Export event PDF'));
     assert.match(eventReport, /EVENT REPORT/);
     assert.match(eventReport, /Match results .*Jamie .*In progress 40/);
-    assert.match(eventReport, /Event totals Metric Alex Opponents Points won 20 20 Aces 1 0 Double faults 1 0 Return winners 0 1/);
+    assert.match(eventReport, /Event totals Metric Alex Opponents Points won 20 20 Aces 1 Not recorded Double faults 1 Not recorded Return winners Not recorded 1/);
     assert.match(eventReport, /Total 19 3 0 17 0 1/);
     assert.doesNotMatch(eventReport, /Worked on consistency|Aim <deep>/);
     assert.match(eventReport, /58% *\(23\/40\)/);

@@ -1,5 +1,6 @@
 import { changeLifecycle, correctCurrentStage, createScore, other } from './scoring.ts';
 import type { CurrentStage, LifecycleAction, MatchFormat, MatchScore, ScoreCorrection, Side } from './scoring.ts';
+import { normaliseRally } from './pointDetails.ts';
 import { decidePoint, sameDecision } from './pointDecision.ts';
 import { pointWinner, recordPoint, summarisePoints } from './points.ts';
 import type { PointInput, RecordedPoint } from './points.ts';
@@ -142,7 +143,7 @@ export function replayMatch(format: MatchFormat, firstServer: Side, events: read
     if (event.type === 'point') {
       const entry = pointsById.get(event.id);
       if (!entry) return;
-      const { input } = entry;
+      const input = normaliseRally(entry.input);
       if (score.status === 'completed') throw new Error(`The match would end before point ${points.length + 1}. Check the later points first.`);
       const recorded = recordPoint(score, input);
       serverCheck = checkAfterPoint(event.id, score.current!, recorded.score.current);
@@ -190,7 +191,7 @@ function prepareEvent(format: MatchFormat, firstServer: Side, events: readonly M
     if (server === undefined) throw new Error('The match has already ended.');
     const decision = decidePoint(event.input, server);
     if ('issue' in decision) throw new Error(decision.issue);
-    return { ...event, input: decision.input };
+    return { ...event, input: normaliseRally(decision.input) };
   }
   if (event.type !== 'edit-point') return event;
   return prepareEdit(replayMatch(format, firstServer, events), event);
@@ -200,11 +201,11 @@ function prepareEdit({ pointEntries }: MatchProjection, event: Extract<MatchEven
   const index = pointEntries.findIndex(p => p.id === event.targetId);
   const original = pointEntries[index];
   if (!original) throw new Error('The point being edited is no longer available.');
-  if (sameDecision(original.input, event.input)) return event;
+  if (sameDecision(original.input, event.input)) return { ...event, input: normaliseRally(event.input) };
   const server = event.input.actualServer ?? original.point.server;
   const decision = decidePoint(event.input, server);
   if ('issue' in decision) throw new Error(decision.issue);
-  const input = { ...decision.input, actualServer: server };
+  const input = normaliseRally({ ...decision.input, actualServer: server });
   if (pointWinner(input) === original.point.winner) return { ...event, input };
   const inferredServers = pointEntries.slice(index + 1).filter(p => p.input.actualServer === undefined)
     .map(p => ({ id: p.id, server: p.point.server }));

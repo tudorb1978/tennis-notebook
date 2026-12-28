@@ -31,6 +31,7 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     await serviceStatus('Alex',false);await persistentToggle.click();await serviceStatus('Jamie');
     for(const [index,score]of ['15','30','40','0'].entries()){
       await expect(page.getByTestId('first-in')).toHaveCSS('background-color','rgb(223, 235, 245)');
+      if(index)await page.waitForTimeout(320); // Deliberate repeat, outside the double-tap guard.
       await page.getByTestId('first-ace').click();await points('0',score);
       if(index===1){
         await button('Pause').click();await expect(button('Resume recording')).toBeVisible();
@@ -69,6 +70,7 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     await confirmServer('Jamie','Set 1 tie-break');
     const tieBreakServers=['Jamie','Alex','Alex','Jamie','Jamie','Alex','Alex'];
     for(const [index,name]of tieBreakServers.entries()){
+      if(index)await page.waitForTimeout(320);
       await serviceStatus(name);await pickWinner(0);
       await points(index===6?'0':String(index+1),'0');
     }

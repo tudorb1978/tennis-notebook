@@ -79,6 +79,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
     setSavedPoint(previous => previous?.id === id ? null : previous);
   }, []);
   const [filter, setFilter] = useState('all');
+  const [search, setSearch] = useState<string | null>(null);
   const [setupEvent, setSetupEvent] = useState<MatchGroup | null>(null);
   const [reportPlayerId, setReportPlayerId] = useState('');
   const [reportEventKey, setReportEventKey] = useState<string | null>(null);
@@ -147,7 +148,12 @@ export function useNotebook(dependencies: NotebookDependencies) {
   const undo = () => mutate(m => undoMatch(m, dependencies.createId()));
   const addLifecycle = (action: LifecycleAction, done?: () => void, clearDraft = false) =>
     addEvent({ id: dependencies.createId(), type: 'lifecycle', action, recordedAt: dependencies.now() }, done, clearDraft);
-  const savePoint = (input: PointInput) => {
+  // The write lock ends as soon as SQLite responds. On a fast phone the
+  // second tap of a double tap can already be targeting the next point.
+  const lastTap = useRef<{ target: string; saved: MatchRecord; time: number } | null>(null);
+  const savePoint = (input: PointInput, target?: string) => {
+    const previous = lastTap.current;
+    if (target && previous?.target === target && previous.saved === current.current && performance.now() - previous.time < 300) return;
     if (!record || !projection || pointServer === undefined) return;
     const decision = decidePoint(input, input.actualServer ?? pointServer);
     if ('issue' in decision) {
@@ -161,7 +167,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
       // Preserve the outcome across a restart, but advance the score only once the recorder finishes.
       return mutate(m => ({ ...m, draft: { ...m.draft, finishing } }), () => setPanel(null));
     }
-    return commitPoint(finishing);
+    return commitPoint(finishing, target);
   };
   const finishDetails = (observations: PointObservations, save: boolean, skippedExtras: RecordingExtras) => {
     const pending = record?.draft.finishing;
@@ -170,7 +176,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
     if (save) return commitPoint(finishing);
     return mutate(m => ({ ...m, draft: { ...m.draft, finishing } }));
   };
-  const commitPoint = (finishing: NonNullable<MatchDraft['finishing']>) => {
+  const commitPoint = (finishing: NonNullable<MatchDraft['finishing']>, target?: string) => {
     const event: MatchEvent = { id: dependencies.createId(), type: 'point', input: finishing.input, recordedAt: finishing.recordedAt };
     // Apply the opt-outs with the point. Going back cancels both the answers and the opt-outs.
     return mutate(m => {
@@ -178,6 +184,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
       return finishing.skippedExtras ? { ...saved, skippedExtras: finishing.skippedExtras } : saved;
     }, saved => {
       setPanel(null);
+      lastTap.current = target ? { target, saved, time: performance.now() } : null;
       if (saved.firstServer !== null) {
         const next = activeProjection(saved);
         setSavedPoint({ id: event.id, matchId: saved.id,
@@ -293,10 +300,11 @@ export function useNotebook(dependencies: NotebookDependencies) {
   const showSetup = (event: MatchGroup | null) => {
     setNotice(''); setError(''); setPanel(null); setSetupEvent(event); setScreen('setup');
   };
-  const showPlayerReport = (event: MatchGroup | null) => {
+  const showPlayerReport = (event: MatchGroup | null, visiblePlayer?: string) => {
     setNotice(''); setError('');
-    const latest = event?.matches.find(match => match.firstServer !== null) ?? event?.latest;
-    setReportPlayerId(filter === 'all' ? latest?.players[0].id ?? players[0]?.id ?? '' : filter);
+    // An empty selection asks which player to report on for a shared event.
+    const defaultPlayer = event ? visiblePlayer : players[0]?.id;
+    setReportPlayerId(filter === 'all' ? defaultPlayer ?? '' : filter);
     setReportEventKey(event?.key ?? null);
     setScreen('player-report');
   };
@@ -305,6 +313,8 @@ export function useNotebook(dependencies: NotebookDependencies) {
     const { match: next, newPlayer } = createMatch(values, players, setupEvent, { id: dependencies.createId, now: dependencies.now });
     const saved = await repository.current!.createMatch(next, newPlayer);
     if (newPlayer) setPlayers(previous => [...previous, newPlayer].sort((a, b) => a.name.localeCompare(b.name)));
+    if (filter !== 'all') setFilter(saved.players[0].id ?? 'all');
+    setSearch(null);
     updateList(saved); setScreen('home'); setNotice('Match saved. Open it when you’re ready to start.');
   });
   const startMatch = (match: UnstartedMatchRecord, firstServer: Side) => external(async () => {
@@ -401,7 +411,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
   };
   const saveServiceEnding = (type: ServiceEnding, direction?: ErrorDirection) => {
     if (pointServer === undefined || !record) return;
-    return savePoint(serviceEndingInput(record, type, pointServer, direction));
+    return savePoint(serviceEndingInput(record, type, pointServer, direction), `${type}:${direction ?? ''}`);
   };
 
   const reloadSavedRecords = () => external(async () => {
@@ -441,8 +451,8 @@ export function useNotebook(dependencies: NotebookDependencies) {
     return addEvent({ id: dependencies.createId(), type: 'correction', correction, reason },
       () => { setPanel(null); notifyEntrySaved(); }, true);
   };
-  const finishMatch = (kind: 'retire' | 'abandon', player: Side) => addLifecycle(
-    kind === 'retire' ? { type: 'retire', player } : { type: 'abandon' },
+  const finishMatch = (action: Extract<LifecycleAction, { type: 'retire' | 'abandon' }>) => addLifecycle(
+    action,
     () => { setPanel(null); setTab('report'); }, true,
   );
   const deleteSelectedPoint = () => {
@@ -476,10 +486,10 @@ export function useNotebook(dependencies: NotebookDependencies) {
   const viewPDF = (pdf: PreparedPDF) => external(() => dependencies.files.viewPDF(pdf));
   const sharePDF = (pdf: PreparedPDF) => external(() => dependencies.files.sharePDF(pdf));
   const recordShot = (actor: Side, ending: 'winner' | 'unforced-error' | 'forced-error', stroke: Stroke) => {
-    if (record) return savePoint({ type: 'ending', actor, ending, stroke, observations: record.draft.observations });
+    if (record) return savePoint({ type: 'ending', actor, ending, stroke, observations: record.draft.observations }, `${actor}:${ending}:${stroke}`);
   };
   const choosePointWinner = (winner: Side) => {
-    if (record) return savePoint({ type: 'winner-only', winner, observations: record.draft.observations });
+    if (record) return savePoint({ type: 'winner-only', winner, observations: record.draft.observations }, `winner:${winner}`);
   };
   const recordReturnEnding = (ending: ReturnEnding, stroke: ReturnStroke) => {
     if (record && pointServer !== undefined) return savePoint(returnEndingInput(record.draft.observations, pointServer, ending, stroke));
@@ -487,7 +497,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
 
   return {
     screen, players, matches, issues, record, panel, guideOpen, busy, error: failure?.message ?? '', notice, savedPoint, entrySavedVersion,
-    filter, setupEvent, reportPlayerId, reportEventKey, projection, canRecord, tab,
+    filter, search, setSearch, setupEvent, reportPlayerId, reportEventKey, projection, canRecord, tab,
     pointServer, serverCheck, confirmServer, endingDraft, strokeMenuOpen, allowServeStroke, selectedEntry, groups, events, reportEvent,
     available: repository.current !== null, canRetrySave: !!failure?.retry, canReload: !!failure?.reload,
     setFilter, setReportPlayerId, setReportEventKey, selectTab, openPanel, setPanel, setGuideOpen, setError, setNotice,

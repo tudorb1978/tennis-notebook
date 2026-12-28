@@ -1,4 +1,4 @@
-import { directionKeys, errorDirections, ownUnforcedError } from '../domain/pointDetails.ts';
+import { directionKeys, endsOnServeOrReturn, errorDirections, ownUnforcedError } from '../domain/pointDetails.ts';
 import { PointDetailChoices } from './PointDetails.tsx';
 import React, { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -120,6 +120,7 @@ export function PointNotesEditor({ input, names, busy, errorBlock, onSave }: {
       ...previous, questionableCall: false, questionableCallsBy: [],
       callBy, callIncorrect: previous.callIncorrect ?? false, ...changes,
     }));
+  const automaticRally = endsOnServeOrReturn(input.type, observations.returnResult);
   const playerToggleStyle = { flex: 1, minWidth: 0, paddingHorizontal: 8 };
   const gridRow = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 5 };
   const gridCell: ViewStyle = { width: '24%', minWidth: 48, paddingHorizontal: 0, paddingVertical: 6 };
@@ -138,7 +139,9 @@ export function PointNotesEditor({ input, names, busy, errorBlock, onSave }: {
       <T small muted>Choose any that apply. Tap again to clear.</T>
     </View>
     <PointNotesField value={observations.notes} onChange={notes => set('notes', notes)} />
-    <PointDetailChoices questions={{ rallyLength: observations.returnResult !== 'winner', errorDirection: ownUnforcedError(input) }}
+    {automaticRally &&
+      <T small muted>Rally length counted automatically as Serve &amp; return (1–2).</T>}
+    <PointDetailChoices questions={{ rallyLength: !automaticRally, errorDirection: ownUnforcedError(input) }}
       observations={observations} busy={busy} onChange={setObservations} />
     <Card style={{ padding: 12, gap: 9 }}>
       <NoteSectionTitle icon="flag" title="Questionable or disputed call" />

@@ -4,7 +4,7 @@ import type { MatchProjection, MatchTiming } from '../domain/history.ts';
 import type { PlayerStats, RecordedPoint } from '../domain/points.ts';
 import { playerNoteLabels, questionableCallSources, rallyLengthLabels, rallyLengthOf } from '../domain/pointNotes.ts';
 import { callSourceLabel } from './pointNotes.ts';
-import { stagePointLabels } from '../domain/scoring.ts';
+import { other, stagePointLabels } from '../domain/scoring.ts';
 import type { MatchScore, Side, StageResult } from '../domain/scoring.ts';
 import type { MatchRecord } from '../storage/model.ts';
 
@@ -32,12 +32,20 @@ export function pointScoreBefore({ context }: RecordedPoint, compact = false): s
   const pointLabel = context.phase === 'set-tie-break' ? 'Tie-break' : 'Points';
   return `Before point · Set ${context.stage + 1} · Games ${games} · ${pointLabel} ${points}`;
 }
-export function pointEndingName(point: RecordedPoint) {
-  return point.observations?.returnResult === 'winner' ? 'Return winner' : endingNames[point.ending];
+// A missed return can have a known stroke even when the recorder could
+// not classify the error. Keep it separate from forced and unforced totals.
+export function describeEnding(point: RecordedPoint) {
+  if (point.ending === 'unknown' && point.observations?.returnResult === 'error') {
+    return { actor: other(point.server), ending: 'Missed return', stroke: point.observations.returnStroke, unknownError: true };
+  }
+  const ending = point.observations?.returnResult === 'winner' ? 'Return winner' : endingNames[point.ending];
+  return { actor: point.actor, ending, stroke: point.stroke, unknownError: false };
 }
+
 export function pointEndingLabel(point: RecordedPoint, names: readonly [string, string]): string {
-  if (point.actor === null) return 'Ending not recorded';
-  return [names[point.actor], pointEndingName(point), point.stroke ? strokeNames[point.stroke] : ''].filter(Boolean).join(' · ');
+  const { actor, ending, stroke, unknownError } = describeEnding(point);
+  if (actor === null) return 'Ending not recorded';
+  return [names[actor], ending, stroke && strokeNames[stroke], unknownError && 'Error type unknown'].filter(Boolean).join(' · ');
 }
 export interface ResultPart { score: string; setTieBreak: string }
 export function setTieBreakLabel(result: StageResult): string {
@@ -98,10 +106,11 @@ export function reportCSV(record: MatchRecord): string {
   // Preserve the original raw Points before column and append its tennis equivalent.
   const rows: unknown[][] = [['Point', 'Date', 'Group', 'Stage', 'Games before', 'Points before', 'Server', 'Winner', 'Ending player', 'Ending', 'Stroke', 'First serve', 'Second serve', 'Return stroke', 'Return result', 'Long rally', 'Questionable call', 'Disputed', 'Call by', 'Notes', 'Rally length estimate', 'Questionable call by', 'Tracked player observations', 'Opponent observations', 'Incorrect call', 'Tennis score before', 'Unforced error type', 'First serve fault type', 'Second serve fault type']];
   pointEntries.forEach(({ point: p }, index) => {
+    const { actor, ending, stroke } = describeEnding(p);
     const obs = p.observations;
     const rally = rallyLengthOf(obs);
     const calls = questionableCallSources(obs);
-    rows.push([index + 1, record.date, record.group, p.context.stage + 1, p.context.games.join('-'), p.context.points.join('-'), name(p.server), name(p.winner), name(p.actor), endingNames[p.ending], p.stroke ? strokeNames[p.stroke] : '', obs?.firstServe, obs?.secondServe, obs?.returnStroke, obs?.returnResult, obs ? !!rally && rally !== 'under-5' && rally !== '5-10' : undefined, obs ? calls.length > 0 : undefined, obs?.disputed, typeof obs?.callBy === 'number' ? name(obs.callBy) : obs?.callBy, obs?.notes,
+    rows.push([index + 1, record.date, record.group, p.context.stage + 1, p.context.games.join('-'), p.context.points.join('-'), name(p.server), name(p.winner), name(actor), ending, stroke ? strokeNames[stroke] : '', obs?.firstServe, obs?.secondServe, obs?.returnStroke, obs?.returnResult, obs ? !!rally && rally !== 'under-5' && rally !== '5-10' : undefined, obs ? calls.length > 0 : undefined, obs?.disputed, typeof obs?.callBy === 'number' ? name(obs.callBy) : obs?.callBy, obs?.notes,
       rally ? rallyLengthLabels[rally] : '',
       calls.map(source => callSourceLabel(source, names)).join(' | '),
       ...([0, 1] as const).map(side => obs?.playerNotes?.[side].map(note => playerNoteLabels[note]).join(' | ')),

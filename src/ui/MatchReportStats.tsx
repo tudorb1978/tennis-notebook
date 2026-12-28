@@ -1,6 +1,6 @@
 import type { PointDetailStats } from '../domain/pointDetails.ts';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { pointDetailTables, countRows, formattedRates, strokeMetrics, strokeRows } from '../reports/metrics.ts';
+import { pointDetailTables, coverageLabel, countRows, formattedRates, strokeMetrics, strokeRows } from '../reports/metrics.ts';
 import type { PlayerStats, summarisePoints } from '../domain/points.ts';
 import { pressurePointExplanation, pressurePointRows } from '../reports/report.ts';
 import { SectionTitle } from './ScreenTitle.tsx';
@@ -132,15 +132,13 @@ export function MatchReportStats({ names, stats, title, showPressure = false }: 
       <T small muted style={{ textAlign: 'center' }}>Share of recorded points won</T>
     </View>}
     <SideBySideTable names={names} rows={rows} label="Metric" />
+    {coverage.points > 0 && <T small muted>{coverageLabel(stats)}</T>}
     <PointDetailTables name={names[0]} details={stats.details} section="serve" />
     {coverage.endings > 0 && <View style={styles.section}>
       <T bold>Shot breakdown</T>
       <ShotTable names={names} players={players} />
       <T small muted>W = winners · UFE = unforced errors · FE = forced errors</T>
     </View>}
-    {coverage.points > 0 && <T small muted>
-      Recorded endings {coverage.endings}/{coverage.points} · Recorded strokes {coverage.strokes}/{coverage.endings}
-    </T>}
     {coverage.endings > 0 && <T small muted>Aces count as serve winners. Double faults count as unforced serve errors.</T>}
     <PointDetailTables name={names[0]} details={stats.details} section="other" />
     {pressure.length > 0 && <View style={styles.section}>

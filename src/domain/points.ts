@@ -145,6 +145,7 @@ interface PointOutcomes { won: number; lost: number }
 interface PressurePointCounts { chances: PointOutcomes; faced: PointOutcomes }
 export interface PlayerStats {
   pointsWon: number;
+  serveOutcomesObserved: number;
   aces: number;
   doubleFaults: number;
   returnWinners: number;
@@ -165,7 +166,7 @@ export function summarisePoints(points: readonly RecordedPoint[]): {
 } {
   function empty(): PlayerStats {
     const pressurePoint = (): PressurePointCounts => ({ chances: { won: 0, lost: 0 }, faced: { won: 0, lost: 0 } });
-    return { pointsWon: 0, aces: 0, doubleFaults: 0, returnWinners: 0, firstServesObserved: 0, firstServesIn: 0,
+    return { pointsWon: 0, serveOutcomesObserved: 0, aces: 0, doubleFaults: 0, returnWinners: 0, firstServesObserved: 0, firstServesIn: 0,
       secondServesObserved: 0, secondServesIn: 0, returnsObserved: 0, returnsIn: 0,
       pressurePoints: { break: pressurePoint(), set: pressurePoint(), match: pressurePoint() },
       byStroke: Object.fromEntries(strokes.map(stroke => [stroke, { winners: 0, unforcedErrors: 0, forcedErrors: 0 }])) as Record<Stroke, StrokeCounts> };
@@ -184,6 +185,10 @@ export function summarisePoints(points: readonly RecordedPoint[]): {
     const serve = players[point.server];
     const receiver = players[other(point.server)];
     const obs = point.observations;
+    // A known ending or return also tells us whether the serve ended the point.
+    // A lone first fault does not tell us how the second serve turned out.
+    if (point.ending !== 'unknown' || (obs && (obs.returnResult !== 'unknown'
+      || obs.firstServe === 'in' || obs.secondServe !== 'unknown'))) serve.serveOutcomesObserved++;
     if (obs?.firstServe && obs.firstServe !== 'unknown') { serve.firstServesObserved++; if (obs.firstServe === 'in') serve.firstServesIn++; }
     if (obs?.secondServe && obs.secondServe !== 'unknown') { serve.secondServesObserved++; if (obs.secondServe === 'in') serve.secondServesIn++; }
     if (obs && obs.returnResult !== 'unknown') {

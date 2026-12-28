@@ -51,8 +51,16 @@ export function ownUnforcedError(input: PointInput) {
     (input.type === 'double-fault' || (input.type === 'ending' && input.ending === 'unforced-error'));
 }
 
-function endsOnServeOrReturn(ending: PointInput['type'] | RecordedPoint['ending'], returnResult?: PointObservations['returnResult']) {
+export function endsOnServeOrReturn(ending: PointInput['type'] | RecordedPoint['ending'], returnResult?: PointObservations['returnResult']) {
   return ending === 'ace' || ending === 'double-fault' || returnResult === 'error' || returnResult === 'winner';
+}
+
+// Keep old event logs intact, but never carry a rally estimate into a
+// serve or return ending when it is displayed, exported or edited.
+export function normaliseRally(input: PointInput): PointInput {
+  const obs = input.observations;
+  if (!obs || (!obs.rallyLength && !obs.longRally) || !endsOnServeOrReturn(input.type, obs.returnResult)) return input;
+  return { ...input, observations: { ...obs, rallyLength: null, longRally: false } };
 }
 
 export function questionsForPoint(input: PointInput, extras = noExtras): RecordingExtras {

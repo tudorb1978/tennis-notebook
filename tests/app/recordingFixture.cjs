@@ -63,9 +63,7 @@ module.exports = function recordingFixture(getPage) {
     if(games[0]===3&&games[1]===3){
       for(let i=0;i<2;i++)await getPage().getByRole('textbox',{name:`${i?'Jamie':'Alex'} points`,exact:true}).fill(String(score[i]));
     }else{
-      const labels=getPage().getByText('Points',{exact:true});
-      // Scope to the two correction cards, excluding the scoreboard column heading.
-      for(let i=0;i<2;i++)await labels.nth(i+1).locator('..').getByRole('button',{name:['0','15','30','40','Ad'][score[i]],exact:true}).click();
+      for(let i=0;i<2;i++)await button(`${i?'Jamie':'Alex'} points · ${['0','15','30','40','Ad'][score[i]]}`).click();
     }
     await button('Apply adjustment').click();await expect(button('Apply adjustment')).toHaveCount(0);await idle();await noPointSaved();
     await confirmServer(nextServer,'Score adjustment');

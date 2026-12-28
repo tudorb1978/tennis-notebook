@@ -2,7 +2,7 @@ import type { PointDetailStats } from '../domain/pointDetails.ts';
 import { PDFDocument, rgb } from 'pdf-lib';
 import type { PDFPage } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
-import { pointDetailTables, countRows, formattedRates, strokeMetrics, strokeRows, strokeValues } from './metrics.ts';
+import { pointDetailTables, coverageLabel, countRows, formattedRates, strokeMetrics, strokeRows, strokeValues } from './metrics.ts';
 import type { PlayerStats, summarisePoints } from '../domain/points.ts';
 import { pointNoteSummary } from './pointNotes.ts';
 import { availableMatchPDFs, type MatchPDFVariant } from './matchPDFOptions.ts';
@@ -280,7 +280,7 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
     y -= 13;
   }
   function statsTable(title: string, names: readonly [string, string], stats: readonly [PlayerStats, PlayerStats]) {
-    const rows = [...countRows(stats), ...formattedRates(stats, 'Not recorded')];
+    const rows = [...countRows(stats, 'Not recorded'), ...formattedRates(stats, 'Not recorded')];
     comparisonTable(title, 'Metric', names, rows.map(row => [row.label, ...row.values]));
   }
   function strokeTable(names: readonly [string, string], stats: readonly [PlayerStats, PlayerStats], title = 'Shot breakdown') {
@@ -444,12 +444,10 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
 function overviewStats(writer: ReportWriter, title: string, names: readonly [string, string], stats: ReturnType<typeof summarisePoints>) {
   const { group, statsTable, strokeTable, pointDetails, pressurePoints } = writer;
   statsTable(title, names, stats.players);
+  if (stats.coverage.points) group([[coverageLabel(stats), 'caption', 8]]);
   pointDetails(names[0], stats.details, 'serve');
   if (stats.coverage.endings > 0) strokeTable(names, stats.players);
-  if (stats.coverage.points) group([[
-    `Endings recorded: ${stats.coverage.endings}/${stats.coverage.points} points. Strokes recorded: ${stats.coverage.strokes}/${stats.coverage.endings} endings. Aces count as serve winners; double faults as unforced serve errors.`,
-    'caption', 8,
-  ]]);
+  if (stats.coverage.endings) group([['Aces count as serve winners. Double faults count as unforced serve errors.', 'caption', 8]]);
   pressurePoints(names, stats.players);
   pointDetails(names[0], stats.details, 'other');
 }
@@ -497,6 +495,7 @@ export async function createMatchPDF(record: MatchRecord, assets: ReportAssets, 
       if (showSetStats && stage.points.length) {
         const heading = [`${stage.title} stats`, stage.score + stage.setTieBreak, status].filter(Boolean).join(' · ');
         statsTable(heading, names, stage.stats.players);
+        group([[coverageLabel(stage.stats), 'caption', 8]]);
         pointDetails(names[0], stage.stats.details, 'serve', stage.title);
         if (stage.stats.coverage.endings > 0) {
           strokeTable(names, stage.stats.players, `${stage.title} shot breakdown`);

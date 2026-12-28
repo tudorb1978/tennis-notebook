@@ -46,7 +46,7 @@ export function PlayerPerformance({ players, matches, playerId, event, hasEvents
   const dateRange = period === 'all' ? event?.dateLabel ?? 'All dates' : `${from} to ${to}`;
   const scope = `${event?.name ?? 'All events'} · ${dateRange}`;
   const report = useMemo(() => {
-    if (!valid) return null;
+    if (!valid || !playerId) return null;
     // The event group already has the exact event identity and is ordered newest first.
     const included = (event?.matches ?? matches).filter(match => match.players[0].id === playerId &&
       (!from || match.date >= from) && (!to || match.date <= to));
@@ -54,6 +54,19 @@ export function PlayerPerformance({ players, matches, playerId, event, hasEvents
   }, [matches, playerId, event, from, to, valid, name, scope]);
   const notice = report && performanceNotice(report);
   const expanded = columns || filtersOpen;
+
+  if (event && !playerId) {
+    const participants = new Set(event.matches.map(match => match.players[0].id));
+    return <Stack>
+      <Heading>Event stats</Heading>
+      <Card>
+        <SectionTitle icon="players" title={event.name} />
+        <T muted>Choose a player to see their full event report.</T>
+        {players.filter(player => participants.has(player.id)).map(player =>
+          <Button key={player.id} disabled={busy} onPress={() => onPlayer(player.id)}>{player.name}</Button>)}
+      </Card>
+    </Stack>;
+  }
 
   const eventLabel = event ? `Event · ${event.name}` : 'Event · All events';
 

@@ -5,7 +5,7 @@ import { hasPointNotes } from '../domain/pointNotes.ts';
 import type { PointObservations } from '../domain/points.ts';
 import { pointEndingLabel, pointScoreBefore } from '../reports/report.ts';
 import { pointNoteLabels } from '../reports/pointNotes.ts';
-import { serveDetails } from '../reports/pointByPoint.ts';
+import { serveDescription } from '../reports/pointByPoint.ts';
 import { Button, Card, Eyebrow, Heading, Notice, Row, Stack, T, useTheme } from './kit.tsx';
 import type { NotebookController } from '../application/useNotebook.ts';
 
@@ -32,12 +32,12 @@ export function PointHistory({ state }: { state: PointControls & Pick<NotebookCo
   return <Stack>
     <View style={{ gap: 2 }}>
       <Heading>Point history</Heading>
-      <T small muted>{projection.points.length} points recorded · Newest first</T>
+      <T small muted>{projection.points.length} {projection.points.length === 1 ? 'point' : 'points'} recorded · Newest first</T>
     </View>
     {projection.hasScoreCorrections && <Notice>The score was adjusted. Statistics use recorded points only.</Notice>}
     {[...projection.pointEntries].reverse().map(({ id, point }, index) => <Card key={id} style={{ gap: 5 }}>
       <Row style={{ justifyContent: 'space-between' }}>
-        <Eyebrow>Point {projection.points.length - index} · Stage {point.context.stage + 1}</Eyebrow>
+        <Eyebrow>Point {projection.points.length - index} · {point.context.phase === 'match-tie-break' ? 'Match tie-break' : `Set ${point.context.stage + 1}` }</Eyebrow>
         <T small muted>Before · {pointScoreBefore(point, true)}</T>
       </Row>
       <Row style={{ flexWrap: 'nowrap' }}>
@@ -47,8 +47,7 @@ export function PointHistory({ state }: { state: PointControls & Pick<NotebookCo
         <T bold style={{ flex: 1 }}>{names[point.winner]} won</T>
       </Row>
       <T small>{pointEndingLabel(point, names)}</T>
-      <T small muted>{names[point.server]} served{point.servedOutOfTurn ? ' · out of turn' : ''}</T>
-      {(point.observations?.firstFaultDirection || point.ending === 'double-fault') && <T small muted>{serveDetails(point)}</T>}
+      <T small muted>{serveDescription(point, names)}</T>
       {pointNoteLabels(point.observations, names).map((label, i) => <T key={i} small muted>{label}</T>)}
       {point.observations?.notes ? <T small>{point.observations.notes}</T> : null}
       <PointActions state={state} id={id} observations={point.observations} />

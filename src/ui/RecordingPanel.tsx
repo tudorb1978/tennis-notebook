@@ -6,7 +6,7 @@ import { serverReasons } from '../domain/serviceOrder.ts';
 import { other } from '../domain/scoring.ts';
 import type { Side } from '../domain/scoring.ts';
 import { serveEntryStep } from '../domain/serveEntry.ts';
-import { pointEndingName, strokeNames } from '../reports/report.ts';
+import { describeEnding, strokeNames } from '../reports/report.ts';
 import { Button, Card, Eyebrow, Heading, playerBadgeColors, Row, Stack, T, useLayout, useTheme } from './kit.tsx';
 import { modeOptions } from './forms.tsx';
 import { ReturnRecordingCard } from './ReturnRecordingCard.tsx';
@@ -152,9 +152,7 @@ function PreviousPoint({ state }: { state: Pick<NotebookController, 'record' | '
   if (!record || !last) return null;
   const noted = hasPointNotes(last.point.observations);
   const { ink, backgroundColor } = playerBadgeColors(c, last.point.winner);
-  const unclassifiedMiss = last.point.ending === 'unknown' && last.point.observations?.returnResult === 'error';
-  const actor = unclassifiedMiss ? other(last.point.server) : last.point.actor;
-  const stroke = unclassifiedMiss ? last.point.observations?.returnStroke : last.point.stroke;
+  const { actor, ending, stroke } = describeEnding(last.point);
   return <Card style={{ marginTop: 6, padding: 11, gap: 6, backgroundColor: '#e9efeb', borderRadius: 16 }}>
     <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
       <View style={{ width: 32, height: 32, borderRadius: 10, backgroundColor, alignItems: 'center', justifyContent: 'center' }}>
@@ -162,7 +160,7 @@ function PreviousPoint({ state }: { state: Pick<NotebookController, 'record' | '
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <T small bold>Previous point · {record.players[last.point.winner].name}</T>
-        <T small muted>{unclassifiedMiss ? 'Missed return' : pointEndingName(last.point)}{stroke ? ` · ${strokeNames[stroke]}` : ''}</T>
+        <T small muted>{ending}{stroke ? ` · ${strokeNames[stroke]}` : ''}</T>
         {actor !== null && actor !== last.point.winner && <T small muted>By {record.players[actor].name}</T>}
       </View>
       <Button compact icon="note" label={noted ? 'Edit notes' : 'Add notes'}

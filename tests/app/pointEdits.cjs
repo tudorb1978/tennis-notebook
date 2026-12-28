@@ -213,7 +213,10 @@ const { expect } = require(pw + '/test');
     console.log('PASS Changing modes keeps the recorded serve and successful return stroke');
 
     // Alex wins the first set 4–0. Jamie then wins the first point of set two.
-    for (let i = 2; i < 16; i++) await tap(id('point-winner-0'));
+    for (let i = 2; i < 16; i++) {
+      if (i > 2) await page.waitForTimeout(320); // Separate deliberate taps from an accidental double tap.
+      await tap(id('point-winner-0'));
+    }
     await expect(id('confirm-server')).toContainText('Start of set 2');
     await tap(id('confirm-server-0'));
     await tap(id('point-winner-1'));
@@ -228,12 +231,12 @@ const { expect } = require(pw + '/test');
     await tap(button('Back to edit'));
     await expect(choice('Awarded point to', 'Jamie')).toHaveAttribute('aria-pressed', 'true');
     await tap(button('Cancel'));
-    await expect(page.getByText('Point 17 · Stage 2', { exact: true })).toBeVisible();
+    await expect(page.getByText('Point 17 · Set 2', { exact: true })).toBeVisible();
     await tap(button('Edit point').nth(1));
     await tap(choice('Awarded point to', 'Jamie'));
     await tap(id('save-point-details'));
     await tap(button('Confirm score change'));
-    await expect(page.getByText('Point 17 · Stage 1', { exact: true })).toBeVisible();
+    await expect(page.getByText('Point 17 · Set 1', { exact: true })).toBeVisible();
     await page.reload({ waitUntil: 'domcontentloaded' });
     await score('40', '30');
     await tap(id('undo'));

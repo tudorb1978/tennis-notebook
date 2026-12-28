@@ -1,7 +1,7 @@
 import { rallyBands } from '../domain/pointDetails.ts';
 import type { PointDetailStats } from '../domain/pointDetails.ts';
 import { strokes } from '../domain/points.ts';
-import type { PlayerStats, StrokeCounts } from '../domain/points.ts';
+import type { PlayerStats, StrokeCounts, summarisePoints } from '../domain/points.ts';
 import { strokeNames } from './report.ts';
 
 export const strokeMetrics = [
@@ -28,8 +28,28 @@ export function observedRate(count: number, total: number) {
   return total === 0 ? null : { count, total, percent: Math.round(100 * count / total) };
 }
 
-export function countRows(players: readonly PlayerStats[]) {
-  return counts.map(({ label, key }) => ({ label, values: players.map(player => player[key]) }));
+export function countRows(players: readonly PlayerStats[], missing = '—') {
+  return counts.map(({ label, key }) => ({
+    label, values: players.map(player => {
+      if (key === 'pointsWon') return player.pointsWon;
+      const observed = key === 'returnWinners' ? player.returnsObserved : player.serveOutcomesObserved;
+      return observed ? player[key] : missing;
+    }),
+  }));
+}
+
+export function coverageLabel({ players, coverage }: ReturnType<typeof summarisePoints>) {
+  const { points, endings, strokes } = coverage;
+  if (!points) return 'No points recorded.';
+  const serves = players[0].serveOutcomesObserved + players[1].serveOutcomesObserved;
+  const returns = players[0].returnsObserved + players[1].returnsObserved;
+  if (!serves && !endings) return 'No serve, return or shot outcomes recorded.';
+  return [
+    `Serve outcomes ${serves}/${points}`,
+    `Returns observed ${returns}`,
+    `Endings ${endings}/${points}`,
+    endings ? `Strokes ${strokes}/${endings}` : '',
+  ].filter(Boolean).join(' · ');
 }
 
 export function rateRows(players: readonly PlayerStats[]) {

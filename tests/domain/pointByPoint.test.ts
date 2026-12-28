@@ -131,3 +131,16 @@ test('A return winner stays distinct from a winner on a later shot with the same
   assert.equal(stage?.stats.details.serveAndReturn.lost, 1);
   assert.equal(stage?.stats.details.unknownRallies.lost, 1);
 });
+
+test('A known miss with an unknown error type describes the receiver once without guessing the classification', () => {
+  const match = replayMatch(format, 1, [
+    { type: 'point', id: 'p', input: { type: 'winner-only', winner: 1,
+      observations: { ...emptyObservations(), firstServe: 'in', returnResult: 'error', returnStroke: 'forehand' } } },
+  ]);
+  const entry = buildPointByPoint(match, names)[0]!.points[0]!;
+  assert.equal(entry.ending, 'Stefan · Missed return · Forehand · Error type unknown');
+  assert.equal(entry.serve, 'Harry served · First serve in');
+  assert.equal(match.stats.players[0].returnsObserved, 1);
+  assert.deepEqual(match.stats.players[0].byStroke.forehand, { winners: 0, unforcedErrors: 0, forcedErrors: 0 });
+  assert.equal(match.stats.details.serveAndReturn.lost, 1);
+});

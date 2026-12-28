@@ -167,3 +167,30 @@ test('Serve fault percentages use each attempt’s faults and a separate overall
   assert.throws(() => recordPoint(start, { type: 'ace', actor: 1, actualServer: 1, observations: wide }), /your player/);
   assert.throws(() => recordPoint(start, { type: 'ace', actor: 0, observations: { ...wide, firstServe: 'in' } }), /fault/);
 });
+
+test('Automatic serve and return categories replace estimates on edit and replay without losing notes', () => {
+  const observations = { ...emptyObservations(), rallyLength: '21-plus', longRally: true, notes: 'Stayed calm' } as const;
+  const events: MatchEvent[] = [{ type: 'point', id: 'p', input: { ...miss, observations } }];
+  const automatic: PointInput[] = [
+    { type: 'ace', actor: 0, observations },
+    { type: 'double-fault', actor: 0, observations },
+    { type: 'winner-only', winner: 0, observations: { ...observations, returnResult: 'error' } },
+    { type: 'ending', actor: 1, ending: 'winner', stroke: 'forehand',
+      observations: { ...observations, returnResult: 'winner', returnStroke: 'forehand' } },
+  ];
+  for (const input of automatic) {
+    const edit = appendEvent(format, 0, events, { type: 'edit-point', id: 'edit', targetId: 'p', input });
+    const original: MatchEvent[] = [{ type: 'point', id: 'p', input }];
+    for (const log of [edit, original]) {
+      const projection = replayMatch(format, 0, log);
+      const obs = projection.points[0]?.observations;
+      assert.equal(obs?.notes, 'Stayed calm');
+      assert.equal(obs?.rallyLength, null);
+      assert.equal(obs?.longRally, false);
+      assert.equal(projection.pointEntries[0]?.input.observations?.rallyLength, null);
+      assert.equal(projection.stats.details.recordedRallies, 1);
+    }
+    assert.equal(input.observations?.rallyLength, '21-plus');
+    assert.equal(replayMatch(format, 0, undoLast(format, 0, edit, 'undo')).points[0]?.observations?.rallyLength, '21-plus');
+  }
+});

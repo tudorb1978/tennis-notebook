@@ -20,7 +20,7 @@ Remember useful defaults and offer a rematch shortcut that copies relevant setup
 
 In either last-shot mode, **Ask after the point** offers two optional checkboxes. Both start off for a new event. Adding another match to an event carries forward the last match’s choices. During play, open **Recording** to change them and tap **Save settings**.
 
-- **Rally length** uses five estimated shot counts. Short is 3–4, normal is 5–10, long is 11–15, very long is 16–20 and extremely long is 21 or more. The prompt skips aces, double faults, missed returns and return winners.
+- **Rally length** uses five estimated shot counts. Short is 3–4, normal is 5–10, long is 11–15, very long is 16–20 and extremely long is 21 or more. The prompt and point notes skip this choice for aces, double faults, missed returns and return winners. Changing a point to one of those outcomes clears the estimate and keeps the other notes.
 - **Unforced error type** records long, wide or in the net for your player only, including unforced missed returns and double faults. Choose **Unknown** if you saw the error but missed where the ball went.
 
 When both questions apply, unforced error type comes first. Tick **Don’t ask again this match** under either question before saving to skip it on future points. You can still answer it for this point. Back cancels the change. To bring the question back, open **Recording**, tick it under **Ask after the point** and save. Skips do not carry over to the next match at the event.
@@ -37,7 +37,7 @@ Allow the observer to change depth during a match. Previously unrecorded informa
 
 Keep the score, current server, and player names visible. Distinguish the official point outcome from the observer's description of the rally.
 
-In Score mode, tap the player who won. In Score & last shot mode, find the player who hit the last shot. Tap Forehand or Backhand on the Unforced error, Winner or Forced error row. This saves the point and awards it to the hitter for a winner or to the other player for an error.
+In Score mode, tap the player who won. After a point saves, the app ignores a repeat tap on the same scoring choice for 300 milliseconds. You can still choose a different outcome or undo the last point immediately during play. In Score & last shot mode, find the player who hit the last shot. Tap Forehand or Backhand on the Unforced error, Winner or Forced error row. This saves the point and awards it to the hitter for a winner or to the other player for an error.
 
 The cards follow scoreboard order. Lime and blue identify players. Both players share the same row order and colours. Unforced errors use a red cross, winners a green bolt and forced errors an amber shield.
 
@@ -53,7 +53,7 @@ The **Serve faults by type** table appears once a fault has been tracked. The fi
 
 **In** opens the return choices. In **Rally continues**, tap Forehand, Backhand or Not sure to record a successful return and open the last shot cards. **Not sure about the return** leaves both the result and stroke unknown. Serves and returns in play use the player's colour. Aces use the winner bolt and double faults use the unforced-error cross.
 
-Under **Point ends on return**, choose the stroke on the Unforced error, Return winner or Forced error row. The final row records a miss when the type of error is unclear. The outlined **Not sure** button in any row leaves the stroke unknown. A return winner awards the receiver the point and records a successful return and a winner on that stroke. All misses award the server the point.
+Under **Point ends on return**, choose the stroke on the Unforced error, Return winner or Forced error row. The final row records a miss when the type of error is unclear. The outlined **Not sure** button in any row leaves the stroke unknown. A return winner awards the receiver the point and records a successful return and a winner on that stroke. All misses award the server the point. If you saw the stroke but could not tell which type of error it was, History and the detailed report keep the stroke and mark the error type as unknown. Neither error total increases.
 
 **Not sure** on either serve advances to the return result while keeping the unobserved serve unknown. **Skip to last shot** skips both the serve and return questions. Both shortcuts preserve a first fault already entered. Tap a completed step in the progress bar or the pencil on a summary row to revisit that question. Changing the return keeps the serve. Changing the serve prompts for the return again. Android Back revisits the preceding question without saving a point. Save the current question alongside observations so explicit unknown answers survive a restart.
 
@@ -96,11 +96,11 @@ Between points, Undo reverses the latest saved action. On Return and Last shot, 
 
 Treat a point with a known winner but unknown details differently from a score jump over an unknown number of points. Neither should invent serve or shot statistics.
 
-Use **Adjust score** to follow the score on court. After applying the adjustment, confirm who serves next. The reason defaults to **Different score on court**. You can also select **Dispute / referee decision**, **I made a mistake** or **Other**. With **Other**, you can type a reason or leave it blank. Match history shows the typed reason if provided, otherwise the selected option.
+Use **Adjust score** to follow the score on court. Check the preview with your player first before applying. Changing the game totals keeps both players’ point selections. Tie-break points and ordinary game points are kept separately while the form is open. After applying the adjustment, confirm who serves next. The reason defaults to **Different score on court**. You can also select **Dispute / referee decision**, **I made a mistake** or **Other**. With **Other**, you can type a reason or leave it blank. Match history shows the typed reason if provided, otherwise the selected option.
 
 In **Point by point → All points**, each adjustment appears where it happened, with the scores before and after and the reason. A **Server change** row shows the expected server, the player selected on court, the score and what prompted the switch. Routine service rotations and confirmations of the existing order leave no extra rows. The **Point by point** and **Full combined report** PDFs include the same entries. Adjustments leave point numbers and statistics unchanged. Undoing an adjustment removes its entry from the report.
 
-Support suspension and resumption separately from finishing. Retirement, abandonment, walkover, and normal completion need distinct outcomes; an unfinished score alone must not imply a winner. Store a reason and awarded winner where applicable.
+Use **Pause** for a temporary interruption. Under **Finish early**, choose the retiring player and check the winner on the confirmation button, or choose **Abandoned · no winner**. Finishing locks the score.
 
 For timed formats, explicitly define duration, whether an ongoing point finishes, how ties are handled, and whether interruptions pause the clock. Recover timing from persisted timestamps and clock actions after the app is closed.
 
@@ -110,7 +110,7 @@ Lead with each player's winners, unforced errors, and forced errors broken down 
 
 Also provide a score summary, point history, serve and return statistics where available, tags, and notes. Reports should offer both chart styles from the existing paper workflow.
 
-Show numerator and denominator for percentages. For example, first-serve percentage uses only service points with a known first-serve outcome. A score override can preserve the official result while leaving point-based statistics incomplete.
+A dash on screen or **Not recorded** in a PDF means the relevant serve or return outcomes were unavailable. A zero means there were observations and no instances of that outcome. The coverage line below the table shows how much was recorded across all recording modes. For example, first-serve percentage uses only service points with a known first-serve outcome. A score override can preserve the official result while leaving point-based statistics incomplete.
 
 Long-term views should filter by player, tournament, date, opponent, surface, ball stage, and format. Compare like-for-like data and show sample size before suggesting patterns. Coaching observations should remain distinguishable from measured counts.
 
@@ -128,7 +128,7 @@ Cloud backup, device synchronization, coach invitations, and richer longitudinal
 
 ## Event stats and player performance
 
-Open **Event stats** beside a tournament. **Report filters** changes the player, event or date range. **Match results** shows the opponents, rounds, scores and recorded points behind the totals. Matches that have started count, including unfinished matches. A match saved before play starts is excluded.
+Open **Event stats** beside a tournament. If only one tracked player is visible, the report includes their whole tournament, even when you searched for a single opponent. If multiple tracked players are visible, choose whose results to review. Returning to the library keeps your search. **Report filters** changes the player, event or date range. **Match results** shows the opponents, rounds, scores and recorded points behind the totals. Matches that have started count, including unfinished matches. A match saved before play starts is excluded.
 
 The comparison shows your player alongside all opponents combined. Serve and return percentages use all observed attempts across the selection. Fault and unforced error directions refer to your player. The report includes observation counts and keeps free-text notes in individual match reports.
 
