@@ -45,11 +45,11 @@ export function pointNoteLabels(observations: PointObservations | undefined, nam
   return pointNoteDetails(observations, names).map(({ text }) => text);
 }
 
-export function pointNoteSummary(points: readonly RecordedPoint[], names: readonly [string, string]) {
-  return formatNoteSummary(countPointNotes(points), names);
+export function pointNoteSummary(points: readonly RecordedPoint[], names: readonly [string, string], includeIncidents = true) {
+  return formatNoteSummary(countPointNotes(points), names, includeIncidents);
 }
 
-export function formatNoteSummary({ rallies, callTallies, mindset }: NoteCounts, names: readonly [string, string]) {
+export function formatNoteSummary({ rallies, callTallies, mindset }: NoteCounts, names: readonly [string, string], includeIncidents = true) {
   const sections: { title: string; lines: string[] }[] = [];
   if (rallies.long || rallies['very-long'] || rallies.legacy) {
     const lines = (['long', 'very-long'] as const).map(rally => `${rallyLengthLabels[rally]} · ${rallies[rally]}`);
@@ -63,6 +63,7 @@ export function formatNoteSummary({ rallies, callTallies, mindset }: NoteCounts,
     if (calls.unknown) lines.push(`Unattributed · ${calls.unknown}`);
     sections.push({ title, lines });
   }
+  if (!includeIncidents) return sections;
   for (const { title, notes } of playerNoteGroups) {
     if (!notes.some(note => mindset[0][note] || mindset[1][note])) continue;
     const lines = notes.map(note => `${incidents[note].title} · ${names[0]} ${mindset[0][note]} · ${names[1]} ${mindset[1][note]}`);

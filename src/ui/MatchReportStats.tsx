@@ -8,7 +8,7 @@ import { Card, T, useContentWidth, useTheme } from './kit.tsx';
 
 const sides = [0, 1] as const;
 type PlayerNames = readonly [string, string];
-type MetricRow = { label: string; values: readonly (string | number)[]; leader?: 0 | 1 | null };
+type MetricRow = { label: string; icon?: React.ReactNode; values: readonly (string | number)[]; leader?: 0 | 1 | null };
 
 // A six-column table can split a two-digit count across lines at large
 // system font sizes. Use the same data as labelled rows in that case.
@@ -25,20 +25,27 @@ function PlayerHeading({ side, name }: { side: (typeof sides)[number]; name: str
   </View>;
 }
 
-export function SideBySideTable({ names, rows, label }: { names: PlayerNames; rows: readonly MetricRow[]; label: string }) {
+export function SideBySideTable({ names, rows, label, player }: {
+  names: PlayerNames; rows: readonly MetricRow[]; label: string;
+  // Both columns describe the same player in a breakdown of their observations.
+  player?: 0 | 1;
+}) {
   const c = useTheme();
+  const metricStyle = [styles.metric, rows.some(row => row.icon) && { flex: 2 }];
   return <View style={[styles.frame, { borderColor: c.line }]}>
     <View style={[styles.row, { backgroundColor: c.court }]}>
-      <T small bold style={[styles.metric, { color: c.courtInk }]}>{label}</T>
-      {sides.map(side => <PlayerHeading key={side} side={side} name={names[side]} />)}
+      <T small bold style={[metricStyle, { color: c.courtInk }]}>{label}</T>
+      {sides.map(side => <PlayerHeading key={side} side={player ?? side} name={names[side]} />)}
     </View>
-    {rows.map(({ label: metric, values, leader }, index) => <View key={metric} style={[styles.row, styles.separator, { borderColor: c.line, backgroundColor: index % 2 ? c.bg : c.card }]}>
-      <T small style={styles.metric}>{metric}</T>
+    {rows.map(({ label: metric, values, leader, icon }, index) => <View key={metric} style={[styles.row, styles.separator, { borderColor: c.line, backgroundColor: index % 2 ? c.bg : c.card }]}>
+      {icon ? <View style={[metricStyle, { flexDirection: 'row', gap: 6, alignItems: 'center' }]}>
+        {icon}<T small style={{ flex: 1 }}>{metric}</T>
+      </View> : <T small style={metricStyle}>{metric}</T>}
       {sides.map(side => {
         const value = values[side];
-        const { tint, ink, header } = c.reportPlayers[side];
+        const { tint, ink, header } = c.reportPlayers[player ?? side];
         return <View key={side} style={[styles.column, styles.value, { backgroundColor: leader === side ? header : tint }]}>
-          <Text accessibilityLabel={`${names[side]}, ${metric}: ${value === '—' ? 'not recorded' : value}${leader === side ? ', leads' : ''}`}
+          <Text accessibilityLabel={`${player === undefined ? '' : label + ', '}${names[side]}, ${metric}: ${value === '—' ? 'not recorded' : value}${leader === side ? ', leads' : ''}`}
             style={[styles.number, { color: ink }, leader === side && { fontWeight: '800' }]}>{value}</Text>
         </View>;
       })}
@@ -196,7 +203,7 @@ const styles = StyleSheet.create({
   separator: { borderTopWidth: StyleSheet.hairlineWidth },
   metric: { flex: 1.3, minWidth: 0, paddingVertical: 8, paddingHorizontal: 7, alignSelf: 'center' },
   column: { flex: 1, minWidth: 0 },
-  player: { alignItems: 'center', justifyContent: 'center', padding: 7 },
+  player: { paddingHorizontal: 4, paddingVertical: 7, alignItems: 'center', justifyContent: 'center' },
   playerName: { fontSize: 13, lineHeight: 17, fontWeight: '700', textAlign: 'center' },
   value: { justifyContent: 'center', paddingVertical: 8, paddingHorizontal: 4 },
   number: { fontSize: 13, lineHeight: 19, fontWeight: '600', textAlign: 'center', fontVariant: ['tabular-nums'] },

@@ -600,10 +600,13 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     await expect(page.getByLabel('Very long (16–20), Lost: 0',{exact:true})).toBeVisible();
     await expect(page.getByLabel('Serve & return (1–2)*, Lost: 5',{exact:true})).toBeVisible();
     await expect(page.getByLabel('Serve & return (1–2)*, Won: 1',{exact:true})).toBeVisible();
-    await expect(page.getByText('Angry outburst · Alex 1 · Jamie 0',{exact:true})).toBeVisible();
-    await expect(page.getByText('Great fighting spirit · Alex 1 · Jamie 0',{exact:true})).toBeVisible();
-    await expect(page.getByText('Uses calming technique · Alex 0 · Jamie 1',{exact:true})).toBeVisible();
-    await expect(page.getByText('Lack of effort · Alex 0 · Jamie 1',{exact:true})).toBeVisible();
+    await page.getByTestId('match-report-behaviour').click();
+    for (const metric of ['Alex, Angry outburst: 1','Alex, Great fighting spirit: 1','Jamie, Uses calming technique: 1','Jamie, Lack of effort: 1']) {
+      await expect(page.getByLabel(metric,{exact:true})).toBeVisible();
+    }
+    await page.getByTestId('behaviour-scope-2').click();
+    await expect(page.getByText('No player observations recorded for this part of the match.')).toBeVisible();
+    await page.getByTestId('match-report-overview').click();
     for(const title of ['Disputed calls','Incorrect calls']){
       await expect(page.getByText(title,{exact:true}).locator('..').getByText('Official · 1',{exact:true})).toBeVisible();
     }
@@ -863,8 +866,10 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     await page.getByRole('button',{name:/^Alexander vs Jamie, Completed,/}).click();
     await expect(page.getByRole('heading',{name:'Match report',exact:true})).toBeVisible();
     await expect(page.getByText('Alexander',{exact:true}).first()).toBeVisible();
-    await expect(page.getByText('Angry outburst · Alexander 1 · Jamie 0',{exact:true})).toBeVisible();
     await points('11','9');
+    await page.getByTestId('match-report-behaviour').click();
+    await expect(page.getByLabel('Alexander, Angry outburst: 1',{exact:true})).toBeVisible();
+    await expect(page.getByLabel('Jamie, Angry outburst: 0',{exact:true})).toBeVisible();
     await page.getByTestId('back-to-matches').click();
     await button('Alexander').click();await button('Settings').click();await button('Delete Alexander').click();
     const deletePlayerHeading=page.getByRole('heading',{name:'Delete Alexander?',exact:true});

@@ -1,4 +1,4 @@
-import { PeriodHistory } from './PlayerObservations.tsx';
+import { BehaviourReport } from './BehaviourReport.tsx';
 import { matchComparison } from '../reports/matchComparison.ts';
 import { ReportInsights } from './ReportInsights.tsx';
 import { reportInsights } from '../reports/playerInsights.ts';
@@ -22,6 +22,7 @@ const sections = [
   { value: 'sets', label: 'Set stats', icon: 'court' },
   { value: 'points', label: 'Points', icon: 'history' },
   { value: 'situations', label: 'Situations', icon: 'record' },
+  { value: 'behaviour', label: 'Behaviour', icon: 'players' },
 ] as const;
 type Section = typeof sections[number]['value'];
 
@@ -53,7 +54,12 @@ export function MatchReport({ record, projection, scoreboard, initialSituation, 
   const stages = useMemo(() => buildPointByPoint(projection, names).map(indexStage), [projection, names]);
   const comparison = useMemo(() => matchComparison(projection, names), [projection, names]);
   const insights = useMemo(() => reportInsights({ kind: 'match', match: record, stages }), [record, stages]);
-  const noteSummary = useMemo(() => pointNoteSummary(projection.points, names), [projection.points, names]);
+  const noteSummary = useMemo(() => pointNoteSummary(projection.points, names, false), [projection.points, names]);
+  const hasBehaviour = useMemo(() => projection.periods.some(p => (p.end ?? projection.points.length) > p.start)
+    || projection.points.some(p => p.observations?.incidents?.some(side => side.length)), [projection]);
+  const tabs = sections.filter(item => (multiSet || item.value !== 'sets') && (hasBehaviour || item.value !== 'behaviour'));
+  const tabWidth = width / fontScale;
+  const basis = tabWidth >= tabs.length * 87 ? 0 : tabs.length === 5 && tabWidth >= 265 ? '30%' : '45%';
   const count = (choice: PointFilter) => stages.reduce((sum, stage) =>
     sum + stage.filtered[choice].length, 0);
   const notableCount = count('notable');
@@ -82,9 +88,9 @@ export function MatchReport({ record, projection, scoreboard, initialSituation, 
     <View accessibilityRole="toolbar" accessibilityLabel="Match report sections" style={{
       flexDirection: 'row', flexWrap: 'wrap', gap: 4, padding: 4, borderRadius: 16, backgroundColor: '#e3ebe6',
     }}>
-      {sections.filter(item => multiSet || item.value !== 'sets')
-        .map(({ value, label, icon }) => <Button key={value} toggle compact {...(width / fontScale >= (multiSet ? 475 : 370) ? { icon } : {})} selected={section === value}
-          testID={`match-report-${value}`} style={{ flexGrow: 1, flexBasis: width / fontScale < (multiSet ? 345 : 260) ? '45%' : 0, minWidth: 0, borderRadius: 12, borderColor: 'transparent', backgroundColor: section === value ? c.accent : 'transparent' }}
+      {tabs
+        .map(({ value, label, icon }) => <Button key={value} toggle compact {...(tabWidth >= tabs.length * 122 ? { icon } : {})} selected={section === value}
+          testID={`match-report-${value}`} style={{ flexGrow: 1, flexBasis: basis, minWidth: 0, borderRadius: 12, borderColor: 'transparent', backgroundColor: section === value ? c.accent : 'transparent' }}
           onPress={() => switchSection(value)}>{label}</Button>)}
     </View>
     {section === 'overview' && scoreboard}
@@ -93,7 +99,8 @@ export function MatchReport({ record, projection, scoreboard, initialSituation, 
       onSet={index => { selectStage(index); switchSection('sets'); }}
       onSituation={choice => { setSituation(choice); switchSection('situations'); }} />}
     {section === 'overview' && <MomentumChart names={names} stages={stages} />}
-    {section === 'situations' ? <MatchSituations stages={stages} projection={projection} names={names} initial={situation} /> :
+    {section === 'behaviour' ? <BehaviourReport projection={projection} names={names} stages={stages} /> :
+    section === 'situations' ? <MatchSituations stages={stages} projection={projection} names={names} initial={situation} /> :
     section !== 'overview' ? <MatchReportPoints stages={stages} names={names} view={section}
       selected={selected} selectStage={selectStage} filter={filter} setFilter={setFilter}
       renderActions={number => {
@@ -131,12 +138,12 @@ export function MatchReport({ record, projection, scoreboard, initialSituation, 
               <T small bold>{title}</T>
               {lines.map(line => <T key={line} small muted>{line}</T>)}
             </View>
-          </React.Fragment>) : <T small muted>Call and player observations will appear here. Rally lengths and unforced error types appear in the statistics.</T>}
+          </React.Fragment>) : <T small muted>Call summaries appear here. Rally lengths and unforced error types appear in the statistics.</T>}
           {notableCount > 0 && <Button compact icon="chevron-right" onPress={() => switchSection('points', 'notable')}>
             {`View notable points (${notableCount})`}
           </Button>}
         </Card>
-        <PeriodHistory periods={projection.periods} count={projection.points.length} names={names} />
+        {hasBehaviour && <Button compact icon="players" onPress={() => switchSection('behaviour')}>View behaviour &amp; mindset</Button>}
         <Card style={{ gap: 9 }}>
           <Row><Icon name="calendar" color={c.accent} /><T bold>Match details</T></Row>
           <T small bold>{record.date} · {record.format.name}</T>

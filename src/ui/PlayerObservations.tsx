@@ -8,14 +8,14 @@ import { Button, Card, Checkbox, Eyebrow, Field, Heading, InfoButton, PlayerBadg
 import type { IconName } from './Icon.tsx';
 import { Icon } from './Icon.tsx';
 
-const incidentIcons: Record<Incident, IconName> = {
+export const incidentIcons: Record<Incident, IconName> = {
   'great-effort': 'shield', 'low-effort': 'low-energy', celebration: 'award',
   frustration: 'frustration', 'negative-talk': 'talk-minus', outburst: 'bolt',
   abuse: 'racket', distress: 'drop', 'positive-talk': 'talk-plus',
   calming: 'breath', reset: 'reset', rushing: 'rush',
 };
 
-const colours = {
+export const observationColours = {
   positive: { ink: '#195d46', tint: '#f2faf4' },
   negative: { ink: '#87520f', tint: '#fff8eb' },
   severe: { ink: '#99392f', tint: '#fef1ed' },
@@ -95,7 +95,7 @@ function IncidentButtons({ keys, selected, busy, onToggle, prefix, full = false 
   return <Row style={{ alignItems: 'stretch', gap: 6 }}>
     {keys.map(key => {
       const { title, short, tone } = incidents[key];
-      const { ink, tint } = colours[tone];
+      const { ink, tint } = observationColours[tone];
       const checked = selected.includes(key);
       return <Button key={key} compact toggle selected={checked} label={prefix + ' · ' + title}
         testID={(full ? 'incident-' : 'quick-') + key} disabled={busy} onPress={() => onToggle(key)}
@@ -177,7 +177,7 @@ export function LiveObservations({ state }: { state: Live }) {
         {ongoingKeys.map(key => {
           const current = active.find(p => p.key === key && p.side === side);
           const { title, tone } = ongoing[key];
-          const { ink, tint } = colours[tone];
+          const { ink, tint } = observationColours[tone];
           const length = current && count - current.start;
           return <Button key={key} label={`${current ? 'End' : 'Start'} ${title} · ${name}`}
             testID={'ongoing-' + key} compact disabled={busy} toggle selected={!!current}

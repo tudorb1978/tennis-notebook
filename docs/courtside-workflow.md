@@ -69,8 +69,14 @@ All recording modes leave observations optional. A blank point means no observat
 - **Observe** in the header opens all choices for either player. The top group starts or ends ongoing observations. The lower group applies only to the last saved point. Changes here save immediately. Tap the information icon for definitions. **Notes → Player observations** also lets you edit incidents on earlier points using **Save notes**.
 - Starting a period after point 24 includes point 25 onwards. Stopping after point 28 includes points 25 through 28. Frustration and distress can each be marked as a single incident, an ongoing period or both. Starting the opposite body language closes the earlier one for that player.
 - The header shows the active observation and point count, or the number active. Each active observation appears below the scoring controls in its player’s colour. Tap **End** to stop just that observation at the last saved point, even midway through entering the next one. Periods survive pauses, new sets and app restarts. The final point closes any remaining periods. A period covering no points leaves no entry once closed.
-- In **History**, edit or remove a period during the match. If you forgot to stop it, clear **Still ongoing** and enter the last point to include. **Undo tag** reverses the most recent period change. Check **Report → Overview** for the ranges. Point-by-point PDFs include them only when personal observations are enabled.
+- In **History**, edit or remove a period during the match. If you forgot to stop it, clear **Still ongoing** and enter the last point to include. **Undo tag** reverses the most recent period change. Check **Report → Behaviour → Show point ranges** for the ranges. Point-by-point PDFs include them only when personal observations are enabled.
 
+
+### Behaviour & mindset
+
+**Report → Behaviour** appears once a point has a recorded incident or an ongoing observation. Select the whole match, a set or the deciding tie-break. Each incident counts once for the player it belongs to. A point may have several incidents. A zero means none were recorded for that player.
+
+Each uninterrupted period counts once for the match. A period covering points 48–54 with a set ending at point 49 covers two points in the first set and five in the next. Each set shows one period. **Show point ranges** uses the original match point numbers. Different behaviours can overlap, so their point counts can add up to more than the number of points played.
 
 ### Point examples
 
