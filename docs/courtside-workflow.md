@@ -144,9 +144,9 @@ Choose **PDF report** from a match, event or player report. On Android, prepare 
 
 **Include personal observations** starts off for each export. Names, match details, measurements, scores and server changes still appear where relevant. Custom score adjustment reasons appear as **Other** unless included. The setting affects PDFs only. CSV files and backups can contain personal notes.
 
-For player and event reports, opting in adds observation and call totals. Written notes stay in the individual match reports. For a match, choose the detail you need.
+For player and event reports, opting in adds observation and call totals. Written notes stay in the individual match reports. In all four match PDFs, opting in puts any match notes just below the score summary, before the statistics or point log.
 
-- **Match stats summary** includes match statistics and optionally match notes.
+- **Match stats summary** includes statistics for both players.
 - **Match & set stats summaries** adds statistics for each set played and any deciding match tie-break. It is available from the first set of a multi-set format.
 - **Point by point** shows scores, shots and adjustments in order, without statistics tables. Opt in to include point notes, behaviour, calls and custom adjustment reasons.
 - **Full combined report** includes the match summary and the point log with set statistics. For a single-set format, the match and set statistics are identical and appear once.

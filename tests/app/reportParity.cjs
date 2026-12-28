@@ -144,7 +144,7 @@ function fixture() {
       .evaluateAll(images => images.filter(image => image.complete && image.naturalWidth > 0).length)).toBe(2);
     await page.screenshot({ path: path.join(output, 'export.png') });
     const shared = await pdf('without-observations', button(/^Full combined report\./));
-    assert.doesNotMatch(shared, /Worked on consistency|Aim <deep>|Great effort|frustration|Call was disputed|player observations/);
+    assert.doesNotMatch(shared, /Match notes|Worked on consistency|Aim <deep>|Great effort|frustration|Call was disputed|player observations/);
     assert.match(shared, /Normal rally/);
     assert.match(shared, /Dispute \/ referee decision/);
     await withObservations();
@@ -155,16 +155,20 @@ function fixture() {
     const detailed = await pdf('points', button(/^Point by point\./));
     await withObservations();
     const combined = await pdf('combined', button(/^Full combined report\./));
+    for (const text of [summary, sets, detailed, combined]) {
+      assert.equal(text.match(/Worked on consistency\./g)?.length, 1);
+      assert.match(text, /Match notes Worked on consistency\. (Match stats|Point by point)/);
+    }
+    console.log('PASS All four match PDFs put opted-in match notes before statistics or the point log');
     for (const text of [summary, sets, combined]) {
       assert.match(text, /Match stats /);
       assert.match(text, /Aces 1 Not recorded Double faults 1 Not recorded Return winners Not recorded 1 First serves in/);
-      assert.match(text, /Worked on consistency\./);
     }
     for (const text of [summary, sets]) {
       assert.doesNotMatch(text, /Point description|Point by point|Aim <deep> & wide/);
     }
     assert.doesNotMatch(summary, /Set 1 stats/);
-    assert.doesNotMatch(detailed, /Match stats |Worked on consistency/);
+    assert.doesNotMatch(detailed, /Match stats /);
     assert.doesNotMatch(detailed, /Set \d+ stats|Match tie-break stats|shot breakdown|Points by rally length|Unforced errors by type/i);
     assert.match(detailed, /Point description · Set 1/);
     assert.match(detailed, /Aim <deep> & wide/);

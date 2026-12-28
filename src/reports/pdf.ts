@@ -467,10 +467,10 @@ export async function createMatchPDF(record: MatchRecord, assets: ReportAssets, 
     const times = timingLabels(timing);
     summary(resultParts(score), [`${status} · ${record.format.name}`, ...(times.length ? [times.join(' · ')] : [])]);
     if (projection.adjustments.length) group([[adjustmentSummary(projection), 'caption', 10]]);
+    const notes = record.matchNotes?.trim();
+    if (includeObservations && notes) matchNotes(notes);
     if (variant !== 'point-by-point') {
       overviewStats(writer, 'Match stats', names, stats);
-      const notes = record.matchNotes?.trim();
-      if (includeObservations && notes) matchNotes(notes);
       if (includeObservations && variant === 'combined') notesSummary(pointNoteSummary(points, names));
     }
 
