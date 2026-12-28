@@ -165,6 +165,13 @@ export interface PlayerStats {
   pressurePoints: Record<PointStake, PressurePointCounts>;
 }
 
+// A lone first fault identifies a second-serve point but does not
+// establish whether the second serve ended the point.
+export function serveOutcomeObserved({ ending, observations: obs }: RecordedPoint) {
+  return ending !== 'unknown' || !!obs && (obs.returnResult !== 'unknown'
+    || obs.firstServe === 'in' || obs.secondServe !== 'unknown');
+}
+
 export function summarisePoints(points: readonly RecordedPoint[]): {
   players: readonly [PlayerStats, PlayerStats];
   details: PointDetailStats;
@@ -193,10 +200,7 @@ export function summarisePoints(points: readonly RecordedPoint[]): {
     serve.servicePoints++;
     const receiver = players[other(point.server)];
     const obs = point.observations;
-    // A known ending or return also tells us whether the serve ended the point.
-    // A lone first fault does not tell us how the second serve turned out.
-    if (point.ending !== 'unknown' || (obs && (obs.returnResult !== 'unknown'
-      || obs.firstServe === 'in' || obs.secondServe !== 'unknown'))) serve.serveOutcomesObserved++;
+    if (serveOutcomeObserved(point)) serve.serveOutcomesObserved++;
     if (obs?.firstServe && obs.firstServe !== 'unknown') { serve.firstServesObserved++; if (obs.firstServe === 'in') serve.firstServesIn++; }
     if (obs?.secondServe && obs.secondServe !== 'unknown') { serve.secondServesObserved++; if (obs.secondServe === 'in') serve.secondServesIn++; }
     // On a completed point a first fault identifies a second-serve point

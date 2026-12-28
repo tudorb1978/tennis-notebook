@@ -149,7 +149,7 @@ function Main() {
             onResult={(id, filters) => void openMatch(id, 'report', filters)} returnFilters={state.eventReturn}
           />
           : record && projection ? tab === 'report'
-            ? <MatchReport key={record.id} record={record} projection={projection} scoreboard={scoreboard} busy={busy}
+            ? <MatchReport initialSituation={state.eventReturn?.situation} key={record.id} record={record} projection={projection} scoreboard={scoreboard} busy={busy}
               onExportPDF={() => openPanel('export-match-pdf')}
               onExportCSV={() => void exportMatchCSV()}
               onEditNotes={openMatchNotes}

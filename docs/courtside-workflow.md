@@ -152,6 +152,20 @@ Each percentage uses combined counts across the period. Winning 2 of 3 break poi
 
 Trends stays on screen. Choose **Summary** for a printable player report.
 
+### Recovery and pressure
+
+Open **Performance → Situations**. Tap the player and period to select the last 5 or 10 completed matches, 4 to 52 weeks ending on the latest completed match, or all completed matches. Tap the situation to see the available choices and counts. Select a match to see the points behind the comparison. Back returns to that comparison. **Match report → Situations** also works during play, using just the points recorded so far.
+
+**Recovery** shows how often the player won the next point and how many points they won over the next three. For example, two complete sequences of three give six point outcomes. Sequences may overlap if two setbacks happen close together. The next point can count even if there are fewer than three left. Sequences stop at a score adjustment or the end of a match. **Same game only** also stops at a game boundary or change of server and excludes tie-breaks.
+
+- Double faults are compared with other known losses on serve. The unforced error category here excludes double faults so you can examine them separately.
+- A missed break point is a lost chance to break the opponent. Losing serve is a separate category, and the response necessarily starts in another game.
+- Disputes and frustration depend on recorded tags. An untagged point gives no evidence of what the player felt. The comparison describes what followed each tag and cannot explain why it happened.
+
+**Pressure** counts each break, set or match point once in the combined figure, even when several apply. Select individual chances or points faced, advantage-game deuce, deciding points at deuce, tie-breaks, or points serving for the set or match. Closing-game results use the actual server on the last point of the game. Other points provide the comparison, restricted to the same serving or receiving role when the situation requires one.
+
+Counts are pooled across the selected matches. Check the denominators, especially when recording modes vary. A dash means no sample. These comparisons are on screen only.
+
 ## PDF reports
 
 Choose **PDF report** from a match, event or player report. On Android, prepare the PDF to view or share it. Browsers download the file and can also share event or player PDFs when supported.

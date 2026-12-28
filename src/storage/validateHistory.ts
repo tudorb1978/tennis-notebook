@@ -1,3 +1,4 @@
+import { indexSituations } from '../domain/situations.ts';
 import { ReplayError, replayMatch, validateServerChange } from '../domain/history.ts';
 import type { StartedMatchRecord } from './model.ts';
 import type { MatchEvent, MatchProjection } from '../domain/history.ts';
@@ -77,6 +78,7 @@ interface Summary {
   pointCount: number;
   stats: MatchProjection['stats'];
   noteCounts: NoteCounts;
+  situations: Uint32Array;
   hasScoreCorrections: boolean;
   serverChanges: number;
 }
@@ -93,6 +95,7 @@ export function validateHistory(match: StartedMatchRecord) {
   // never a second copy of the point log or the text of personal notes.
   summaries.set(match.events, {
     format: match.format, score: result.score, pointCount: result.points.length,
+    situations: indexSituations(result),
     stats: result.stats, noteCounts: countPointNotes(result.points),
     hasScoreCorrections: result.hasScoreCorrections,
     serverChanges: result.adjustments.filter(change => change.type === 'server-change').length,

@@ -121,7 +121,7 @@ function ReportAdjustment({ adjustment, stacked }: { adjustment: ScoreAdjustment
   </View>;
 }
 
-function ReportPoint({ point, trackedPlayer, split, actions }: {
+export function ReportPoint({ point, trackedPlayer, split, actions }: {
   point: PointByPointEntry;
   trackedPlayer: string;
   split: boolean;

@@ -13,7 +13,8 @@ function fixture() {
     date: '2026-11-' + String(index + 1).padStart(2, '0'), group: 'Club', round: '', venue: '', surface: '', conditions: '',
     format: presets['single-tiebreak'], firstServer: 0, mode: 'detailed', draft: emptyDraft(),
     events: Array.from({ length: 7 }, (_, i) => ({
-      type: 'point', id: 'p' + i, input: { type: 'winner-only', winner: index % 2,
+      type: 'point', id: 'p' + i, input: i === 0 && index % 2 ? { type: 'double-fault', actor: 0 }
+        : { type: 'winner-only', winner: index % 2,
         observations: { ...emptyDraft().observations, firstServe: 'fault', secondServe: 'in' } },
     })),
   }));
@@ -57,6 +58,32 @@ function fixture() {
     await button('Done').click();
     await expect(page.getByTestId('trend-previous')).toBeDisabled();
     await expect(page.getByTestId('trend-recent')).toContainText('18 of 36');
+    await button('Situations').click();
+    await expect(page.getByText('6 occurrences across 6 of 12 matches')).toBeVisible();
+    await expect(page.getByText('After a double fault · 0/6', { exact: true })).toBeVisible();
+    await page.getByTestId('same-game').click();
+    await expect(page.getByText('No matching points')).toBeVisible();
+    await page.getByTestId('same-game').click();
+    await page.getByTestId('situation-match-test-11').click();
+    await expect(page.getByTestId('match-report-situations')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('report-point-1')).toContainText(/double fault/i);
+    await expect(page.getByTestId('report-point-4')).toBeVisible();
+    await page.getByTestId('back-to-matches').click();
+    await button('Pressure').click();
+    await button('Choose situation').click();
+    await page.getByTestId('situation-tieBreak').click();
+    await expect(page.getByText('84 points across 12 of 12 matches')).toBeVisible();
+    await button('Next ›').click();
+    await page.getByTestId('situation-match-test-0').click();
+    await expect(page.getByTestId('report-point-7')).toBeVisible();
+    await page.getByTestId('back-to-matches').click();
+    await expect(page.getByTestId('situation-match-test-0')).toBeVisible();
+    await button('Situation filters').click();
+    await button('Sam').click();
+    await button('Done').click();
+    await expect(page.getByText(/Situations will appear/)).toBeVisible();
+    console.log('PASS Recovery and pressure comparisons, missing data, paging and match point drill-down');
+    await button('Trends').click();
     await button('Trend filters').click();
     await button('Sam').click();
     await button('Done').click();

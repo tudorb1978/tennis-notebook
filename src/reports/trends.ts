@@ -27,7 +27,7 @@ function buildPeriod(entries: Entry[], from = entries[0]?.match.date, to = entri
   return { entries, from, to };
 }
 
-export function trendPeriods(matches: readonly MatchRecord[], playerId: string, window: TrendWindow) {
+export function trendPeriods(matches: readonly MatchRecord[], playerId: string, window: TrendWindow | 'all') {
   const completed: Entry[] = [];
   for (const match of matches) {
     if (match.firstServer === null || match.players[0].id !== playerId) continue;
@@ -38,6 +38,7 @@ export function trendPeriods(matches: readonly MatchRecord[], playerId: string, 
     a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
   const end = completed.at(-1)?.match.date;
   if (!end) return null;
+  if (window === 'all') return { recent: buildPeriod(completed), previous: buildPeriod([]) };
   const n = parseInt(window, 10);
   if (window.endsWith('m')) return {
     recent: buildPeriod(completed.slice(-n)), previous: buildPeriod(completed.slice(-2 * n, -n)),

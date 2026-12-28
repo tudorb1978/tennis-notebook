@@ -1,3 +1,5 @@
+import { MatchSituations } from './Situations.tsx';
+import type { SituationSelection } from '../reports/situations.ts';
 import React, { useMemo, useState } from 'react';
 import { Text, View, useWindowDimensions } from 'react-native';
 import type { MatchProjection } from '../domain/history.ts';
@@ -14,11 +16,13 @@ const sections = [
   { value: 'overview', label: 'Overview', icon: 'chart' },
   { value: 'sets', label: 'Set stats', icon: 'court' },
   { value: 'points', label: 'Points', icon: 'history' },
+  { value: 'situations', label: 'Situations', icon: 'record' },
 ] as const;
 type Section = typeof sections[number]['value'];
 
-export function MatchReport({ record, projection, scoreboard, busy, onExportPDF, onExportCSV, onEditNotes, renderPointActions, scrollToTop }: {
+export function MatchReport({ record, projection, scoreboard, initialSituation, busy, onExportPDF, onExportCSV, onEditNotes, renderPointActions, scrollToTop }: {
   record: MatchRecord;
+  initialSituation: SituationSelection | undefined;
   projection: MatchProjection;
   scoreboard: React.ReactNode;
   busy: boolean;
@@ -32,7 +36,7 @@ export function MatchReport({ record, projection, scoreboard, busy, onExportPDF,
   const width = useContentWidth();
   const { fontScale } = useWindowDimensions();
   const columns = width >= 900 && fontScale <= 1.3;
-  const [section, setSection] = useState<Section>('overview');
+  const [section, setSection] = useState<Section>(initialSituation ? 'situations' : 'overview');
   const [filter, setFilter] = useState<PointFilter>('all');
   const [selected, selectStage] = useState(0);
   const multiSet = record.format.stages.length > 1;
@@ -68,16 +72,17 @@ export function MatchReport({ record, projection, scoreboard, busy, onExportPDF,
       <Button primary compact icon="download" style={{ paddingHorizontal: 10 }} testID="match-pdf-export" disabled={busy} onPress={onExportPDF}>PDF report</Button>
     </Row>
     <View accessibilityRole="toolbar" accessibilityLabel="Match report sections" style={{
-      flexDirection: 'row', gap: 4, padding: 4, borderRadius: 16, backgroundColor: '#e3ebe6',
+      flexDirection: 'row', flexWrap: 'wrap', gap: 4, padding: 4, borderRadius: 16, backgroundColor: '#e3ebe6',
     }}>
       {sections.filter(item => multiSet || item.value !== 'sets')
-        .map(({ value, label, icon }) => <Button key={value} toggle compact {...(width / fontScale >= (multiSet ? 365 : 270) ? { icon } : {})} selected={section === value}
-          testID={`match-report-${value}`} style={{ flex: 1, minWidth: 0, borderRadius: 12, borderColor: 'transparent', backgroundColor: section === value ? c.accent : 'transparent' }}
+        .map(({ value, label, icon }) => <Button key={value} toggle compact {...(width / fontScale >= (multiSet ? 475 : 370) ? { icon } : {})} selected={section === value}
+          testID={`match-report-${value}`} style={{ flexGrow: 1, flexBasis: width / fontScale < (multiSet ? 345 : 260) ? '45%' : 0, minWidth: 0, borderRadius: 12, borderColor: 'transparent', backgroundColor: section === value ? c.accent : 'transparent' }}
           onPress={() => switchSection(value)}>{label}</Button>)}
     </View>
     {section === 'overview' && scoreboard}
     {projection.adjustments.length > 0 && <Notice>{adjustmentSummary(projection)}</Notice>}
-    {section !== 'overview' ? <MatchReportPoints stages={stages} names={names} view={section}
+    {section === 'situations' ? <MatchSituations projection={projection} names={names} initial={initialSituation} /> :
+    section !== 'overview' ? <MatchReportPoints stages={stages} names={names} view={section}
       selected={selected} selectStage={selectStage} filter={filter} setFilter={setFilter}
       renderActions={number => {
         const entry = projection.pointEntries[number - 1];

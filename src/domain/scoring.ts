@@ -145,10 +145,22 @@ export function tieBreakServer(first: Side, pointsAlreadyPlayed: number): Side {
   return Math.floor((pointsAlreadyPlayed + 1) / 2) % 2 === 0 ? first : other(first);
 }
 
+export function stagesToWin(format: MatchFormat) {
+  return Math.floor(format.stages.length / 2) + 1;
+}
+
+export function gameWon(rules: SetRules, points: Pair, winner: Side) {
+  return hasWon(points, winner, 4, rules.deuce === 'advantage' ? 2 : 1);
+}
+
+export function setWon(rules: SetRules, games: Pair, winner: Side) {
+  return hasWon(games, winner, rules.gamesToWin, rules.winBy);
+}
+
 function finishStage(score: MatchScore, result: StageResult, nextServer: Side): MatchScore {
   const completedStages = [...score.completedStages, result];
   const stagesWon = increment(score.stagesWon, result.winner);
-  const required = Math.floor(score.format.stages.length / 2) + 1;
+  const required = stagesToWin(score.format);
   if (stagesWon[result.winner] >= required) {
     return { ...score, completedStages, stagesWon, current: null, status: 'completed', winner: result.winner };
   }
@@ -178,11 +190,10 @@ export function awardPoint(score: MatchScore, winner: Side): MatchScore {
     return { ...score, current: { ...current, points, server: tieBreakServer(first, points[0] + points[1]) } };
   }
   if (rules.kind !== 'set') throw new Error('Only a regular set can contain service games.');
-  const margin = rules.deuce === 'advantage' ? 2 : 1;
-  if (!hasWon(points, winner, 4, margin)) return { ...score, current: { ...current, points } };
+  if (!gameWon(rules, points, winner)) return { ...score, current: { ...current, points } };
   const games = increment(current.games, winner);
   const server = other(current.server);
-  if (hasWon(games, winner, rules.gamesToWin, rules.winBy)) {
+  if (setWon(rules, games, winner)) {
     return finishStage(score, { kind: 'set', winner, games, tieBreakPoints: null }, server);
   }
   const entersTieBreak = rules.tieBreakAt !== null && games[0] === rules.tieBreakAt && games[1] === rules.tieBreakAt;

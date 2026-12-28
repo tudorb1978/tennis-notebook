@@ -1,3 +1,4 @@
+import type { SituationSelection } from './situations.ts';
 import type { TrendSelection } from './trends.ts';
 import { poolSummaries } from '../domain/poolSummaries.ts';
 import { matchSummary } from '../storage/validateHistory.ts';
@@ -12,6 +13,7 @@ export interface PerformanceFilters {
   customTo: string;
   filtersOpen: boolean;
   trend?: TrendSelection;
+  situation?: SituationSelection;
 }
 
 interface EventResult {
