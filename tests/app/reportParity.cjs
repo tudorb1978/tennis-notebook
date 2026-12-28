@@ -161,6 +161,9 @@ function fixture() {
     }
     await button('PDF report').click();
     await expect(observations).not.toBeChecked();
+    await expect(page.getByRole('dialog').getByRole('checkbox')).toHaveText([
+      /Include momentum chart/, /Include match insights/, /Include personal observations/,
+    ]);
     await expect.poll(() => page.getByTestId('match-pdf-match-and-sets').locator('img')
       .evaluateAll(images => images.filter(image => image.complete && image.naturalWidth > 0).length)).toBe(2);
     await page.screenshot({ path: path.join(output, 'export.png') });

@@ -38,13 +38,6 @@ function PDFOptions({ state }: { state: DialogState }) {
       <T small muted>{performance ? `${performance.name} · ${performance.scope}`
         : web ? 'Choose a report to download.' : 'Choose a report, then view or share the PDF.'}</T>
     </View>
-    {(!performance || performance.noteSummary.length > 0) &&
-      <Checkbox testID="pdf-observations" label="Include personal observations" checked={include}
-        disabled={busy} onPress={() => setInclude(value => !value)}>
-        <T small bold>Include personal observations</T>
-        <T small muted>{performance ? 'Add totals for player behaviour and calls. Written notes stay private.'
-          : 'Show match notes at the start of the PDF. Point logs also include point notes, behaviour, calls and custom adjustment reasons.'}</T>
-      </Checkbox>}
     {panel?.kind === 'export-match-pdf' && hasPoints &&
       <Checkbox testID="pdf-momentum" label="Include momentum chart" checked={includeMomentum}
         disabled={busy} onPress={() => setIncludeMomentum(value => !value)}>
@@ -59,6 +52,13 @@ function PDFOptions({ state }: { state: DialogState }) {
         <T small bold>Include match insights</T>
         <T small muted>{panel.hasInsights ? 'Add the insights and supporting figures at the end of the PDF.'
           : 'No insights are available for this match yet.'}</T>
+      </Checkbox>}
+    {(!performance || performance.noteSummary.length > 0) &&
+      <Checkbox testID="pdf-observations" label="Include personal observations" checked={include}
+        disabled={busy} onPress={() => setInclude(value => !value)}>
+        <T small bold>Include personal observations</T>
+        <T small muted>{performance ? 'Add totals for player behaviour and calls. Written notes stay private.'
+          : 'Show match notes at the start of the PDF. Point logs also include point notes, behaviour, calls and custom adjustment reasons.'}</T>
       </Checkbox>}
     {performance ? <>
       <Button primary icon={web ? 'download' : 'report'} disabled={busy} testID="prepare-performance-pdf"
