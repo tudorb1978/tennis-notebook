@@ -1,6 +1,7 @@
 // Run against `npm run web -- --localhost --port 8093`.
 // PLAYWRIGHT_MODULE and CHROME_EXECUTABLE can point to an existing local browser runtime.
 const fs=require('node:fs');
+const {execFileSync}=require('node:child_process');
 const path=require('node:path');
 const assert=require('node:assert/strict');
 const pwName=process.env.PLAYWRIGHT_MODULE||'playwright';
@@ -686,6 +687,16 @@ const output=process.env.TEST_OUTPUT||'/tmp';
       assert.ok(pdf.suggestedFilename().endsWith(`-${variant}.pdf`));
       const pdfPath=path.join(output,`tennis-app-report-${variant}.pdf`);await pdf.saveAs(pdfPath);
       const pdfBytes=fs.readFileSync(pdfPath);assert.equal(pdfBytes.subarray(0,4).toString(),'%PDF');assert.ok(pdfBytes.length>1000);
+      const text=execFileSync('pdftotext',['-layout',pdfPath,'-'],{encoding:'utf8'});
+      assert.equal(text.match(/Match momentum/g)?.length,1);
+      for(const stage of ['Set 1','Set 2','Match tie-break']){
+        const chart=stage+' momentum';
+        assert.equal(text.split(chart).length-1,variant==='combined'?1:0);
+        if(variant==='combined'){
+          const pageText=text.split('\f').find(part=>part.includes(chart));
+          assert.ok(pageText.indexOf(chart)<pageText.indexOf('Point description · '+stage));
+        }
+      }
       await expect(pdfHeading).toHaveCount(0);
     }
     console.log('PASS All four report formats generate downloadable PDFs from local records');

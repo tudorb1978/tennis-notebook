@@ -120,7 +120,7 @@ function matchPDFFilename(record: MatchRecord, variant: MatchPDFVariant): string
 }
 
 export function prepareMatchPDF(record: MatchRecord, variant: MatchPDFVariant, extras: MatchPDFExtras): Promise<PreparedPDF> {
-  return prepareReportPDF(matchPDFFilename(record, variant), assets => createMatchPDF(record, assets, variant, extras.includeObservations, extras.includeInsights));
+  return prepareReportPDF(matchPDFFilename(record, variant), assets => createMatchPDF(record, assets, variant, extras));
 }
 
 export function preparePlayerPerformancePDF(report: PlayerPerformanceReport): Promise<PreparedPDF> {
@@ -128,7 +128,7 @@ export function preparePlayerPerformancePDF(report: PlayerPerformanceReport): Pr
 }
 
 export function sharePDF(record: MatchRecord, variant: MatchPDFVariant, extras: MatchPDFExtras): Promise<void> {
-  return shareReportPDF(matchPDFFilename(record, variant), assets => createMatchPDF(record, assets, variant, extras.includeObservations, extras.includeInsights));
+  return shareReportPDF(matchPDFFilename(record, variant), assets => createMatchPDF(record, assets, variant, extras));
 }
 
 export function downloadPlayerPerformancePDF(report: PlayerPerformanceReport): Promise<void> {

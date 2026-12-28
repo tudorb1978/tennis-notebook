@@ -62,6 +62,8 @@ const output = process.env.TEST_OUTPUT || '/tmp';
     await id('match-pdf-combined').tap();
     const text = execFileSync('pdftotext', [await (await download).path(), '-'], { encoding: 'utf8' });
     expect(text).toContain('Single tie-break to 5, sudden death');
+    expect(text).toContain('Match momentum');
+    expect(text).not.toContain('Match tie-break momentum');
     expect(text).toMatch(/^4[-–]5$/m);
     await tap('back-to-matches');
     await expect(button('Alex vs Jamie, Completed, 4–5')).toBeVisible();

@@ -150,10 +150,12 @@ function fixture() {
     await page.screenshot({ path: path.join(output, 'score-adjustment.png') });
     const observations = page.getByTestId('pdf-observations');
     const insights = page.getByTestId('pdf-insights');
+    const momentum = page.getByTestId('pdf-momentum');
     async function withExtras() {
       await button('PDF report').click();
       await expect(observations).not.toBeChecked();
       await expect(insights).not.toBeChecked();
+      await expect(momentum).toBeChecked();
       await observations.click();
       await insights.click();
     }
@@ -167,10 +169,14 @@ function fixture() {
     assert.match(shared, /Normal rally/);
     assert.match(shared, /Dispute \/ referee decision/);
     assert.doesNotMatch(shared, /Match insights/);
+    assert.match(shared, /Match momentum.*Set 1 momentum.*Point description/);
+    assert.match(shared, /amber line marks a score adjustment/);
     await button('PDF report').click();
+    await momentum.click();
     await insights.click();
     const highlights = await pdf('only-insights', button(/^Full combined report\./));
     assert.match(highlights, /Match insights Recorded highlights/);
+    assert.doesNotMatch(highlights, /Match momentum|Set 1 momentum/);
     assert.doesNotMatch(highlights, /Match notes|Worked on consistency|Aim <deep>|Great effort|frustration|Call was disputed/);
     await withExtras();
     const summary = await pdf('summary', button(/^Match stats summary\./));
@@ -186,7 +192,9 @@ function fixture() {
         assert.ok(text.indexOf('Match insights') > text.lastIndexOf(heading));
       }
       assert.equal(text.match(/Worked on consistency\./g)?.length, 1);
-      assert.match(text, /Match notes Worked on consistency\. (Match stats|Point by point)/);
+      assert.match(text, /Match notes Worked on consistency\. Match momentum.*(Match stats|Point by point)/);
+      assert.equal(text.match(/Match momentum/g)?.length, 1);
+      assert.equal((text.match(/Set 1 momentum/g) ?? []).length, text === combined ? 1 : 0);
     }
     console.log('PASS All four match PDFs keep opted-in notes first and insights last, with independent controls');
     for (const text of [summary, sets, combined]) {
@@ -259,6 +267,7 @@ function fixture() {
     assert.doesNotMatch(eventReport, /Great effort|frustration|Disputed calls/);
     await button('PDF report').click();
     await expect(insights).toHaveCount(0);
+    await expect(momentum).toHaveCount(0);
     await expect(observations).not.toBeChecked();
     await observations.click();
     const eventWithNotes = await pdf('event-with-observations', button('Download PDF'));

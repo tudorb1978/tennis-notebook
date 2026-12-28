@@ -3,6 +3,7 @@ import type { MatchFormat } from '../domain/scoring.ts';
 export interface MatchPDFExtras {
   includeObservations: boolean;
   includeInsights: boolean;
+  includeMomentum: boolean;
 }
 
 export const matchPDFOptions = [

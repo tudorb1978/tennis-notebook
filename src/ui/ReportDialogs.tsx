@@ -11,7 +11,7 @@ const reportIcons: Record<MatchPDFVariant, IconName> = {
   summary: 'chart', 'match-and-sets': 'court', 'point-by-point': 'history', combined: 'report',
 };
 type DialogState = Pick<NotebookController,
-  'panel' | 'busy' | 'record' | 'exportMatchPDF' | 'exportPlayerPDF' | 'sharePlayerPDF' | 'viewPDF' | 'sharePDF'>;
+  'panel' | 'busy' | 'record' | 'projection' | 'exportMatchPDF' | 'exportPlayerPDF' | 'sharePlayerPDF' | 'viewPDF' | 'sharePDF'>;
 
 export function ReportDialogs({ state }: { state: DialogState }) {
   const { panel, busy, viewPDF, sharePDF } = state;
@@ -26,6 +26,8 @@ export function ReportDialogs({ state }: { state: DialogState }) {
 function PDFOptions({ state }: { state: DialogState }) {
   const c = useTheme();
   const { panel, record, busy, exportMatchPDF, exportPlayerPDF, sharePlayerPDF } = state;
+  const [includeMomentum, setIncludeMomentum] = useState(true);
+  const hasPoints = !!state.projection?.points.length;
   const [includeInsights, setIncludeInsights] = useState(false);
   const [include, setInclude] = useState(false);
   const performance = panel?.kind === 'export-performance-pdf' ? panel.report : null;
@@ -43,6 +45,14 @@ function PDFOptions({ state }: { state: DialogState }) {
         <T small muted>{performance ? 'Add totals for player behaviour and calls. Written notes stay private.'
           : 'Show match notes at the start of the PDF. Point logs also include point notes, behaviour, calls and custom adjustment reasons.'}</T>
       </Checkbox>}
+    {panel?.kind === 'export-match-pdf' && hasPoints &&
+      <Checkbox testID="pdf-momentum" label="Include momentum chart" checked={includeMomentum}
+        disabled={busy} onPress={() => setIncludeMomentum(value => !value)}>
+        <T small bold>Include momentum chart</T>
+        <T small muted>{record && record.format.stages.length > 1
+          ? 'The full report adds a chart for each set, including any deciding tie-break.'
+          : 'Show who won more of the last five points throughout the match.'}</T>
+      </Checkbox>}
     {panel?.kind === 'export-match-pdf' &&
       <Checkbox testID="pdf-insights" label="Include match insights" checked={includeInsights}
         disabled={busy || !panel.hasInsights} onPress={() => setIncludeInsights(value => !value)}>
@@ -58,7 +68,7 @@ function PDFOptions({ state }: { state: DialogState }) {
       <View style={{ gap: 8 }}>
         {availableMatchPDFs(record.format).map(({ variant, title, description }) => <Button
           key={variant} testID={`match-pdf-${variant}`} label={`${title}. ${description}`} disabled={busy}
-          onPress={() => void exportMatchPDF(variant, title, { includeObservations: include, includeInsights })}>
+          onPress={() => void exportMatchPDF(variant, title, { includeObservations: include, includeInsights, includeMomentum: hasPoints && includeMomentum })}>
           <Row style={{ flexWrap: 'nowrap', gap: 12 }}>
             <View style={{ padding: 9, borderRadius: 9, backgroundColor: c.soft }}><Icon name={reportIcons[variant]} color={c.accent} /></View>
             <View style={{ flex: 1, minWidth: 0 }}><T bold>{title}</T><T small muted>{description}</T></View>

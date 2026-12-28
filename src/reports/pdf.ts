@@ -8,7 +8,8 @@ import fontkit from '@pdf-lib/fontkit';
 import { pointDetailTables, coverageLabel, countRows, formattedRates, servePointTable, strokeMetrics, strokeRows, strokeValues } from './metrics.ts';
 import type { PlayerStats, summarisePoints } from '../domain/points.ts';
 import { pointNoteSummary } from './pointNotes.ts';
-import { availableMatchPDFs, type MatchPDFVariant } from './matchPDFOptions.ts';
+import { pdfMomentum, type MomentumPlot } from './pdfMomentum.ts';
+import { availableMatchPDFs, type MatchPDFExtras, type MatchPDFVariant } from './matchPDFOptions.ts';
 import { buildPointByPoint } from './pointByPoint.ts';
 import type { PointByPointEntry, PointByPointStage } from './pointByPoint.ts';
 import { adjustmentSummary, pressurePointExplanation, pressurePointGroups, replayMatchForReport, resultParts, timingLabels } from './report.ts';
@@ -40,7 +41,8 @@ interface ReportWriter {
   matchNotes: (notes: string) => void;
   matchInsights: (comparison: MatchComparison | null, cards: Insight[], player: string) => void;
   notesSummary: (summary: ReturnType<typeof pointNoteSummary>) => void;
-  pointTable: (stage: PointByPointStage, intro: readonly TextBlock[]) => void;
+  momentum: (chart: MomentumPlot) => void;
+  pointTable: (stage: PointByPointStage, intro: readonly TextBlock[], chart?: MomentumPlot) => void;
 }
 
 /** Generate on-device without a WebView, remote service, or system print renderer. */
@@ -362,7 +364,12 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
     draw(title);
     draw(body);
   }
-  function pointTable(stage: PointByPointStage, intro: readonly TextBlock[]) {
+  function momentum(chart: MomentumPlot) {
+    ensure(chart.height);
+    chart.draw(page, left, y, contentWidth, regular, bold);
+    y -= chart.height;
+  }
+  function pointTable(stage: PointByPointStage, intro: readonly TextBlock[], chart?: MomentumPlot) {
     const numberWidth = 44, scoreWidth = 96, resultWidth = 46, inset = 8, verticalPadding = 5;
     const columns = [left, left + numberWidth, left + numberWidth + scoreWidth, left + numberWidth + scoreWidth + resultWidth];
     const descriptionX = columns[3]!;
@@ -374,7 +381,8 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
       if (headerHeight) drawTableRow(header, [null, null, null, null], [3]);
     };
     const introduction = intro.map(part => layout(part));
-    const introHeight = introduction.reduce((sum, block) => sum + block.height, 0);
+    // Reserve the plot, table header and first row together before breaking the page.
+    const introHeight = introduction.reduce((sum, block) => sum + block.height, chart?.height ?? 0);
     const continuedLabel = layout(['Continued', 'caption']);
 
     function pointContent(point: PointByPointEntry) {
@@ -423,7 +431,10 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
         newPage();
         needsHeader = true;
       }
-      if (index === 0) introduction.forEach(block => draw(block));
+      if (index === 0) {
+        introduction.forEach(block => draw(block));
+        if (chart) momentum(chart);
+      }
       if (needsHeader) drawHeader();
 
       // Keep normal rows together and carry long notes onto the next page.
@@ -474,7 +485,7 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
   doc.setCreator('tennis-notebook');
   doc.setProducer('tennis-notebook');
   newPage();
-  render({ group, summary, eventResults, statsTable, strokeTable, pointDetails, pressurePoints, matchNotes, matchInsights, notesSummary, pointTable });
+  render({ group, summary, eventResults, statsTable, strokeTable, pointDetails, pressurePoints, matchNotes, matchInsights, notesSummary, momentum, pointTable });
   for (const [index, item] of doc.getPages().entries()) {
     const number = `Page ${index + 1} of ${doc.getPageCount()}`;
     rule(item, 39);
@@ -493,7 +504,9 @@ function overviewStats(writer: ReportWriter, title: string, names: readonly [str
   pointDetails(names[0], stats.details, 'other');
 }
 
-export async function createMatchPDF(record: MatchRecord, assets: ReportAssets, variant: MatchPDFVariant = 'combined', includeObservations = false, includeInsights = false): Promise<Uint8Array> {
+export async function createMatchPDF(record: MatchRecord, assets: ReportAssets, variant: MatchPDFVariant = 'combined',
+  { includeObservations = false, includeInsights = false, includeMomentum = true }: Partial<MatchPDFExtras> = {},
+): Promise<Uint8Array> {
   const option = availableMatchPDFs(record.format).find(item => item.variant === variant);
   if (!option) throw new Error('This PDF is unavailable for the selected match format.');
   const title = `${record.players[0].name} vs ${record.players[1].name}`;
@@ -510,6 +523,9 @@ export async function createMatchPDF(record: MatchRecord, assets: ReportAssets, 
     if (projection.adjustments.length) group([[adjustmentSummary(projection), 'caption', 10]]);
     const notes = record.matchNotes?.trim();
     if (includeObservations && notes) matchNotes(notes);
+    const stages = variant === 'summary' && !includeMomentum ? [] : buildPointByPoint(projection, names, includeObservations);
+    const charts = includeMomentum ? pdfMomentum(stages, names, variant === 'combined' && record.format.stages.length > 1) : null;
+    if (charts) writer.momentum(charts.overview);
     if (variant !== 'point-by-point') {
       overviewStats(writer, 'Match stats', names, stats);
       if (includeObservations && variant === 'combined') notesSummary(pointNoteSummary(points, names));
@@ -518,7 +534,6 @@ export async function createMatchPDF(record: MatchRecord, assets: ReportAssets, 
     const showPoints = variant === 'point-by-point' || variant === 'combined';
     // A single set has the same figures as the match summary already in the combined report.
     const showSetStats = variant === 'match-and-sets' || (variant === 'combined' && record.format.stages.length > 1);
-    const stages = variant === 'summary' ? [] : buildPointByPoint(projection, names, includeObservations);
     const logIntro: TextBlock[] = [
       ['Point by point', 'heading', 4],
       [`Scores are shown before each point, with ${names[0]} first. Green W and blue L show whether ${names[0]} won or lost the point.`, 'caption', 8],
@@ -527,11 +542,13 @@ export async function createMatchPDF(record: MatchRecord, assets: ReportAssets, 
     for (const [index, stage] of stages.entries()) {
       const count = stage.points.length === 1 ? '1 recorded point' : `${stage.points.length} recorded points`;
       const status = stage.status === 'completed' ? '' : stage.status === 'in-progress' ? 'In progress' : stage.status === 'paused' ? 'Paused' : 'Unfinished';
-      if (showPoints) pointTable(stage, [
-        ...(index === 0 ? logIntro : []),
-        [stage.title, 'heading', 4],
-        [status ? `${count} · ${status}` : count, 'caption', 7],
-      ]);
+      const chart = charts?.sets.get(index);
+      if (showPoints) {
+        const intro = index === 0 ? [...logIntro] : [];
+        if (!chart) intro.push([stage.title, 'heading', 4], [status ? `${count} · ${status}` : count, 'caption', 7]);
+        else if (status) intro.push([status, 'caption', 4]);
+        pointTable(stage, intro, chart);
+      }
       if (showSetStats && stage.points.length) {
         const heading = [`${stage.title} stats`, stage.score + stage.setTieBreak, status].filter(Boolean).join(' · ');
         statsTable(heading, names, stage.stats, stage.title);

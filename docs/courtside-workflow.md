@@ -217,6 +217,8 @@ Choose a set to zoom in. Tap the chart or use the arrows for the exact point, it
 
 Choose **PDF report** from a match, event or player report. On Android, prepare the PDF to view or share it. Browsers download the file and can also share event or player PDFs when supported.
 
+**Include momentum chart** starts on for each match export with recorded points. All four formats show the match chart below the score and any match notes. The full combined report for a multi-set match also shows a larger chart before the point log for each played set and deciding match tie-break. The numbers along the bottom match the point log. The five-point count carries across sets and resets at an amber score adjustment marker. Turn this option off to omit all charts.
+
 **Include match insights** adds the same highlights shown in Overview and any player comparison to the end of all four match PDF formats. It starts off for each export and is unavailable when there are no findings. You can share the figures while keeping your notes private.
 
 **Include personal observations** starts off for each export. Names, match details, measurements, scores and server changes still appear where relevant. Custom score adjustment reasons appear as **Other** unless included. The setting affects PDFs only. CSV files and backups can contain personal notes.
