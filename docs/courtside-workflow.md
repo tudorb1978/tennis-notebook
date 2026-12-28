@@ -61,6 +61,17 @@ Under **Point ends on return**, choose the stroke on the Unforced error, Return 
 
 Support both entering serve details as play happens and filling them in after the rally. Save partial observations so an interruption does not erase work. After saving, the scoreboard briefly shows who won and the new score. **Previous point** and **History** identify the winner and describe the ending using the same wording. Check the label on **Undo** before tapping. For example, **Undo notes** reverses the most recent change to a point’s notes and leaves the score alone. **Undo point** removes the point.
 
+### Player observations
+
+All recording modes leave observations optional. A blank point means no observation was recorded.
+
+- **Previous point** has one-tap incident shortcuts for your player. Tap again to clear. Choose up to six shortcuts in **Settings → Quick observations**. Save an empty selection to hide the shortcuts on this device.
+- **Observe** in the header opens all choices for either player. The top group starts or ends ongoing observations. The lower group applies only to the last saved point. Changes here save immediately. Tap the information icon for definitions. **Notes → Player observations** also lets you edit incidents on earlier points using **Save notes**.
+- Starting a period after point 24 includes point 25 onwards. Stopping after point 28 includes points 25 through 28. Frustration and distress can each be marked as a single incident, an ongoing period or both. Starting the opposite body language closes the earlier one for that player.
+- The header shows the active observation and point count, or the number active. Periods survive pauses, new sets and app restarts. The final point closes any remaining periods. A period covering no points leaves no entry once closed.
+- In **History**, edit or remove a period during the match. If you forgot to stop it, clear **Still ongoing** and enter the last point to include. **Undo tag** reverses the most recent period change. Check **Report → Overview** for the ranges. Point-by-point PDFs include them only when personal observations are enabled.
+
+
 ### Point examples
 
 - For an opponent's backhand unforced error, tap Backhand in the opponent's unforced-error section.

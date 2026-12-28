@@ -17,11 +17,12 @@ import { useNotebook } from './src/application/useNotebook.ts';
 import { notebookDependencies } from './src/platform/notebookDependencies.ts';
 
 import { NotebookDialogs } from './src/ui/NotebookDialogs.tsx';
+import { ObservationButton } from './src/ui/PlayerObservations.tsx';
 import { RecordingPanel } from './src/ui/RecordingPanel.tsx';
 import { PointActions, PointHistory } from './src/ui/PointHistory.tsx';
 
 const undoLabels: Record<UndoTarget, string> = {
-  point: 'Undo point', notes: 'Undo notes', 'edit-point': 'Undo edit', 'delete-point': 'Restore point',
+  'edit-observation': 'Undo tag', observation: 'Undo tag', point: 'Undo point', notes: 'Undo notes', 'edit-point': 'Undo edit', 'delete-point': 'Restore point',
   'server-change': 'Undo switch', correction: 'Undo score', suspend: 'Undo pause',
   resume: 'Undo resume', retire: 'Undo retirement', abandon: 'Undo abandonment',
 };
@@ -39,7 +40,7 @@ function AwakeWhileRecording() {
 }
 function Main() {
   const c = useTheme();
-  const { height, fontScale } = useWindowDimensions();
+  const { height, width, fontScale } = useWindowDimensions();
   const mainScroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const scrollToTop = useCallback(() => mainScroll.current?.scrollTo({ y: 0, animated: false }), []);
   const state = useNotebook(notebookDependencies);
@@ -86,6 +87,7 @@ function Main() {
   const pinScore = live && availableHeight >= 670 && fontScale <= 1.3;
   const undoLabel = projection?.undoTarget ? undoLabels[projection.undoTarget] : 'Undo';
   const showRecordingNotes = tab === 'record' && canRecord;
+  const narrowHeader = showRecordingNotes && width / fontScale < 460;
   const scoreboard = record && projection && <Scoreboard compact={compact} tight={tight} hideEvent={tight && availableHeight < 780}
     record={record} score={projection.score} timing={projection.timing} awaitingServer={!!state.serverCheck} showPointStakes={tab === 'record' && !state.serverCheck} reportView={tab === 'report'} busy={busy}
     onPause={tab === 'record' && projection.score.status === 'in-progress' ? () => void state.pauseMatch() : undefined}
@@ -106,9 +108,10 @@ function Main() {
       </View> : <Button quiet compact icon="chevron-left" testID="back-to-matches" disabled={busy} onPress={() => void home()}>{state.backToEvent ? (state.reportEventKey ? 'Event stats' : 'Performance') : 'Matches'}</Button>}
       {busy ? <View accessibilityLiveRegion="polite"><T small muted>{state.busyLabel}</T></View>
         : screen === 'home' ? <Button icon="settings" compact style={{ paddingHorizontal: 12, borderRadius: 16 }} disabled={!available} onPress={() => openPanel('settings')}>Settings</Button>
-        : screen === 'match' && record && <Row style={{ flex: 1, minWidth: 0, justifyContent: 'flex-end', gap: 6 }}>
-          {showRecordingNotes && <Button compact icon="note" label="Match notes" onPress={openMatchNotes} style={{ paddingHorizontal: 7 }}>Match notes</Button>}
-          <Button quiet compact icon="sliders" label="Match details" onPress={() => openPanel('match-details')}>Details</Button>
+        : screen === 'match' && record && <Row style={{ flex: 1, minWidth: 0, justifyContent: 'flex-end', gap: narrowHeader ? 3 : 6, flexWrap: 'nowrap' }}>
+          {showRecordingNotes && <ObservationButton state={state} />}
+          {showRecordingNotes && <Button compact icon="note" label="Match notes" onPress={openMatchNotes} style={{ paddingHorizontal: 7 }}>{narrowHeader ? '' : 'Match notes'}</Button>}
+          <Button quiet compact icon="sliders" label="Match details" onPress={() => openPanel('match-details')}>{narrowHeader ? '' : 'Details'}</Button>
         </Row>}
     </View>
     {pinScore && <View style={{ width: '100%', maxWidth: 620, alignSelf: 'center', paddingHorizontal: layout.header.paddingHorizontal, paddingBottom: compact ? 0 : 3 }}>{scoreboard}</View>}

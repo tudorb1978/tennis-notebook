@@ -1,3 +1,4 @@
+import { PeriodHistory } from './PlayerObservations.tsx';
 import { matchComparison } from '../reports/matchComparison.ts';
 import { ReportInsights } from './ReportInsights.tsx';
 import { reportInsights } from '../reports/playerInsights.ts';
@@ -135,6 +136,7 @@ export function MatchReport({ record, projection, scoreboard, initialSituation, 
             {`View notable points (${notableCount})`}
           </Button>}
         </Card>
+        <PeriodHistory periods={projection.periods} count={projection.points.length} names={names} />
         <Card style={{ gap: 9 }}>
           <Row><Icon name="calendar" color={c.accent} /><T bold>Match details</T></Row>
           <T small bold>{record.date} · {record.format.name}</T>

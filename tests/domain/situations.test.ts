@@ -43,8 +43,8 @@ test('Recovery uses complete windows, honours actual servers and excludes unknow
 
 test('Edits, undo and personal tags use the effective point log and exclude the opponent’s frustration', () => {
   const input: PointInput = { type: 'ending', actor: 0, ending: 'unforced-error', stroke: 'forehand',
-    observations: { ...emptyObservations(), disputed: true, playerNotes: [['frustration'], []] } };
-  const index = play([win(1), { ...win(0), observations: { ...emptyObservations(), playerNotes: [[], ['frustration']] } },
+    observations: { ...emptyObservations(), disputed: true, incidents: [['frustration'], []] } };
+  const index = play([win(1), { ...win(0), observations: { ...emptyObservations(), incidents: [[], ['frustration']] } },
     { type: 'edit-point', id: '', targetId: '0', input }, fault, { type: 'undo', id: '', targetId: '3' }]);
   for (const trigger of ['disputed', 'frustration', 'unforced'] as const) {
     const { chosen } = read(index, { trigger });

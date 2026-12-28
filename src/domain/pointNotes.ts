@@ -1,3 +1,4 @@
+import { incidents, incidentKeys, type Incident } from './observations.ts';
 import { rallyBands } from './pointDetails.ts';
 import type { RallyBand } from './pointDetails.ts';
 import type { PointObservations, RecordedPoint } from './points.ts';
@@ -11,27 +12,11 @@ export const rallyLengthLabels = {
 } as const;
 export type RallyLength = Exclude<keyof typeof rallyLengthLabels, 'legacy'>;
 
-const positivePlayerNotes = {
-  'great-effort': 'Great effort',
-  'positive-attitude': 'Positive attitude',
-  'positive-body-language': 'Positive body language',
-  'calming-techniques': 'Uses calming techniques',
-  'resets-after-setback': 'Resets after a setback',
-} as const;
-const negativePlayerNotes = {
-  frustration: 'Anger or frustration (racket smashing or tears)',
-  'body-language': 'Bad body language',
-  'giving-up': 'Looks like giving up',
-  'low-effort': 'Doesn’t show enough effort',
-  tired: 'Looks tired',
-} as const;
-export const playerNoteLabels = { ...positivePlayerNotes, ...negativePlayerNotes };
-export type PlayerNote = keyof typeof playerNoteLabels;
 export const playerNoteGroups = [
-  { title: 'Positive', notes: Object.keys(positivePlayerNotes) as PlayerNote[] },
-  { title: 'Negative', notes: Object.keys(negativePlayerNotes) as PlayerNote[] },
+  { title: 'Positive', notes: incidentKeys.filter(k => incidents[k].tone === 'positive') },
+  { title: 'Negative', notes: incidentKeys.filter(k => ['negative', 'severe'].includes(incidents[k].tone)) },
+  { title: 'Other', notes: incidentKeys.filter(k => incidents[k].tone === 'neutral') },
 ] as const;
-export const playerNotes = Object.keys(playerNoteLabels) as PlayerNote[];
 export type CallSource = Side | 'official' | 'unknown';
 
 export function rallyLengthOf(observations?: PointObservations) {
@@ -47,7 +32,7 @@ export function questionableCallSources(observations?: PointObservations): reado
 
 export function hasPointNotes(observations?: PointObservations) {
   return Boolean(observations && (observations.notes.trim() || observations.errorDirection || observations.disputed || observations.callIncorrect || rallyLengthOf(observations)
-    || questionableCallSources(observations).length || observations.playerNotes?.some(notes => notes.length > 0)));
+    || questionableCallSources(observations).length || observations.incidents?.some(notes => notes.length > 0)));
 }
 
 function uniqueAllowed(values: unknown, allowed: readonly unknown[]): boolean {
@@ -66,7 +51,7 @@ export function validatePointNoteOptions(rallyLength: unknown, calls: unknown, n
   if (calls !== undefined && !uniqueAllowed(calls, [0, 1, 'official', 'unknown'])) {
     throw new Error('Invalid questionable call attribution.');
   }
-  if (notes !== undefined && (!Array.isArray(notes) || notes.length !== 2 || !notes.every(side => uniqueAllowed(side, playerNotes)))) {
+  if (notes !== undefined && (!Array.isArray(notes) || notes.length !== 2 || !notes.every(side => uniqueAllowed(side, incidentKeys)))) {
     throw new Error('Invalid player observations.');
   }
 }
@@ -79,8 +64,8 @@ export function countPointNotes(points: readonly RecordedPoint[]) {
     'Disputed calls': { 0: 0, 1: 0, official: 0, unknown: 0 },
     'Incorrect calls': { 0: 0, 1: 0, official: 0, unknown: 0 },
   };
-  const taggedPoints = { Positive: 0, Negative: 0 };
-  const mindset = ([0, 1] as const).map(() => Object.fromEntries(playerNotes.map(note => [note, 0])) as Record<PlayerNote, number>) as [Record<PlayerNote, number>, Record<PlayerNote, number>];
+  const taggedPoints = { Positive: 0, Negative: 0, Other: 0 };
+  const mindset = ([0, 1] as const).map(() => Object.fromEntries(incidentKeys.map(note => [note, 0])) as Record<Incident, number>) as [Record<Incident, number>, Record<Incident, number>];
   for (const { observations } of points) {
     const rally = rallyLengthOf(observations);
     // New estimates appear in the win/loss table. Keep earlier estimates separate.
@@ -89,12 +74,12 @@ export function countPointNotes(points: readonly RecordedPoint[]) {
     if (observations?.disputed) callTallies['Disputed calls'][observations.callBy ?? 'unknown']++;
     if (observations?.callIncorrect) callTallies['Incorrect calls'][observations.callBy ?? 'unknown']++;
     // A point can have several observations of the same kind.
-    const own = observations?.playerNotes?.[0];
+    const own = observations?.incidents?.[0];
     if (own?.length) for (const group of playerNoteGroups) {
       if (own.some(note => group.notes.includes(note))) taggedPoints[group.title]++;
     }
     for (const side of [0, 1] as const) {
-      for (const note of observations?.playerNotes?.[side] ?? []) mindset[side][note]++;
+      for (const note of observations?.incidents?.[side] ?? []) mindset[side][note]++;
     }
   }
 

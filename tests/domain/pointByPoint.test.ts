@@ -17,7 +17,7 @@ test('Point-by-point reports preserve point order, stage scores and the recorded
       type: 'ending', actor: 0, ending: 'winner', stroke: 'forehand', actualServer: 0,
       observations: { ...emptyObservations(), firstServe: 'fault', secondServe: 'in', returnResult: 'in', returnStroke: 'backhand',
         rallyLength: 'very-long', disputed: true, callIncorrect: true, callBy: 'official',
-        playerNotes: [['great-effort'], ['frustration']], notes: 'Recovered after chasing a drop shot.' },
+        incidents: [['great-effort'], ['frustration']], notes: 'Recovered after chasing a drop shot.' },
     } },
     { id: 'second-score', type: 'correction', reason: 'Missed games', correction: { games: [2, 3], points: [2, 3], nextServer: 0 } },
     { id: 'second-point', type: 'point', input: { type: 'winner-only', winner: 1 } },
@@ -46,8 +46,8 @@ test('Point-by-point reports preserve point order, stage scores and the recorded
     labels: [
       { measurement: true, text: 'Very long rally (est. over 25 shots)', tone: 'rally' },
       { measurement: false, text: 'Call was disputed and incorrect · Call by Official', tone: 'neutral' },
-      { measurement: false, text: 'Stefan · Great effort', tone: 'positive' },
-      { measurement: false, text: 'Harry · Anger or frustration (racket smashing or tears)', tone: 'negative' },
+      { measurement: false, text: 'Stefan · Great fighting spirit', tone: 'positive' },
+      { measurement: false, text: 'Harry · Frustration', tone: 'negative' },
     ],
     notes: 'Recovered after chasing a drop shot.',
   });

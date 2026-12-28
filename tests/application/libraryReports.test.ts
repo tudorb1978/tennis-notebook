@@ -42,7 +42,7 @@ test('Season totals equal a fresh replay, including untracked faults, observatio
   const a = match('a', [
     { id: 'df', type: 'point', input: { type: 'double-fault', actor: 0 } },
     { id: 'rally', type: 'point', input: { type: 'ending', actor: 0, ending: 'unforced-error', stroke: 'forehand',
-      observations: { ...obs, rallyLength: '11-15', errorDirection: 'net', playerNotes: [['great-effort'], ['tired']] } } },
+      observations: { ...obs, rallyLength: '11-15', errorDirection: 'net', incidents: [['great-effort'], ['outburst']] } } },
   ]);
   const b = match('b', [
     { id: 'switch', type: 'server-change', from: 0, reason: 'manual' },
@@ -71,7 +71,7 @@ test('Season totals equal a fresh replay, including untracked faults, observatio
 test('Failed PDF export leaves the chooser open and retry respects the observation choice', async () => {
   const report = playerPerformance([match('a', [
     { id: 'point', type: 'point', input: { type: 'winner-only', winner: 0,
-      observations: { ...emptyObservations(), playerNotes: [['great-effort'], []] } } },
+      observations: { ...emptyObservations(), incidents: [['great-effort'], []] } } },
   ])], 'Alex', 'All dates');
   const panels: Panel[] = [];
   const exported: number[] = [];

@@ -25,6 +25,7 @@ export function LibraryDialogs({ state }: { state: DialogState }) {
         onRename={player => { setError(''); setNotice(''); setPanel({ kind: 'rename-player', player }); }}
         onDelete={player => { setError(''); setNotice(''); setPanel({ kind: 'delete-player', player }); }}
       />
+      <Button icon="sliders" disabled={busy} onPress={() => setPanel({ kind: 'favourites' })}>Quick observations</Button>
       <BackupSettings issues={issues} busy={busy} onBackup={exportBackup} onRecovery={exportRecovery}
         onRestore={restore} onRetry={recheckLibrary} />
     </Stack>}

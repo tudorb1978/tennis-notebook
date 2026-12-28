@@ -17,7 +17,7 @@ export interface NotebookFiles {
 }
 
 export type NotebookRepository = Pick<MatchRepository,
-  'library' | 'resumeId' | 'setResumeId' | 'getMatch' | 'createMatch' | 'startMatch' | 'saveMatch' |
+  'observationFavourites' | 'setObservationFavourites' | 'library' | 'resumeId' | 'setResumeId' | 'getMatch' | 'createMatch' | 'startMatch' | 'saveMatch' |
   'deleteMatch' | 'renamePlayer' | 'deletePlayer' | 'backupParts' | 'previewImport' | 'importNew'>;
 
 export interface NotebookDependencies {

@@ -17,7 +17,7 @@ function game(date: string, winner: 0 | 1, recorded = 0): StartedMatchRecord {
     events: Array.from({ length: 7 }, (_, i) => ({
       type: 'point', id: String(i), input: { type: 'winner-only', winner,
         ...(i < recorded && { observations: { ...emptyObservations(), firstServe: 'in',
-          playerNotes: [['positive-attitude', 'great-effort'], []] } }),
+          incidents: [['positive-talk', 'great-effort'], []] } }),
       },
     })),
   };

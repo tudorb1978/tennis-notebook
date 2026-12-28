@@ -1,5 +1,6 @@
+import { incidents } from '../domain/observations.ts';
 import { rallyBands, errorDirections, directionKeys } from '../domain/pointDetails.ts';
-import { playerNoteGroups, playerNoteLabels } from '../domain/pointNotes.ts';
+import { playerNoteGroups } from '../domain/pointNotes.ts';
 import { strokes } from '../domain/points.ts';
 import type { matchSummary } from '../storage/validateHistory.ts';
 import { servePointResults, strokeMetrics } from './metrics.ts';
@@ -90,7 +91,7 @@ export const metricGroups: { title: string; metrics: TrendMetric[] }[] = [
     const description = 'Share of recorded points tagged for this player. Untagged points tell us nothing about behaviour.';
     return { title: title + ' observations', metrics: [
       metric(title, title + ' observations', description, ({ noteCounts, pointCount }) => sample(noteCounts.taggedPoints[title], pointCount)),
-      ...notes.map(note => metric(note, playerNoteLabels[note], description,
+      ...notes.map(note => metric(note, incidents[note].title, description,
         ({ noteCounts, pointCount }) => sample(noteCounts.mindset[0][note], pointCount))),
     ] };
   }),

@@ -138,7 +138,7 @@ fs.mkdirSync(output, { recursive: true });
     const pointNotes = 'Tablet point note: kept while editing in a short resized window.';
     await button('Add notes').click();
     await textbox('Notes').fill(pointNotes);
-    const mindset = page.getByRole('button', { name: 'Mindset, effort and resilience', exact: true });
+    const mindset = page.getByRole('button', { name: 'Player observations', exact: true });
     await mindset.click();
     for (const size of [...sizes, { width: 480, height: 360 }]) {
       await resize(size, { dialog: true });

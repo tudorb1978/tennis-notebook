@@ -1,3 +1,4 @@
+import { ongoing } from '../domain/observations.ts';
 import { adjustmentReasons, type MatchProjection } from '../domain/history.ts';
 import { errorDirections } from '../domain/pointDetails.ts';
 import { summarisePoints } from '../domain/points.ts';
@@ -131,6 +132,19 @@ export function buildPointByPoint(projection: MatchProjection, names: readonly [
     const stage = buckets[point.context.stage]!;
     stage.recorded.push(point);
     stage.rows.push(pointEntry(point, index + 1, names, includeObservations));
+  }
+  // Attach an interval to its first included point, never to the preceding
+  // point or to every rally. Personal observations are opt-in for PDFs.
+  if (includeObservations && projection.periods.length) {
+    const entries = buckets.flatMap(stage => stage.rows.filter(row => 'number' in row));
+    for (const period of projection.periods) {
+      const entry = entries[period.start];
+      if (!entry) continue;
+      const { title, tone } = ongoing[period.key];
+      const range = period.end === null ? 'ongoing' : period.end === period.start + 1
+        ? '1 point' : `points ${period.start + 1}–${period.end}`;
+      entry.labels.push({ measurement: false, tone, text: `${names[period.side]} · ${title} (${range})` });
+    }
   }
   const stageData = (index: number) => {
     const { recorded, rows } = buckets[index]!;

@@ -1,3 +1,4 @@
+import { LiveObservations, ObservationSettings, PeriodEditor } from './PlayerObservations.tsx';
 import React, { useRef } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -22,12 +23,13 @@ export function NotebookDialogs({ state, errorBlock }: { state: NotebookControll
   const modalScroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   useKeyboardReveal(modalScroll, (panel !== null || guideOpen || strokeMenuOpen) && panel?.kind !== 'point-notes');
   const closeLabel = strokeMenuOpen ? 'Close' : panel?.kind === 'backup-parts' || panel?.kind === 'point-details' ? 'Back'
-    : panel?.kind === 'settings' || panel?.kind === 'pdf-ready' ? 'Done' : 'Cancel';
+    : panel?.kind === 'observations' || panel?.kind === 'settings' || panel?.kind === 'pdf-ready' ? 'Done' : 'Cancel';
   const close = () => {
     if (guideOpen) setGuideOpen(false);
     else if (!busy) closePanel();
   };
   const reveal = () => { if (!guideOpen) revealFocusedInput(modalScroll); };
+  const period = panel?.kind === 'period' && state.projection?.periods.find(p => p.id === panel.periodId);
   const formKey = selectedEntry ? `${panel?.kind}-${selectedEntry.id}` : panel?.kind ?? (strokeMenuOpen ? 'more-strokes' : 'closed');
 
   return <Modal visible={panel !== null || guideOpen || strokeMenuOpen} transparent animationType="none" onRequestClose={close}>
@@ -53,6 +55,10 @@ export function NotebookDialogs({ state, errorBlock }: { state: NotebookControll
                 name={record.players[endingDraft.actor].name} side={endingDraft.actor} ending={endingDraft.ending}
                 busy={busy} allowServe={allowServeStroke} onStroke={value => void stroke(value)}
               />}
+              {period && record && state.projection && <PeriodEditor period={period} name={record.players[period.side].name}
+                count={state.projection.points.length} busy={busy} onSave={state.editPeriod} />}
+              {panel?.kind === 'observations' && <LiveObservations state={state} />}
+              {panel?.kind === 'favourites' && <ObservationSettings state={state} />}
               <LibraryDialogs state={state} />
               <MatchDialogs state={state} />
               <ReportDialogs state={state} />

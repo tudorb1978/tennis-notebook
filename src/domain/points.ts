@@ -1,9 +1,10 @@
+import type { Incident } from './observations.ts';
 import { directionKeys, ownUnforcedError, summarisePointDetails } from './pointDetails.ts';
 import type { ErrorDirection, PointDetailStats } from './pointDetails.ts';
 import { awardPoint, other, pointStakes } from './scoring.ts';
 import type { CurrentStage, MatchScore, PointStake, Side } from './scoring.ts';
 import { validatePointNoteOptions } from './pointNotes.ts';
-import type { CallSource, PlayerNote, RallyLength } from './pointNotes.ts';
+import type { CallSource, RallyLength } from './pointNotes.ts';
 
 export const strokes = ['forehand', 'backhand', 'volley', 'overhead', 'serve', 'other', 'unknown'] as const;
 export type Stroke = typeof strokes[number];
@@ -25,7 +26,7 @@ export interface PointObservations {
   readonly errorDirection?: ErrorDirection | null;
   readonly rallyLength?: RallyLength | null;
   readonly questionableCallsBy?: readonly CallSource[];
-  readonly playerNotes?: readonly [readonly PlayerNote[], readonly PlayerNote[]];
+  readonly incidents?: readonly [readonly Incident[], readonly Incident[]];
 }
 export function emptyObservations(): PointObservations {
   return { firstServe: 'unknown', secondServe: 'unknown', returnStroke: 'unknown', returnResult: 'unknown',
@@ -87,7 +88,7 @@ export function validateObservations(obs: PointObservations) {
   if (obs.firstFaultDirection != null && (obs.firstServe !== 'fault' || !directionKeys.includes(obs.firstFaultDirection))) {
     throw new Error('A first-serve fault needs a valid direction.');
   }
-  validatePointNoteOptions(obs.rallyLength, obs.questionableCallsBy, obs.playerNotes, obs.callIncorrect);
+  validatePointNoteOptions(obs.rallyLength, obs.questionableCallsBy, obs.incidents, obs.callIncorrect);
 }
 
 export function validatePointShape(input: PointInput) {

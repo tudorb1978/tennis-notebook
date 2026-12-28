@@ -17,16 +17,16 @@ test('Point notes tally rally estimates once and keep legacy tags and each playe
   });
   const second = recordPoint(first.score, {
     type: 'winner-only', winner: 1,
-    observations: { ...emptyObservations(), rallyLength: 'very-long', questionableCallsBy: [0, 1], playerNotes: [['tired'], ['body-language', 'tired']] },
+    observations: { ...emptyObservations(), rallyLength: 'very-long', questionableCallsBy: [0, 1], incidents: [['outburst'], ['low-effort', 'outburst']] },
   });
   assert.deepEqual(pointNoteLabels(first.point.observations, names), ['Long rally (older tag)', 'Questionable call by Jamie']);
   const summary = pointNoteSummary([first.point, second.point], names);
   assert.deepEqual(summary[0]?.lines, ['Long rally (est. over 15 shots) · 0', 'Very long rally (est. over 25 shots) · 1', 'Long rally (older tag) · 1']);
   assert.deepEqual(summary[1]?.lines, ['Alex · 1', 'Jamie · 2']);
-  assert.ok(summary[2]?.lines.includes('Looks tired · Alex 1 · Jamie 1'));
+  assert.ok(summary[2]?.lines.includes('Angry outburst · Alex 1 · Jamie 1'));
   assert.throws(() => recordPoint(first.score, {
     type: 'winner-only', winner: 1,
-    observations: { ...emptyObservations(), playerNotes: [['tired', 'tired'], []] },
+    observations: { ...emptyObservations(), incidents: [['outburst', 'outburst'], []] },
   }), /Invalid player observations/);
 });
 test('Unified call notes distinguish disputed and incorrect calls and keep attribution optional', () => {

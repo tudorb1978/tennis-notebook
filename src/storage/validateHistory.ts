@@ -1,3 +1,4 @@
+import { validateObservation, validatePeriodEdit } from '../domain/observations.ts';
 import { indexSituations } from '../domain/situations.ts';
 import { ReplayError, replayMatch, validateServerChange } from '../domain/history.ts';
 import type { StartedMatchRecord } from './model.ts';
@@ -38,6 +39,13 @@ function validateAction(event: MatchEvent, ids: Set<string>) {
       break;
     case 'delete-point':
     case 'undo':
+      break;
+    case 'edit-observation':
+      if (!ids.has(event.targetId)) throw new Error('Missing observation.');
+      validatePeriodEdit(event);
+      break;
+    case 'observation':
+      validateObservation(event);
       break;
     case 'server-change':
       validateServerChange(event);

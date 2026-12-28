@@ -706,3 +706,25 @@ test('Invalid data, newer revisions and deleted matches cannot trigger a blind r
     assert.equal(notified, false);
   } finally { db.close(); }
 });
+
+test('Quick shortcuts stay on device while both kinds of observations travel with a backup', async () => {
+  const local = await memory(), restored = await memory();
+  try {
+    const { repo } = local;
+    await repo.setObservationFavourites(['reset', 'calming']);
+    assert.deepEqual(await repo.observationFavourites(), ['reset', 'calming']);
+    await repo.createMatch({ ...fixture(), events: [
+      { type: 'observation', id: 'a', side: 1, key: 'tired', active: true },
+      { type: 'point', id: 'p', input: { type: 'winner-only', winner: 1,
+        observations: { ...emptyDraft().observations, incidents: [['reset'], ['distress']] } } },
+    ] }, player);
+    const data = await repo.backup();
+    await restored.repo.importNew(data);
+    const match = (await restored.repo.matches())[0]!;
+    const result = replayMatch(match.format, 0, match.events);
+    assert.deepEqual(result.points[0]?.observations?.incidents, [['reset'], ['distress']]);
+    assert.deepEqual(result.periods, [{ id: 'a', side: 1, key: 'tired', start: 0, end: null }]);
+    assert.equal((await restored.repo.observationFavourites()).length, 6);
+    assert.throws(() => parseBackup(data.replace('"key":"tired"', '"key":"invalid"')), /observation/);
+  } finally { local.db.close(); restored.db.close(); }
+});

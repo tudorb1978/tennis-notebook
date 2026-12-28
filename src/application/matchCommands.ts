@@ -101,7 +101,8 @@ export function undoMatch(match: MatchRecord, id: string): MatchRecord {
   const last = projection.adjustments.at(-1);
   const undoSwitch = last?.type === 'server-change' && last.id === projection.lastActionId;
   return { ...previous, ...(undoSwitch ? { serverOrderSwitched: !previous.serverOrderSwitched } : {}),
-    events: undoLast(match.format, match.firstServer, match.events, id), draft: emptyDraft() };
+    events: undoLast(match.format, match.firstServer, match.events, id),
+    draft: projection.undoTarget === 'observation' || projection.undoTarget === 'edit-observation' || projection.undoTarget === 'notes' ? match.draft : emptyDraft() };
 }
 
 export function changeDraftObservations(match: MatchRecord, observations: PointObservations): MatchRecord {

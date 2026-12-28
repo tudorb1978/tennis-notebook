@@ -1,3 +1,4 @@
+import { observationTimeline, type ObservationChange, type PeriodEdit, type ObservationPeriod } from './observations.ts';
 import { changeLifecycle, correctCurrentStage, createScore, other } from './scoring.ts';
 import type { CurrentStage, LifecycleAction, MatchFormat, MatchScore, ScoreCorrection, Side } from './scoring.ts';
 import { normaliseRally } from './pointDetails.ts';
@@ -10,6 +11,8 @@ import type { ServerCheck, ServerReason } from './serviceOrder.ts';
 export const adjustmentReasons = ['Different score on court', 'Dispute / referee decision', 'I made a mistake', 'Other'] as const;
 
 export type MatchEvent = { readonly id: string; readonly recordedAt?: string } & (
+  | ObservationChange
+  | PeriodEdit
   | { readonly type: 'point'; readonly input: PointInput }
   | { readonly type: 'edit-point'; readonly targetId: string; readonly input: PointInput;
       readonly inferredServers?: readonly { id: string; server: Side }[] }
@@ -85,6 +88,7 @@ export interface MatchProjection {
   readonly points: readonly RecordedPoint[];
   readonly pointEntries: readonly { id: string; input: PointInput; point: RecordedPoint }[];
   readonly stats: ReturnType<typeof summarisePoints>;
+  readonly periods: readonly ObservationPeriod[];
   readonly adjustments: readonly MatchAdjustment[];
   readonly serverCheck: ServerCheck | null;
   readonly hasScoreCorrections: boolean;
@@ -98,6 +102,7 @@ export function replayMatch(format: MatchFormat, firstServer: Side, events: read
   let score = createScore(format, firstServer);
   const points: RecordedPoint[] = [];
   const pointEntries: { id: string; input: PointInput; point: RecordedPoint }[] = [];
+  const timeline = observationTimeline();
   const adjustments: MatchAdjustment[] = [];
   let serverCheck: ServerCheck | null = null;
   let endedAt: string | null = null;
@@ -169,6 +174,13 @@ export function replayMatch(format: MatchFormat, firstServer: Side, events: read
       score = correctCurrentStage(score, event.correction);
       adjustments.push({ type: event.type, id: event.id, afterPointCount: points.length, before: before!, after: score.current!, reason: event.reason });
       serverCheck = { id: event.id, reason: 'score-adjustment' };
+    } else if (event.type === 'edit-observation') {
+      timeline.edit(event, points.length);
+    } else if (event.type === 'observation') {
+      if (!score.current || (score.status !== 'in-progress' && score.status !== 'suspended')) {
+        throw new Error('Only change ongoing observations during a match.');
+      }
+      timeline.change(event, points.length);
     } else if (event.type === 'server-change') {
       validateServerChange(event);
       if (!score.current || score.status !== 'in-progress') throw new Error('Only switch servers during play.');
@@ -191,7 +203,8 @@ export function replayMatch(format: MatchFormat, firstServer: Side, events: read
     playingMs: timingComplete ? lastChangeMs - startedAtMs - pausedMs : null,
     runningSinceMs: timingComplete && score.status === 'in-progress' ? lastChangeMs : null,
   };
-  return { score, points, pointEntries, stats: summarisePoints(points), adjustments, serverCheck,
+  const periods = timeline.finish(points.length, score.status !== 'in-progress' && score.status !== 'suspended');
+  return { score, periods, points, pointEntries, stats: summarisePoints(points), adjustments, serverCheck,
     hasScoreCorrections: adjustments.some(entry => entry.type === 'correction'),
     canDeleteLastPoint: (livePoints.at(-1)?.index ?? -1) > lastCorrectionIndex, lastActionId: last?.id ?? null, undoTarget, timing };
 }

@@ -52,7 +52,7 @@ export function indexSituations({ points, score, adjustments }: Pick<MatchProjec
     if (actor === 0 && ending === 'double-fault') flags |= fact.doubleFault;
     if (actor === 0 && ending === 'unforced-error') flags |= fact.unforced;
     if (obs?.disputed) flags |= fact.disputed;
-    if (obs?.playerNotes?.[0].includes('frustration')) flags |= fact.frustration;
+    if (obs?.incidents?.[0].includes('frustration')) flags |= fact.frustration;
     if (own.includes('break')) flags |= fact.breakChance;
     if (opp.includes('break')) flags |= fact.breakFaced;
     if (own.includes('set')) flags |= fact.setChance;

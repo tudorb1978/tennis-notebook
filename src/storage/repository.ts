@@ -1,3 +1,4 @@
+import { defaultFavourites, validFavourites, type Incident } from '../domain/observations.ts';
 import { encodeBackup, planBackup } from './backup.ts';
 import type { BackupPartInfo } from './backup.ts';
 import { decodeMatch, readLibrary } from './library.ts';
@@ -92,6 +93,22 @@ export class MatchRepository {
     if (!row) return null;
     try { return decodeMatch(row, 'active'); }
     catch { throw new Error('This match cannot be read. Check Backup and restore in Settings.'); }
+  }
+  async observationFavourites(): Promise<readonly Incident[]> {
+    const row = await this.db.getFirstAsync<{ value: string }>("SELECT value FROM preferences WHERE key = 'quickObservations'");
+    if (row) {
+      try {
+        const keys: unknown = JSON.parse(row.value);
+        if (validFavourites(keys)) return keys;
+      } catch { /* A corrupt display preference should never hide matches. */ }
+    }
+    return defaultFavourites;
+  }
+  setObservationFavourites(keys: readonly Incident[]) {
+    if (!validFavourites(keys)) throw new Error('Choose up to six different observations.');
+    return this.serial(async () => {
+      await this.db.runAsync("INSERT INTO preferences(key,value) VALUES('quickObservations',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", JSON.stringify(keys));
+    });
   }
   async resumeId(): Promise<string | null> { return (await this.db.getFirstAsync<{ value: string | null }>("SELECT value FROM preferences WHERE key = 'resumeMatch'"))?.value ?? null; }
   private async writeResumeId(id: string | null): Promise<void> {

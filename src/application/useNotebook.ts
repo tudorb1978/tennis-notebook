@@ -1,10 +1,11 @@
+import { defaultFavourites, toggleIncident, type Incident, type Ongoing, type PeriodEdit } from '../domain/observations.ts';
 import { activeExtras, questionsForPoint, updateExtras } from '../domain/pointDetails.ts';
 import type { ErrorDirection, RecordingExtras } from '../domain/pointDetails.ts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { previewEdit } from '../domain/history.ts';
 import type { EditImpact, MatchEvent } from '../domain/history.ts';
 import { canChooseServe, decidePoint } from '../domain/pointDecision.ts';
-import { clearReturn, pointWinner } from '../domain/points.ts';
+import { clearReturn, emptyObservations, pointWinner } from '../domain/points.ts';
 import type { PointInput, PointObservations, Stroke } from '../domain/points.ts';
 import { activeProjection, matchSummary } from '../storage/validateHistory.ts';
 import { returnEndingInput, serveEntryStep } from '../domain/serveEntry.ts';
@@ -39,6 +40,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
   const [entrySavedVersion, setEntrySavedVersion] = useState(0);
   const notifyEntrySaved = () => setEntrySavedVersion(version => version + 1);
   const [screen, setScreen] = useState<Screen>('loading');
+  const [favourites, setFavourites] = useState(defaultFavourites);
   const [players, setPlayers] = useState<PlayerProfile[]>([]);
   const [matches, setMatches] = useState<MatchRecord[]>([]);
   const [issues, setIssues] = useState<ReadIssue[]>([]);
@@ -73,7 +75,8 @@ export function useNotebook(dependencies: NotebookDependencies) {
     setError('');
     try {
       const repo = await dependencies.openRepository();
-      const [library, resumeId] = await Promise.all([repo.library(), repo.resumeId()]);
+      const [library, resumeId, keys] = await Promise.all([repo.library(), repo.resumeId(), repo.observationFavourites()]);
+      setFavourites(keys);
       repository.current = repo;
       setPlayers(library.players);
       setMatches(library.matches);
@@ -218,10 +221,10 @@ export function useNotebook(dependencies: NotebookDependencies) {
       return;
     }
     if (screen === 'home') setCurrent(null);
-    setPanel(panel?.kind === 'rename-player' || panel?.kind === 'delete-player' || panel?.kind === 'backup-parts' ? { kind: 'settings' } : null);
+    setPanel(panel?.kind === 'favourites' || panel?.kind === 'rename-player' || panel?.kind === 'delete-player' || panel?.kind === 'backup-parts' ? { kind: 'settings' } : null);
     setError('');
   };
-  const openPanel = (kind: 'finish' | 'recording-mode' | 'correct' | 'settings' | 'match-details'
+  const openPanel = (kind: 'observations' | 'finish' | 'recording-mode' | 'correct' | 'settings' | 'match-details'
     | 'pick-event-for-match' | 'pick-event-for-report') => {
     setError('');
     if (kind === 'settings') setNotice('');
@@ -333,6 +336,28 @@ export function useNotebook(dependencies: NotebookDependencies) {
     setNotice(`${player.name} and their match data were deleted.`);
   });
 
+  const saveFavourites = (keys: readonly Incident[]) => run('Saving…', async () => {
+    await repository.current!.setObservationFavourites(keys);
+    setFavourites(keys);
+    setPanel({ kind: 'settings' });
+  });
+  const markIncident = (side: Side, key: Incident) => {
+    const last = projection?.pointEntries.at(-1);
+    if (!canRecord || !last) return;
+    const observations = toggleIncident(last.input.observations ?? emptyObservations(), side, key);
+    // A note edit keeps the same point ID and never touches the next point's draft.
+    return addEvent({ id: dependencies.createId(), type: 'edit-point', targetId: last.id,
+      input: { ...last.input, observations } });
+  };
+  const changeObservation = (side: Side, key: Ongoing, active: boolean) => {
+    if (!canRecord) return;
+    return addEvent({ id: dependencies.createId(), type: 'observation', side, key, active, recordedAt: dependencies.now() });
+  };
+  const editPeriod = (range: PeriodEdit['range']) => {
+    if (!canRecord || panel?.kind !== 'period') return;
+    return addEvent({ id: dependencies.createId(), type: 'edit-observation', targetId: panel.periodId,
+      range, recordedAt: dependencies.now() }, () => setPanel(null));
+  };
   const openPointPanel = (kind: PointPanel, id: string) => {
     if (!canRecord && kind !== 'point-notes') return;
     setSavedPoint(null);
@@ -428,6 +453,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
     setFilter, setReportPlayerId, setReportEventKey, selectTab, openPanel, setPanel, setGuideOpen, setError, setNotice,
     dismissSavedPoint, home, openMatch, closePanel, handleBack, togglePointServer,
     showSetup, showPlayerReport, saveSetup, startMatch, recheckLibrary, renamePlayer, deletePlayer,
+    favourites, saveFavourites, markIncident, changeObservation, editPeriod,
     openPointPanel, openMatchNotes, saveSelectedPoint, saveWithoutReturn, selectPointDetail, stroke, saveServiceEnding,
     saveDraft, recordReturnEnding, skipServiceDetail, skipToLastShot, revisitService, stepBack, showUndo, undo,
     pauseMatch: () => addLifecycle({ type: 'suspend' }), resumeMatch: () => addLifecycle({ type: 'resume' }),

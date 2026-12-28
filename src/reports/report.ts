@@ -1,8 +1,9 @@
+import { incidents } from '../domain/observations.ts';
 import { errorDirections } from '../domain/pointDetails.ts';
 import { replayMatch } from '../domain/history.ts';
 import type { MatchProjection, MatchTiming } from '../domain/history.ts';
 import type { PlayerStats, RecordedPoint } from '../domain/points.ts';
-import { playerNoteLabels, questionableCallSources, rallyLengthLabels, rallyLengthOf } from '../domain/pointNotes.ts';
+import { questionableCallSources, rallyLengthLabels, rallyLengthOf } from '../domain/pointNotes.ts';
 import { callSourceLabel } from './pointNotes.ts';
 import { other, stagePointLabels } from '../domain/scoring.ts';
 import type { MatchScore, PointStake, Side, StageResult } from '../domain/scoring.ts';
@@ -120,7 +121,7 @@ export function reportCSV(record: MatchRecord): string {
     rows.push([index + 1, record.date, record.group, p.context.stage + 1, p.context.games.join('-'), p.context.points.join('-'), name(p.server), name(p.winner), name(actor), ending, stroke ? strokeNames[stroke] : '', obs?.firstServe, obs?.secondServe, obs?.returnStroke, obs?.returnResult, obs ? !!rally && rally !== 'under-5' && rally !== '5-10' : undefined, obs ? calls.length > 0 : undefined, obs?.disputed, typeof obs?.callBy === 'number' ? name(obs.callBy) : obs?.callBy, obs?.notes,
       rally ? rallyLengthLabels[rally] : '',
       calls.map(source => callSourceLabel(source, names)).join(' | '),
-      ...([0, 1] as const).map(side => obs?.playerNotes?.[side].map(note => playerNoteLabels[note]).join(' | ')),
+      ...([0, 1] as const).map(side => obs?.incidents?.[side].map(note => incidents[note].title).join(' | ')),
       obs?.callIncorrect, stagePointLabels(p.context).join('–'), obs?.errorDirection ? errorDirections[obs.errorDirection] : '',
       p.server === 0 && obs?.firstServe === 'fault' ? errorDirections[obs.firstFaultDirection ?? 'unknown'] : '',
       p.server === 0 && p.ending === 'double-fault' ? errorDirections[obs?.errorDirection ?? 'unknown'] : '',

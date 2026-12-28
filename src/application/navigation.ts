@@ -26,6 +26,9 @@ export type Panel =
   | { kind: 'open-paused-match'; match: MatchRecord }
   | { kind: 'open-unstarted-match' | 'start-match'; match: UnstartedMatchRecord }
   | { kind: 'settings' }
+  | { kind: 'observations' }
+  | { kind: 'period'; periodId: string }
+  | { kind: 'favourites' }
   | { kind: 'rename-player' | 'delete-player'; player: PlayerProfile }
   | { kind: PointPanel; id: string }
   | { kind: 'import'; text: string; preview: ImportPreview }

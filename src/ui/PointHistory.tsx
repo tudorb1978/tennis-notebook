@@ -1,3 +1,4 @@
+import { PeriodHistory } from './PlayerObservations.tsx';
 import { View } from 'react-native';
 import { other } from '../domain/scoring.ts';
 import { serverReasons } from '../domain/serviceOrder.ts';
@@ -21,17 +22,19 @@ export function PointActions({ state, id, observations }: {
   </Row>;
 }
 
-export function PointHistory({ state }: { state: PointControls & Pick<NotebookController, 'projection' | 'record'> }) {
+export function PointHistory({ state }: { state: PointControls & Pick<NotebookController, 'projection' | 'record' | 'setPanel'> }) {
   const c = useTheme();
   const { projection, record } = state;
   if (!projection || !record) return null;
   const names = [record.players[0].name, record.players[1].name] as const;
-  const actions = record.events.filter(event => event.type !== 'point');
+  const actions = record.events.filter(event => event.type !== 'point' && event.type !== 'observation' && event.type !== 'edit-observation');
   return <Stack>
     <View style={{ gap: 2 }}>
       <Heading>Point history</Heading>
       <T small muted>{projection.points.length} {projection.points.length === 1 ? 'point' : 'points'} recorded · Newest first</T>
     </View>
+    <PeriodHistory periods={projection.periods} count={projection.points.length} names={names}
+      onEdit={state.canRecord && !state.busy ? periodId => state.setPanel({ kind: 'period', periodId }) : undefined} />
     {projection.hasScoreCorrections && <Notice>The score was adjusted. Statistics use recorded points only.</Notice>}
     {[...projection.pointEntries].reverse().map(({ id, point }, index) => {
       const entry = pointEntry(point, projection.points.length - index, names);
