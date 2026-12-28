@@ -16,14 +16,6 @@ interface Navigation {
 }
 const icons = { strength: 'award', focus: 'record', pattern: 'chart', improving: 'bolt' } as const;
 
-function Question({ card }: { card: Insight }) {
-  const c = useTheme();
-  return <View style={{ backgroundColor: c.bg, borderRadius: 10, padding: 10, gap: 3 }}>
-    <Eyebrow style={{ color: c.accent }}>Ask the coach</Eyebrow>
-    <T small>{card.question}</T>
-  </View>;
-}
-
 function Finding({ card, onPress }: { card: Insight; onPress: () => void }) {
   const c = useTheme();
   const { recent, comparison, trend } = card;
@@ -33,7 +25,6 @@ function Finding({ card, onPress }: { card: Insight; onPress: () => void }) {
       <Eyebrow style={{ color: c.accent }}>{card.area}</Eyebrow>
       <T bold style={{ fontSize: 18, lineHeight: 23 }}>{card.title}</T>
       <T>{card.observation}</T>
-      <Question card={card} />
       <Row style={{ justifyContent: 'space-between' }}>
         <T small muted>{count} {trend ? 'recent ' : ''}matches</T>
         <Row style={{ gap: 4, flexWrap: 'nowrap' }}>
@@ -87,7 +78,6 @@ function Evidence({ card, selection, onChange, onOpen, busy }: Navigation & { ca
             <Divider />
             <T small bold>Recording coverage · {card.coverageLabel}</T>
             <T small muted>{trend ? 'Recent · ' : ''}{coverage(recent)}{trend && comparison ? `\nPrevious · ${coverage(comparison)}` : ''}</T>
-            <Question card={card} />
           </Card>
           <Card style={{ gap: 8, padding: 12 }}>
             <T bold>Contributing matches · {rows.length}</T>
@@ -172,7 +162,7 @@ export function PlayerInsights({ players, matches, playerId, onPlayer, ...nav }:
         <T small style={{ color: c.courtInk }}>Each rate needs at least {limits.sample} observations and {limits.coverage}% recording coverage. At least {limits.matches} matches and {limits.support}% of contributing matches must support the finding.</T>
         <T small style={{ color: c.courtInk }}>We check that removing any one match leaves a pattern. Period comparisons use the preceding matches or weeks with similar coverage. Opponents and playing conditions can vary.</T>
         <T small style={{ color: c.courtInk }}>Tap the player above to focus on serving, shots and errors, or rally length. Each topic can show up to {limits.cards} findings.</T>
-        <T small style={{ color: c.courtSub }}>These rules help pick questions to discuss with a coach. They aren’t targets for your player.</T>
+        <T small style={{ color: c.courtSub }}>These thresholds determine which patterns appear. They aren’t targets for your player.</T>
       </View>}
     </Card>
     {!cards.length && <Card>

@@ -55,7 +55,7 @@ test('Insights pool actual first and second serve results from the player’s pe
     assert.equal(card.recent.matches.length, 10);
   }
   assert.equal(cards.find(c => c.id === 'returnsIn')?.recent.count, 80);
-  assert.equal(cards.every(c => c.question.endsWith('?')), true);
+  assert.ok(cards.every(c => !('question' in c)));
   assert.ok(cards.length <= limits.cards);
   assert.equal(insights(ten('full'), '5m').some(c => c.id === 'serve-gap'), false);
 });

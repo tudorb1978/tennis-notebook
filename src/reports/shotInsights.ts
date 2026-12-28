@@ -7,9 +7,9 @@ import { rateLabel, type TrendPeriod } from './trends.ts';
 
 const shots = ['forehand', 'backhand', 'volley', 'overhead'] as const;
 const outcomes = [
-  ['winners', 'Winners', 'Which patterns set up the chance to finish with this shot?'],
-  ['unforcedErrors', 'Unforced errors', 'Which targets would give this shot more margin?'],
-  ['forcedErrors', 'Forced errors', 'Which situations put this shot under pressure, and what could we practise?'],
+  ['winners', 'Winners'],
+  ['unforcedErrors', 'Unforced errors'],
+  ['forcedErrors', 'Forced errors'],
 ] as const;
 const strokeCoverage: Coverage = ({ stats: { coverage } }) => ({ count: coverage.strokes, total: coverage.points });
 
@@ -44,8 +44,6 @@ function directionInsights(period: TrendPeriod) {
         id: `direction-${shot}-${direction}`, area: 'Error direction', group: 'focus', recent,
         title: `${shot === 'all' ? 'Shots' : strokeNames[shot] + 's'} ${direction === 'net' ? 'in the net' : 'going ' + direction}`,
         observation: `${recent.count} of ${recent.total} ${subject} unforced errors with a known direction went ${where} (${rateLabel(recent.rate)}).`,
-        question: shot === 'all' ? `Which shots tend to go ${where}, and what could we practise?`
-          : `When the ${shot} goes ${where}, which targets could give it more margin?`,
         coverageLabel: 'Error direction',
         explanation: 'Only this player’s unforced errors with a recorded stroke and direction count. Serve faults are separate. We highlight a direction at 60% or more.',
       });
@@ -59,7 +57,7 @@ export function shotInsights(period: TrendPeriod, prior: TrendPeriod | null) {
   const coverage = evidence(period, { read: strokeCoverage }, strokeCoverage, 'Stroke');
   if (!sufficient(coverage)) return cards;
 
-  for (const [key, outcome, question] of outcomes) {
+  for (const [key, outcome] of outcomes) {
     const label = outcome.toLowerCase();
     // Check stroke identification for this outcome as well as for the
     // match overall. Unknown errors may be concentrated on just one side.
@@ -82,7 +80,7 @@ export function shotInsights(period: TrendPeriod, prior: TrendPeriod | null) {
       const recent = evidence(period, { read }, identified, strokeNames[shot]);
       if (sufficient(recent) && recent.rate >= 45 && recurring(recent, r => r >= 35)) cards.push({
         id: `shot-${key}-${shot}`, area: 'Shot making', group: key === 'winners' ? 'strength' : key === 'unforcedErrors' ? 'focus' : 'pattern',
-        title: `${strokeNames[shot]} ${label}`, recent, question, coverageLabel: 'Known stroke',
+        title: `${strokeNames[shot]} ${label}`, recent, coverageLabel: 'Known stroke',
         observation: `The ${shot} accounted for ${recent.count} of ${recent.total} ${label} with a known non-serve stroke (${rateLabel(recent.rate)}).`,
         explanation: `We highlight a stroke at 45% or more of this player’s ${label}. Only the last shot is recorded, so we can’t tell how often each stroke was attempted.`,
       });
@@ -104,7 +102,6 @@ export function shotInsights(period: TrendPeriod, prior: TrendPeriod | null) {
       title: `Non-serve ${label}`, recent, comparison: before, trend: true, coverageLabel: 'Final stroke',
       observation: `Among points with a known final stroke, the share ending in this player’s non-serve ${label} ${up ? 'rose' : 'fell'} from ${rateLabel(before.rate)} to ${rateLabel(recent.rate)}.`,
       explanation: 'We count non-serve endings of this type as a share of all points with a known final stroke. We highlight changes of at least five percentage points.',
-      question: `Which patterns of play might explain the change in ${label}?`,
     });
   }
   return cards;
@@ -142,7 +139,6 @@ export function rallyInsights(period: TrendPeriod, prior: TrendPeriod | null) {
       id: 'rally-gap', area: 'Rally length', group: 'pattern', title: `Higher win rate in ${better} rallies`,
       recent: short, comparison: long, coverageLabel: 'Rally length',
       observation: `Won ${rateLabel(short.rate)} of rallies lasting 3–4 shots and ${rateLabel(long.rate)} of rallies lasting 11 shots or more.`,
-      question: 'What changes in the way points are played when a rally gets longer?',
       explanation: `The gap was ${Math.abs(short.rate - long.rate).toFixed(1)} percentage points. We highlight gaps of 12 points or more. ${rallyNote}`,
     });
   }
@@ -155,8 +151,6 @@ export function rallyInsights(period: TrendPeriod, prior: TrendPeriod | null) {
     const strong = recent.rate >= 60;
     const base = {
       id: `rally-${id}`, area: 'Rally length', title: `Rallies of ${label}`, recent, coverageLabel: 'Rally length',
-      question: id === 'short' ? 'Which patterns could we practise for the first few shots after the serve?'
-        : 'How does the player decide when to stay patient and when to attack?',
     } as const;
     if (change) {
       const up = recent.rate > before.rate;

@@ -27,7 +27,6 @@ export interface Insight {
   title: string;
   coverageLabel: string;
   observation: string;
-  question: string;
   explanation: string;
   recent: Measured;
   comparison?: Measured;
@@ -43,16 +42,16 @@ const returns: Coverage = ({ stats: { players: [p, o] } }) =>
   ({ count: p.returnsObserved, total: o.servicePoints - o.aces - o.doubleFaults });
 
 const measures = [
-  ['firstIn', 'First serves in', 'Serving', ownNumber, 'Which first-serve targets feel most repeatable in matches?'],
-  ['doubleFaults', 'Double faults', 'Serving', serviceOutcomes, 'What routine could we practise before a second serve?'],
-  ['ownFirst', 'Points won on first serve', 'Serving', ownNumber, 'Which first serves set up the next shot well?'],
-  ['ownSecond', 'Points won on second serve', 'Serving', ownNumber, 'How could we practise the first rally shot after a second serve?'],
-  ['returnsIn', 'Returns in play', 'Returning', returns, 'Which return targets give the best chance of starting a rally?'],
-  ['returnWinners', 'Return winners', 'Returning', returns, 'When does going for a winner on the return make sense?'],
-  ['facingFirst', 'Points won against first serves', 'Returning', oppNumber, 'Which return targets could help start the rally against a first serve?'],
-  ['facingSecond', 'Points won against second serves', 'Returning', oppNumber, 'What clues could help us choose which second serves to attack?'],
-  ['serving', 'Points won on serve', 'Serving', allService, 'Which serve and first-shot combinations should we keep practising?'],
-  ['returning', 'Points won on return', 'Returning', allReturn, 'Which return patterns could we try in practice?'],
+  ['firstIn', 'First serves in', 'Serving', ownNumber],
+  ['doubleFaults', 'Double faults', 'Serving', serviceOutcomes],
+  ['ownFirst', 'Points won on first serve', 'Serving', ownNumber],
+  ['ownSecond', 'Points won on second serve', 'Serving', ownNumber],
+  ['returnsIn', 'Returns in play', 'Returning', returns],
+  ['returnWinners', 'Return winners', 'Returning', returns],
+  ['facingFirst', 'Points won against first serves', 'Returning', oppNumber],
+  ['facingSecond', 'Points won against second serves', 'Returning', oppNumber],
+  ['serving', 'Points won on serve', 'Serving', allService],
+  ['returning', 'Points won on return', 'Returning', allReturn],
 ] as const;
 const serveNote = 'Only points with a known serve number count. Double faults count as second-serve points.';
 const returnNote = 'Return attempts exclude aces and double faults. Only recorded returns count.';
@@ -102,14 +101,12 @@ function serveInsights(recent: TrendPeriod, previous: TrendPeriod | null) {
       observation: serving
         ? `Won ${rateLabel(first.rate)} of points on first serve and ${rateLabel(second.rate)} on second serve.`
         : `Won ${rateLabel(first.rate)} of points against first serves and ${rateLabel(second.rate)} against second serves.`,
-      question: serving ? 'What changes about the first rally shot after a first or second serve?'
-        : 'How does the return plan change between first and second serves?',
       explanation: `The gap was ${Math.abs(first.rate - second.rate).toFixed(1)} percentage points. We highlight gaps of 12 points or more. ${serveNote}`,
       recent: first, comparison: second,
     });
   }
 
-  for (const [id, title, area, coverage, question] of measures) {
+  for (const [id, title, area, coverage] of measures) {
     const metric = findMetric(id).item;
     const now = evidence(recent, metric, coverage, 'Recent');
     if (!sufficient(now)) continue;
@@ -123,7 +120,7 @@ function serveInsights(recent: TrendPeriod, previous: TrendPeriod | null) {
       const up = now.rate > before.rate;
       const improving = up !== isDouble;
       cards.push({
-        id, title, area, question, coverageLabel, trend: true, recent: now, comparison: before,
+        id, title, area, coverageLabel, trend: true, recent: now, comparison: before,
         group: id === 'returnWinners' ? 'pattern' : improving ? 'improving' : 'focus',
         observation: `${title} ${up ? 'rose' : 'fell'} from ${rateLabel(before.rate)} to ${rateLabel(now.rate)}.`,
         explanation: `${metric.description} A change of at least ${threshold} percentage points is needed for this comparison.`,
@@ -135,20 +132,20 @@ function serveInsights(recent: TrendPeriod, previous: TrendPeriod | null) {
       const strong = now.rate >= 60;
       if ((strong || now.rate <= 40) && recurring(now, r => strong ? r > 50 : r < 50)) {
         cards.push({
-          id, title, area, question, coverageLabel, recent: now, group: strong ? 'strength' : 'focus',
+          id, title, area, coverageLabel, recent: now, group: strong ? 'strength' : 'focus',
           observation: `Won ${now.count} of ${now.total} points ${id === 'serving' ? 'on serve' : 'on return'} (${rateLabel(now.rate)}).`,
           explanation: 'All recorded points in this role count, including aces and double faults. This highlights a share of 60% or more, or 40% or less.',
         });
       }
     } else if (isDouble && now.rate >= 10 && recurring(now, r => r >= 8)) {
       cards.push({
-        id, title, area, question, coverageLabel, recent: now, group: 'focus',
+        id, title, area, coverageLabel, recent: now, group: 'focus',
         observation: `${now.count} of ${now.total} known service outcomes were double faults (${rateLabel(now.rate)}).`,
         explanation: 'Shown when at least one in ten recorded service outcomes was a double fault.',
       });
     } else if (id === 'returnsIn' && now.rate <= 75 && recurring(now, r => r <= 80)) {
       cards.push({
-        id, area, question, coverageLabel, recent: now, group: 'focus', title: 'Returns in play',
+        id, area, coverageLabel, recent: now, group: 'focus', title: 'Returns in play',
         observation: `Put ${now.count} of ${now.total} recorded returns in play (${rateLabel(now.rate)}). The other ${now.total - now.count} were missed.`,
         explanation: `${returnNote} Shown when at least one in four returns was missed.`,
       });
@@ -180,7 +177,6 @@ function faultPatterns(period: TrendPeriod) {
       cards.push({
         id: metric.id, title, coverageLabel: 'Fault direction', area: 'Serving', group: 'focus', recent: sample,
         observation: `${sample.count} of ${sample.total} ${order}-serve faults with a recorded direction went ${label} (${rateLabel(sample.rate)}).`,
-        question: `When the ${order} serve misses ${label}, what target could we try in practice?`,
         explanation: 'Shown when at least 60% of known fault directions are the same. Faults without a direction are excluded.',
       });
     }
