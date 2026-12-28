@@ -64,6 +64,35 @@ export function formattedRates(players: readonly PlayerStats[], missing: string)
   }));
 }
 
+// Counters belong to the actual server. All report rows use our player's perspective.
+export function servePointResults(players: readonly [PlayerStats, PlayerStats]) {
+  const [own, opponent] = players;
+  return {
+    ownFirst: { label: 'Own 1st serve', won: own.firstServePointsWon, lost: own.firstServePointsLost },
+    ownSecond: { label: 'Own 2nd serve', won: own.secondServePointsWon, lost: own.secondServePointsLost },
+    facingFirst: { label: 'Opp. 1st serve', won: opponent.firstServePointsLost, lost: opponent.firstServePointsWon },
+    facingSecond: { label: 'Opp. 2nd serve', won: opponent.secondServePointsLost, lost: opponent.secondServePointsWon },
+  };
+}
+
+export function servePointTable(name: string, players: readonly [PlayerStats, PlayerStats]) {
+  const results = Object.values(servePointResults(players));
+  const known = results.reduce((sum, row) => sum + row.won + row.lost, 0);
+  if (!known) return null;
+  const total = players[0].pointsWon + players[1].pointsWon;
+  return {
+    title: `Points by serve · ${name}`,
+    detail: `Serve number known for ${known} of ${total} points. Double faults count as second serves.`,
+    columns: ['Won', 'Lost'] as const,
+    rows: results.map(({ label, won, lost }) => {
+      const attempts = won + lost;
+      const win = attempts ? Math.round(1000 * won / attempts) : 0;
+      const cell = (count: number, tenths: number) => attempts ? `${tenths / 10}% (${count}/${attempts})` : '—';
+      return { label, values: [cell(won, win), cell(lost, 1000 - win)] };
+    }),
+  };
+}
+
 export function strokeValues(counts: StrokeCounts) {
   return strokeMetrics.map(({ key }) => counts[key]);
 }

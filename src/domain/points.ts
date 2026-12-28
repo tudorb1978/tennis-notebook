@@ -153,6 +153,10 @@ export interface PlayerStats {
   firstServesIn: number;
   secondServesObserved: number;
   secondServesIn: number;
+  firstServePointsWon: number;
+  firstServePointsLost: number;
+  secondServePointsWon: number;
+  secondServePointsLost: number;
   returnsObserved: number;
   returnsIn: number;
   byStroke: Record<Stroke, StrokeCounts>;
@@ -167,6 +171,7 @@ export function summarisePoints(points: readonly RecordedPoint[]): {
   function empty(): PlayerStats {
     const pressurePoint = (): PressurePointCounts => ({ chances: { won: 0, lost: 0 }, faced: { won: 0, lost: 0 } });
     return { pointsWon: 0, serveOutcomesObserved: 0, aces: 0, doubleFaults: 0, returnWinners: 0, firstServesObserved: 0, firstServesIn: 0,
+      firstServePointsWon: 0, firstServePointsLost: 0, secondServePointsWon: 0, secondServePointsLost: 0,
       secondServesObserved: 0, secondServesIn: 0, returnsObserved: 0, returnsIn: 0,
       pressurePoints: { break: pressurePoint(), set: pressurePoint(), match: pressurePoint() },
       byStroke: Object.fromEntries(strokes.map(stroke => [stroke, { winners: 0, unforcedErrors: 0, forcedErrors: 0 }])) as Record<Stroke, StrokeCounts> };
@@ -191,6 +196,11 @@ export function summarisePoints(points: readonly RecordedPoint[]): {
       || obs.firstServe === 'in' || obs.secondServe !== 'unknown'))) serve.serveOutcomesObserved++;
     if (obs?.firstServe && obs.firstServe !== 'unknown') { serve.firstServesObserved++; if (obs.firstServe === 'in') serve.firstServesIn++; }
     if (obs?.secondServe && obs.secondServe !== 'unknown') { serve.secondServesObserved++; if (obs.secondServe === 'in') serve.secondServesIn++; }
+    // On a completed point a first fault identifies a second-serve point
+    // even if its placement was missed. A bare ace gives no serve number.
+    const serverWon = point.winner === point.server;
+    if (obs?.firstServe === 'in') serve[serverWon ? 'firstServePointsWon' : 'firstServePointsLost']++;
+    else if (obs?.firstServe === 'fault') serve[serverWon ? 'secondServePointsWon' : 'secondServePointsLost']++;
     if (obs && obs.returnResult !== 'unknown') {
       receiver.returnsObserved++;
       if (obs.returnResult === 'in' || obs.returnResult === 'winner') receiver.returnsIn++;

@@ -1,6 +1,6 @@
 import type { PointDetailStats } from '../domain/pointDetails.ts';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { pointDetailTables, coverageLabel, countRows, formattedRates, strokeMetrics, strokeRows } from '../reports/metrics.ts';
+import { pointDetailTables, coverageLabel, countRows, formattedRates, servePointTable, strokeMetrics, strokeRows } from '../reports/metrics.ts';
 import type { PlayerStats, summarisePoints } from '../domain/points.ts';
 import { pressurePointExplanation, pressurePointRows } from '../reports/report.ts';
 import { SectionTitle } from './ScreenTitle.tsx';
@@ -145,6 +145,7 @@ export function MatchReportStats({ names, stats, title, pressureLink, showPressu
   const stacked = useStackedStats();
   const ownShare = coverage.points ? Math.round(players[0].pointsWon / coverage.points * 100) : 0;
   const rows = [...countRows(players), ...formattedRates(players, '—')];
+  const serves = servePointTable(names[0], players);
   const pressure = showPressure ? pressurePointRows(players) : [];
 
   return <Card style={{ gap: 14, padding: 12 }}>
@@ -166,6 +167,11 @@ export function MatchReportStats({ names, stats, title, pressureLink, showPressu
     </View>}
     <SideBySideTable names={names} rows={rows} label="Metric" />
     {coverage.points > 0 && <T small muted>{coverageLabel(stats)}</T>}
+    {serves && <View style={styles.section}>
+      <T bold>{serves.title}</T>
+      <SideBySideTable names={serves.columns} rows={serves.rows} label="Serve" />
+      <T small muted>{serves.detail}</T>
+    </View>}
     <PointDetailTables name={names[0]} details={stats.details} section="serve" />
     {coverage.endings > 0 && <View style={styles.section}>
       <T bold>Shot breakdown</T>

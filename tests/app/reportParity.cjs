@@ -89,6 +89,8 @@ function fixture() {
     await expect(page.getByLabel('Jamie, Return winners: 1', { exact: true })).toBeVisible();
     await expect(page.getByLabel('Alex, First serves in: 58% (23/40)', { exact: true })).toBeVisible();
     await expect(page.getByLabel('Jamie, First serves in: not recorded', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('Won, Own 1st serve: 52.2% (12/23)', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('Lost, Own 2nd serve: 52.9% (9/17)', { exact: true })).toBeVisible();
     await expect(page.getByTestId('shot-serve-0-winners')).toHaveText('1');
     await expect(page.getByTestId('shot-serve-0-unforcedErrors')).toHaveText('1');
     await expect(page.getByLabel('Normal (5–10), Win %: 50%', { exact: true })).toBeVisible();
@@ -240,7 +242,11 @@ function fixture() {
     assert.match(eventReport, /Total 19 3 0 17 0 1/);
     assert.doesNotMatch(eventReport, /Worked on consistency|Aim <deep>/);
     assert.match(eventReport, /58% *\(23\/40\)/);
+    assert.equal(combined.match(/Points by serve/g)?.length, 2);
+    assert.doesNotMatch(detailed, /Points by serve/);
     for (const text of [summary, sets, combined, eventReport]) {
+      assert.match(text, /Own 1st serve 52\.2% \(12\/23\) 47\.8% \(11\/23\)/);
+      assert.match(text, /Own 2nd serve 47\.1% \(8\/17\) 52\.9% \(9\/17\)/);
       assert.match(text, /First 16 1 0 0 17 First % 94.1% 5.9% 0% 0% Second 0 0 1 0 1/);
       assert.match(text, /Normal \(5-10\) 1 1 50% 2 5%/);
       assert.match(text, /Serve & return \(1-2\)\* 2 2 50% 4 10% Short \(3-4\) 0 0/);

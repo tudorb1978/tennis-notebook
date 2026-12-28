@@ -2,7 +2,7 @@ import type { PointDetailStats } from '../domain/pointDetails.ts';
 import { PDFDocument, rgb } from 'pdf-lib';
 import type { PDFPage } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
-import { pointDetailTables, coverageLabel, countRows, formattedRates, strokeMetrics, strokeRows, strokeValues } from './metrics.ts';
+import { pointDetailTables, coverageLabel, countRows, formattedRates, servePointTable, strokeMetrics, strokeRows, strokeValues } from './metrics.ts';
 import type { PlayerStats, summarisePoints } from '../domain/points.ts';
 import { pointNoteSummary } from './pointNotes.ts';
 import { availableMatchPDFs, type MatchPDFVariant } from './matchPDFOptions.ts';
@@ -30,7 +30,7 @@ interface ReportWriter {
   group: (blocks: readonly TextBlock[]) => void;
   summary: (lead: string | readonly ResultPart[], details: readonly string[]) => void;
   eventResults: (results: PlayerPerformanceReport['results']) => void;
-  statsTable: (title: string, names: readonly [string, string], stats: readonly [PlayerStats, PlayerStats]) => void;
+  statsTable: (title: string, names: readonly [string, string], stats: ReturnType<typeof summarisePoints>, stage?: string) => void;
   strokeTable: (names: readonly [string, string], stats: readonly [PlayerStats, PlayerStats], title?: string) => void;
   pointDetails: (name: string, stats: PointDetailStats, section?: 'serve' | 'other', stage?: string) => void;
   pressurePoints: (names: readonly string[], stats: readonly PlayerStats[]) => void;
@@ -237,13 +237,15 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
     }
     y -= 13;
   }
-  function comparisonTable(heading: string, firstColumn: string, names: readonly [string, string], rows: readonly (readonly (string | number)[])[]) {
+  function comparisonTable(heading: string, firstColumn: string, names: readonly [string, string], rows: readonly (readonly (string | number)[])[], detail?: string) {
+    const caption = detail ? layout([detail, 'caption', 5]) : null;
     const title = layout([heading, 'heading', 5]);
     const widths = [150, (contentWidth - 150) / 2, (contentWidth - 150) / 2];
     const table = [tableRow([firstColumn, ...names], widths, 'header'),
       ...rows.map((row, index) => tableRow(row, widths, index % 2 ? 'stripe' : 'plain'))];
-    ensure(title.height + table.reduce((sum, row) => sum + row.height, 0));
+    ensure(title.height + (caption?.height ?? 0) + table.reduce((sum, row) => sum + row.height, 0));
     draw(title);
+    if (caption) draw(caption);
     const playerColumns = [null, 0, 1];
     table.forEach(row => drawTableRow(row, playerColumns));
     y -= 13;
@@ -279,9 +281,16 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
     }
     y -= 13;
   }
-  function statsTable(title: string, names: readonly [string, string], stats: readonly [PlayerStats, PlayerStats]) {
+  function statsTable(title: string, names: readonly [string, string], summary: ReturnType<typeof summarisePoints>, stage?: string) {
+    const { players: stats } = summary;
     const rows = [...countRows(stats, 'Not recorded'), ...formattedRates(stats, 'Not recorded')];
     comparisonTable(title, 'Metric', names, rows.map(row => [row.label, ...row.values]));
+    if (summary.coverage.points) group([[coverageLabel(summary), 'caption', 8]]);
+    const serves = servePointTable(names[0], stats);
+    if (serves) {
+      comparisonTable(stage ? `${serves.title} · ${stage}` : serves.title, 'Serve', serves.columns,
+        serves.rows.map(row => [row.label, ...row.values]), serves.detail);
+    }
   }
   function strokeTable(names: readonly [string, string], stats: readonly [PlayerStats, PlayerStats], title = 'Shot breakdown') {
     const rows = strokeRows(stats).map(row => [row.label, ...row.values.flatMap(strokeValues)]);
@@ -443,8 +452,7 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
 
 function overviewStats(writer: ReportWriter, title: string, names: readonly [string, string], stats: ReturnType<typeof summarisePoints>) {
   const { group, statsTable, strokeTable, pointDetails, pressurePoints } = writer;
-  statsTable(title, names, stats.players);
-  if (stats.coverage.points) group([[coverageLabel(stats), 'caption', 8]]);
+  statsTable(title, names, stats);
   pointDetails(names[0], stats.details, 'serve');
   if (stats.coverage.endings > 0) strokeTable(names, stats.players);
   if (stats.coverage.endings) group([['Aces count as serve winners. Double faults count as unforced serve errors.', 'caption', 8]]);
@@ -494,8 +502,7 @@ export async function createMatchPDF(record: MatchRecord, assets: ReportAssets, 
       ]);
       if (showSetStats && stage.points.length) {
         const heading = [`${stage.title} stats`, stage.score + stage.setTieBreak, status].filter(Boolean).join(' · ');
-        statsTable(heading, names, stage.stats.players);
-        group([[coverageLabel(stage.stats), 'caption', 8]]);
+        statsTable(heading, names, stage.stats, stage.title);
         pointDetails(names[0], stage.stats.details, 'serve', stage.title);
         if (stage.stats.coverage.endings > 0) {
           strokeTable(names, stage.stats.players, `${stage.title} shot breakdown`);
