@@ -76,6 +76,10 @@ All recording modes leave observations optional. A blank point means no observat
 
 **Report → Behaviour** appears once a point has a recorded incident or an ongoing observation. Select the whole match, a set or the deciding tie-break. Each incident counts once for the player it belongs to. A point may have several incidents. A zero means none were recorded for that player.
 
+**Explore behaviour timeline** lines up one player’s observations with the last five recorded points on the momentum chart. Choose a player and tap a bar to inspect a point. Dots mark individual incidents. A dot can represent several incidents of the same colour. Each horizontal band shows how long an observation lasted. Gaps mean no observation was recorded. The chart describes what happened together and cannot establish why a point was won or lost.
+
+Tap a dot or band to find the nearest observation on that row. Use single arrows to move one point at a time or double arrows to jump between incidents and the starts of periods. Switch players to compare the same point. Zoom into a set to spread out crowded dots. The detail card keeps the full period range, including any points in another set.
+
 Each uninterrupted period counts once for the match. A period covering points 48–54 with a set ending at point 49 covers two points in the first set and five in the next. Each set shows one period. **Show point ranges** uses the original match point numbers. Different behaviours can overlap, so their point counts can add up to more than the number of points played.
 
 ### Point examples

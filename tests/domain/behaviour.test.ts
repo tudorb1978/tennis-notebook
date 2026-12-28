@@ -4,6 +4,9 @@ import { replayMatch, type MatchEvent } from '../../src/domain/history.ts';
 import { emptyObservations } from '../../src/domain/points.ts';
 import { presets } from '../../src/domain/presets.ts';
 import { behaviourSummary } from '../../src/reports/behaviour.ts';
+import { behaviourTimeline, observationsAt, nearestBandPoint } from '../../src/reports/behaviourTimeline.ts';
+import { buildMomentumChart } from '../../src/reports/momentumChart.ts';
+import { buildPointByPoint } from '../../src/reports/pointByPoint.ts';
 
 const format = presets['fast4-match-tiebreak'];
 const point = (i: number): MatchEvent => ({
@@ -51,4 +54,37 @@ test('Unmarked points and periods waiting for their first point contribute no ob
     assert.deepEqual(result.ranges, []);
     assert.deepEqual(result.players.flatMap(p => p.rows), []);
   }
+});
+
+test('Timeline keeps momentum and full ranges across sets and groups simultaneous tags into one stop', () => {
+  const projection = replayMatch(format, 0, [
+    ...Array.from({ length: 14 }, (_, i) => point(i + 1)),
+    period('a', 0, true), point(15),
+    { id: 'b', type: 'observation', side: 0, key: 'tired', active: true },
+    point(16), point(17), period('c', 0, false), point(18),
+  ]);
+  const momentum = buildMomentumChart(buildPointByPoint(projection, ['Stefan', 'Harry']));
+  const match = behaviourTimeline(projection, momentum, null, 0);
+  assert.deepEqual(match.sections, [{ stage: 0, offset: 0 }, { stage: 1, offset: 16 }]);
+  assert.deepEqual(match.stops.map(e => e.point.number), [15, 16]);
+  assert.deepEqual(match.markers[0]?.tones, ['positive']);
+  assert.deepEqual(observationsAt(match, 16).keys, ['reset', 'great-effort']);
+  assert.deepEqual(observationsAt(match, 16).periods.map(p => p.key), ['frustration', 'tired']);
+  assert.deepEqual(observationsAt(match, 14), { keys: [], periods: [] });
+  const other = behaviourTimeline(projection, momentum, null, 1);
+  assert.deepEqual(observationsAt(other, 16), { keys: ['frustration'], periods: [] });
+  assert.deepEqual(other.markers[0]?.tones, ['negative']);
+  const zoom = behaviourTimeline(projection, momentum, 1, 0);
+  assert.equal(zoom.data[0]?.balance, 3);
+  assert.deepEqual(zoom.stops.map(e => e.point.number), [17]);
+  assert.deepEqual(zoom.tracks.flatMap(t => t.bands.map(b => [b.from, b.to])), [[17, 17], [17, 18]]);
+  assert.deepEqual(observationsAt(zoom, 17).periods.map(p => [p.start, p.end]), [[14, 17], [15, null]]);
+  assert.deepEqual(observationsAt(zoom, 18).periods.map(p => p.key), ['tired']);
+  assert.equal(behaviourTimeline(projection, momentum, 1, 1).stops.length, 0);
+  assert.equal(behaviourTimeline(projection, momentum, 2, 0).data.length, 0);
+});
+
+test('Tapping a band picks the actual point inside it or snaps to the closest endpoint in gaps', () => {
+  const bands = [{ from: 3, to: 6 }, { from: 11, to: 15 }];
+  assert.deepEqual([1, 5, 8, 9, 11, 18].map(n => nearestBandPoint(bands, n)), [3, 5, 6, 11, 11, 15]);
 });

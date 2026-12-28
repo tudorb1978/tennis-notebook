@@ -15,7 +15,7 @@ export interface PointNoteDetail {
   tone: 'rally' | 'positive' | 'negative' | 'neutral';
 }
 
-export function pointNoteDetails(observations: PointObservations | undefined, names: readonly [string, string]): PointNoteDetail[] {
+export function pointContextDetails(observations: PointObservations | undefined, names: readonly [string, string]): PointNoteDetail[] {
   if (!observations) return [];
   const labels: PointNoteDetail[] = [];
   const rally = rallyLengthOf(observations);
@@ -32,6 +32,12 @@ export function pointNoteDetails(observations: PointObservations | undefined, na
     const callMaker = source === null || source === 'unknown' ? '' : ` · Call by ${callSourceLabel(source, names)}`;
     labels.push({ measurement: false, text: `Call was ${callOutcomes.join(' and ')}${callMaker}`, tone: 'neutral' });
   }
+  return labels;
+}
+
+export function pointNoteDetails(observations: PointObservations | undefined, names: readonly [string, string]): PointNoteDetail[] {
+  const labels = pointContextDetails(observations, names);
+  if (!observations) return labels;
   for (const side of [0, 1] as const) {
     for (const note of observations.incidents?.[side] ?? []) {
       const tone = incidents[note].tone;

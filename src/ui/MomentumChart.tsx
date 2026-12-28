@@ -15,7 +15,7 @@ const filters = [
   { value: 'all', label: 'All points' }, { value: 'pressure', label: 'Pressure' }, { value: 'notable', label: 'Notes' },
 ] as const;
 
-function Legend({ names }: { names: Names }) {
+export function MomentumLegend({ names }: { names: Names }) {
   return <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
     {names.map((name, i) => <T key={i} small bold style={{ flexShrink: 1, color: colors[i] }}>
       {i ? '▼' : '▲'} {name}
@@ -25,7 +25,7 @@ function Legend({ names }: { names: Names }) {
 
 // Keep the bars mounted when the cursor moves. A single tap target covers
 // the plot, even when the individual bars are only a couple of pixels wide.
-const Bars = memo(function Bars({ data, stops, height }: {
+export const MomentumBars = memo(function MomentumBars({ data, stops, height }: {
   data: MomentumPoint[]; stops: MomentumPoint[]; height: number;
 }) {
   const c = useTheme();
@@ -63,7 +63,7 @@ function Plot({ data, names, stages, stops = data, selected, onPick }: Props & {
   })).filter(s => s.length), [data, stages]);
   const cursor = selected ? (data.indexOf(selected) + 0.5) / data.length : 0;
   return <View style={{ gap: 5 }}>
-    <Legend names={names} />
+    <MomentumLegend names={names} />
     <Pressable testID={selected ? 'momentum-plot' : 'momentum-preview'} accessibilityRole="button"
       accessibilityLabel={selected ? 'Select a point on the chart' : 'Explore match momentum'}
       onLayout={e => setWidth(e.nativeEvent.layout.width)}
@@ -76,7 +76,7 @@ function Plot({ data, names, stages, stops = data, selected, onPick }: Props & {
         onPick(nearestStop(stops, hit.point.number));
       }}>
       <View pointerEvents="none">
-        <Bars data={data} stops={stops} height={height} />
+        <MomentumBars data={data} stops={stops} height={height} />
         {selected && <View style={{ position: 'absolute', left: `${cursor * 100}%`, marginLeft: -1, top: 0,
           height, width: 2, backgroundColor: c.ink, alignItems: 'center' }}>
           <View style={{ top: height / 2 - selected.balance * (height / 2 - 5) / windowSize - 5,

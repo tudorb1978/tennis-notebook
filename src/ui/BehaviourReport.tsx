@@ -4,10 +4,11 @@ import type { MatchProjection } from '../domain/history.ts';
 import { incidents, ongoing } from '../domain/observations.ts';
 import { behaviourSummary } from '../reports/behaviour.ts';
 import type { PointByPointStage } from '../reports/pointByPoint.ts';
-import { Button, Card, Row, Stack, T, useContentWidth, useTheme } from './kit.tsx';
+import { Button, Card, Stack, T, useContentWidth, useTheme } from './kit.tsx';
 import { Icon, type IconName } from './Icon.tsx';
 import { SideBySideTable } from './MatchReportStats.tsx';
 import { incidentIcons, observationColours, PeriodHistory } from './PlayerObservations.tsx';
+import { BehaviourScope, BehaviourTimeline } from './BehaviourTimeline.tsx';
 import { SectionTitle } from './ScreenTitle.tsx';
 
 function Marker({ name, tone }: { name: IconName; tone: keyof typeof observationColours }) {
@@ -21,12 +22,13 @@ export function BehaviourReport({ projection, names, stages }: {
   projection: MatchProjection; names: readonly [string, string]; stages: readonly PointByPointStage[];
 }) {
   const [stage, select] = useState<number | null>(null);
+  const [timeline, showTimeline] = useState(false);
   const [expanded, expand] = useState(false);
   const summary = useMemo(() => behaviourSummary(projection, stage), [projection, stage]);
   const c = useTheme();
   const width = useContentWidth() / useWindowDimensions().fontScale;
   const split = width >= 800;
-  const options = [{ index: null, title: 'Match' }, ...stages.map(({ title }, index) => ({ index, title }))];
+  const hasOwnObservations = summary.incidents.some(row => row.values[0]) || summary.players[0]!.rows.length > 0;
   const incidentCount = summary.incidents.reduce((total, row) => total + row.values[0] + row.values[1], 0);
   const incidentRows = summary.incidents.map(({ key, values }) => ({
     label: incidents[key].title, values,
@@ -35,14 +37,13 @@ export function BehaviourReport({ projection, names, stages }: {
   return <Stack>
     <Card style={{ padding: 12, gap: 9 }}>
       <SectionTitle icon="players" title="Behaviour & mindset" />
-      {stages.length > 1 && <Row style={{ gap: 5, alignItems: 'stretch' }}>
-        {options.map(({ index, title }) => <Button key={title} compact toggle selected={stage === index}
-          label={title} testID={`behaviour-scope-${index ?? 'match'}`}
-          style={{ flexGrow: 1, flexBasis: width < 310 ? '45%' : 0, paddingHorizontal: 3 }}
-          onPress={() => select(index)}>{title === 'Match tie-break' ? 'Tie-break' : title}</Button>)}
-      </Row>}
+      <BehaviourScope stages={stages} stage={stage} width={width} prefix="behaviour" onSelect={select} />
       <T small muted>{summary.pointCount} {summary.pointCount === 1 ? 'point' : 'points'} · {incidentCount} {incidentCount === 1 ? 'incident' : 'incidents'} · {summary.ranges.length} {summary.ranges.length === 1 ? 'period' : 'periods'}</T>
+      <Button compact icon="chart" testID="open-behaviour-timeline" style={{ backgroundColor: c.soft, borderColor: c.line }}
+        onPress={() => showTimeline(true)}>Explore behaviour timeline</Button>
     </Card>
+    {timeline && <BehaviourTimeline projection={projection} stages={stages} names={names} initialStage={stage}
+      initialSide={hasOwnObservations || (!incidentCount && !summary.ranges.length) ? 0 : 1} onClose={() => showTimeline(false)} />}
     {!incidentRows.length && !summary.ranges.length && <Card>
       <T muted>No player observations recorded for {stage === null ? 'this match' : 'this part of the match'}.</T>
     </Card>}
