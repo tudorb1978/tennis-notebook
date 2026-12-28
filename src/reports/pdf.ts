@@ -3,14 +3,14 @@ import { PDFDocument, rgb } from 'pdf-lib';
 import type { PDFPage } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import { pointDetailTables, countRows, formattedRates, strokeMetrics, strokeRows, strokeValues } from './metrics.ts';
-import type { PlayerStats } from '../domain/points.ts';
+import type { PlayerStats, summarisePoints } from '../domain/points.ts';
 import { pointNoteSummary } from './pointNotes.ts';
 import { availableMatchPDFs, type MatchPDFVariant } from './matchPDFOptions.ts';
 import { buildPointByPoint } from './pointByPoint.ts';
 import type { PointByPointEntry, PointByPointStage } from './pointByPoint.ts';
 import { adjustmentSummary, pressurePointExplanation, pressurePointGroups, replayMatchForReport, resultParts, timingLabels } from './report.ts';
 import type { ResultPart } from './report.ts';
-import { performanceCountLabels } from './playerPerformance.ts';
+import { performanceCountLabels, performanceNotice } from './playerPerformance.ts';
 import type { PlayerPerformanceReport } from './playerPerformance.ts';
 import type { MatchRecord } from '../storage/model.ts';
 
@@ -29,7 +29,7 @@ type RowTone = 'header' | 'labels' | 'plain' | 'stripe' | 'total';
 interface ReportWriter {
   group: (blocks: readonly TextBlock[]) => void;
   summary: (lead: string | readonly ResultPart[], details: readonly string[]) => void;
-  playerTable: (name: string, stats: PlayerStats) => void;
+  eventResults: (results: PlayerPerformanceReport['results']) => void;
   statsTable: (title: string, names: readonly [string, string], stats: readonly [PlayerStats, PlayerStats]) => void;
   strokeTable: (names: readonly [string, string], stats: readonly [PlayerStats, PlayerStats], title?: string) => void;
   pointDetails: (name: string, stats: PointDetailStats, section?: 'serve' | 'other', stage?: string) => void;
@@ -221,24 +221,21 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
     y -= height;
     rule(page, y);
   }
-  function playerTable(name: string, player: PlayerStats) {
-    const title = layout([name, 'heading', 7]);
-    const totals = layout([countRows([player]).map(row => `${row.label} ${row.values[0]}`).join('  ·  '), 'subheading', 2]);
-    const serving = layout([formattedRates([player], 'Not recorded').map(row => `${row.label} ${row.values[0]}`).join(' · '), 'caption', 16]);
-    const numericWidth = (contentWidth - 173) / 3;
-    const widths = [173, numericWidth, numericWidth, numericWidth];
-    const rows = [tableRow(['Stroke', ...strokeMetrics.map(metric => metric.fullLabel)], widths, 'header')];
-    for (const [index, row] of strokeRows([player]).entries()) {
-      const style = row.stroke === 'total' ? 'total' : index % 2 === 0 ? 'plain' : 'stripe';
-      rows.push(tableRow([row.label, ...strokeValues(row.values[0]!)], widths, style));
+  function eventResults(results: PlayerPerformanceReport['results']) {
+    const widths = [122, contentWidth - 122 - 135 - 80 - 48, 135, 80, 48];
+    const header = tableRow(['Date / round', 'Opponent', 'Score', 'Result', 'Points'], widths, 'header', 6);
+    for (const [i, result] of results.entries()) {
+      const row = tableRow([[result.date, result.round].filter(Boolean).join(' · '), result.opponent,
+        result.score, result.outcome, result.points], widths, i % 2 ? 'stripe' : 'plain', 6);
+      if (i === 0 || y - row.height < bottom) {
+        const title = layout([i ? 'Match results (continued)' : 'Match results', 'heading', 5]);
+        ensure(title.height + header.height + row.height);
+        draw(title);
+        drawTableRow(header, undefined, [0, 1]);
+      }
+      drawTableRow(row, undefined, [0, 1]);
     }
-    ensure(rows.reduce((space, row) => space + row.height, title.height + 8 + totals.height + serving.height - serving.gap));
-    draw(title);
-    const playerColumns = [null, 0, 0, 0];
-    rows.forEach(row => drawTableRow(row, playerColumns));
-    y -= 8;
-    draw(totals);
-    draw(serving);
+    y -= 13;
   }
   function comparisonTable(heading: string, firstColumn: string, names: readonly [string, string], rows: readonly (readonly (string | number)[])[]) {
     const title = layout([heading, 'heading', 5]);
@@ -309,7 +306,7 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
   function notesSummary(summary: ReturnType<typeof pointNoteSummary>) {
     for (const [index, section] of summary.entries()) {
       const blocks: TextBlock[] = index === 0
-        ? [['Point notes summary', 'heading', 4], ['Counts are based on observations recorded during the match.', 'caption', 10]]
+        ? [['Point notes summary', 'heading', 4], ['Counts are based on recorded observations.', 'caption', 10]]
         : [];
       blocks.push([section.title, 'subheading', 3], ...section.lines.map((text): TextBlock => [text, 'body', 2]));
       group(blocks);
@@ -435,7 +432,7 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
   doc.setCreator('tennis-notebook');
   doc.setProducer('tennis-notebook');
   newPage();
-  render({ group, summary, playerTable, statsTable, strokeTable, pointDetails, pressurePoints, matchNotes, notesSummary, pointTable });
+  render({ group, summary, eventResults, statsTable, strokeTable, pointDetails, pressurePoints, matchNotes, notesSummary, pointTable });
   for (const [index, item] of doc.getPages().entries()) {
     const number = `Page ${index + 1} of ${doc.getPageCount()}`;
     rule(item, 39);
@@ -444,11 +441,25 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
   return doc.save();
 }
 
+function overviewStats(writer: ReportWriter, title: string, names: readonly [string, string], stats: ReturnType<typeof summarisePoints>) {
+  const { group, statsTable, strokeTable, pointDetails, pressurePoints } = writer;
+  statsTable(title, names, stats.players);
+  pointDetails(names[0], stats.details, 'serve');
+  if (stats.coverage.endings > 0) strokeTable(names, stats.players);
+  if (stats.coverage.points) group([[
+    `Endings recorded: ${stats.coverage.endings}/${stats.coverage.points} points. Strokes recorded: ${stats.coverage.strokes}/${stats.coverage.endings} endings. Aces count as serve winners; double faults as unforced serve errors.`,
+    'caption', 8,
+  ]]);
+  pressurePoints(names, stats.players);
+  pointDetails(names[0], stats.details, 'other');
+}
+
 export async function createMatchPDF(record: MatchRecord, assets: ReportAssets, variant: MatchPDFVariant = 'combined'): Promise<Uint8Array> {
   const option = availableMatchPDFs(record.format).find(item => item.variant === variant);
   if (!option) throw new Error('This PDF is unavailable for the selected match format.');
   const title = `${record.players[0].name} vs ${record.players[1].name}`;
-  return createReportPDF(title, option.title.toUpperCase(), assets, ({ group, summary, statsTable, strokeTable, pointDetails, pressurePoints, matchNotes, notesSummary, pointTable }) => {
+  return createReportPDF(title, option.title.toUpperCase(), assets, writer => {
+    const { group, summary, statsTable, strokeTable, pointDetails, matchNotes, notesSummary, pointTable } = writer;
     const projection = replayMatchForReport(record);
     const { score, stats, points, timing } = projection;
     const names = [record.players[0].name, record.players[1].name] as const;
@@ -459,15 +470,7 @@ export async function createMatchPDF(record: MatchRecord, assets: ReportAssets, 
     summary(resultParts(score), [`${status} · ${record.format.name}`, ...(times.length ? [times.join(' · ')] : [])]);
     if (projection.adjustments.length) group([[adjustmentSummary(projection), 'caption', 10]]);
     if (variant !== 'point-by-point') {
-      statsTable('Match stats', names, stats.players);
-      pointDetails(names[0], stats.details, 'serve');
-      if (stats.coverage.endings > 0) strokeTable(names, stats.players);
-      if (stats.coverage.points) group([[
-        `Endings recorded: ${stats.coverage.endings}/${stats.coverage.points} points. Strokes recorded: ${stats.coverage.strokes}/${stats.coverage.endings} endings. Aces count as serve winners; double faults as unforced serve errors.`,
-        'caption', 8,
-      ]]);
-      pressurePoints(names, stats.players);
-      pointDetails(names[0], stats.details, 'other');
+      overviewStats(writer, 'Match stats', names, stats);
       const notes = record.matchNotes?.trim();
       if (notes) matchNotes(notes);
       if (variant === 'combined') notesSummary(pointNoteSummary(points, names));
@@ -505,14 +508,17 @@ export async function createMatchPDF(record: MatchRecord, assets: ReportAssets, 
 }
 
 export function createPlayerPerformancePDF(report: PlayerPerformanceReport, assets: ReportAssets): Promise<Uint8Array> {
-  return createReportPDF(`Player performance · ${report.name}`, 'PLAYER PERFORMANCE', assets, ({ group, summary, playerTable, pointDetails, pressurePoints, notesSummary }) => {
+  const kind = report.eventName ? 'Event report' : 'Player performance';
+  const title = [kind, report.name, report.eventName].filter(Boolean).join(' · ');
+  return createReportPDF(title, kind.toUpperCase(), assets, writer => {
+    const { group, summary, eventResults, notesSummary } = writer;
     group([[report.name, 'title', 5], [report.scope, 'body', 14]]);
     const [volume, result] = performanceCountLabels(report);
     summary(volume, [result]);
-    playerTable('Stroke breakdown', report.stats);
-    if (report.hasScoreCorrections) group([['Some match scores were adjusted. Statistics use recorded observations only.', 'caption', 10]]);
-    pressurePoints([report.name], [report.stats]);
-    pointDetails(report.name, report.details);
+    if (report.results.length) eventResults(report.results);
+    const notice = performanceNotice(report);
+    if (notice) group([[notice, 'caption', 10]]);
+    overviewStats(writer, report.eventName ? 'Event totals' : 'Player totals', report.names, report.stats);
     notesSummary(report.noteSummary);
   });
 }

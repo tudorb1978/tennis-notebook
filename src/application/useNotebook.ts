@@ -295,7 +295,8 @@ export function useNotebook(dependencies: NotebookDependencies) {
   };
   const showPlayerReport = (event: MatchGroup | null) => {
     setNotice(''); setError('');
-    setReportPlayerId(filter === 'all' ? event?.latest.players[0].id ?? players[0]?.id ?? '' : filter);
+    const latest = event?.matches.find(match => match.firstServer !== null) ?? event?.latest;
+    setReportPlayerId(filter === 'all' ? latest?.players[0].id ?? players[0]?.id ?? '' : filter);
     setReportEventKey(event?.key ?? null);
     setScreen('player-report');
   };
@@ -465,8 +466,10 @@ export function useNotebook(dependencies: NotebookDependencies) {
   });
   const exportPlayerPDF = (report: PlayerPerformanceReport) => external(async () => {
     const pdf = await dependencies.files.exportPlayerPDF(report);
-    if (pdf) setPanel({ kind: 'pdf-ready', pdf, title: 'Player performance', description: `${report.name} · ${report.scope}` });
+    if (pdf) setPanel({ kind: 'pdf-ready', pdf, title: report.eventName ? 'Event report' : 'Player performance', description: `${report.name} · ${report.scope}` });
   });
+  const shareReport = dependencies.files.sharePlayerPDF;
+  const sharePlayerPDF = shareReport && ((report: PlayerPerformanceReport) => external(() => shareReport(report)));
   const exportMatchCSV = () => external(async () => {
     if (record) await dependencies.files.shareText(`tennis-match-${record.id}.csv`, reportCSV(record), 'text/csv');
   });
@@ -495,7 +498,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
     pauseMatch: () => addLifecycle({ type: 'suspend' }), resumeMatch: () => addLifecycle({ type: 'resume' }),
     reloadSavedRecords, retrySave, showMatchDetails, saveMatchDetails, deleteMatch, saveMatchNotes,
     changeRecordingMode, finishDetails, correctScore, finishMatch, deleteSelectedPoint, importBackup,
-    exportMatchPDF, exportPlayerPDF, exportMatchCSV, viewPDF, sharePDF, choosePointWinner, recordShot,
+    exportMatchPDF, exportPlayerPDF, sharePlayerPDF, exportMatchCSV, viewPDF, sharePDF, choosePointWinner, recordShot,
   };
 }
 

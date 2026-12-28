@@ -104,9 +104,17 @@ async function shareReportPDF(filename: string, create: (assets: ReportAssets) =
   const link = document.createElement('a'); link.href = url; link.download = filename; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function filenamePart(value: string) {
+  return value.normalize('NFKD').replace(/\p{M}/gu, '').replace(/[^a-zA-Z0-9]+/g, '-').slice(0, 40).replace(/^-+|-+$/g, '');
+}
+
+function performanceFilename(report: PlayerPerformanceReport) {
+  if (!report.eventName) return 'tennis-player-performance.pdf';
+  return `${filenamePart(report.name) || 'Player'}-${filenamePart(report.eventName) || 'Event'}-event-report.pdf`;
+}
+
 function matchPDFFilename(record: MatchRecord, variant: MatchPDFVariant): string {
-  const players = record.players.map(({ name }, side) => name.normalize('NFKD').replace(/\p{M}/gu, '')
-    .replace(/[^a-zA-Z0-9]+/g, '-').slice(0, 40).replace(/^-+|-+$/g, '') || (side === 0 ? 'Player' : 'Opponent'));
+  const players = record.players.map(({ name }, side) => filenamePart(name) || (side === 0 ? 'Player' : 'Opponent'));
   return `${players.join('-vs-')}-${record.date}-${variant}.pdf`;
 }
 
@@ -115,13 +123,34 @@ export function prepareMatchPDF(record: MatchRecord, variant: MatchPDFVariant): 
 }
 
 export function preparePlayerPerformancePDF(report: PlayerPerformanceReport): Promise<PreparedPDF> {
-  return prepareReportPDF('tennis-player-performance.pdf', assets => createPlayerPerformancePDF(report, assets));
+  return prepareReportPDF(performanceFilename(report), assets => createPlayerPerformancePDF(report, assets));
 }
 
 export function sharePDF(record: MatchRecord, variant: MatchPDFVariant): Promise<void> {
   return shareReportPDF(matchPDFFilename(record, variant), assets => createMatchPDF(record, assets, variant));
 }
 
-export function sharePlayerPerformancePDF(report: PlayerPerformanceReport): Promise<void> {
-  return shareReportPDF('tennis-player-performance.pdf', assets => createPlayerPerformancePDF(report, assets));
+export function downloadPlayerPerformancePDF(report: PlayerPerformanceReport): Promise<void> {
+  return shareReportPDF(performanceFilename(report), assets => createPlayerPerformancePDF(report, assets));
+}
+
+// Some browsers can share links but cannot pass PDF files to another app.
+export function canSharePDFFile() {
+  if (Platform.OS !== 'web' || typeof navigator === 'undefined' || !navigator.share || !navigator.canShare) return false;
+  try {
+    return navigator.canShare({ files: [new globalThis.File(['%PDF-'], 'report.pdf', { type: 'application/pdf' })] });
+  } catch {
+    return false;
+  }
+}
+
+export async function sharePerformanceOnWeb(report: PlayerPerformanceReport) {
+  const bytes = await generateReportPDF(assets => createPlayerPerformancePDF(report, assets));
+  const file = new globalThis.File([new Uint8Array(bytes)], performanceFilename(report), { type: 'application/pdf' });
+  try {
+    await navigator.share({ files: [file] });
+  } catch (error) {
+    if (error instanceof Error && error.name === 'AbortError') return;
+    throw new Error('Could not share this PDF. Download the report and share the saved file instead.', { cause: error });
+  }
 }

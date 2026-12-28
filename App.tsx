@@ -119,6 +119,7 @@ function Main() {
             players={players} matches={matches} playerId={reportPlayerId} event={reportEvent} hasEvents={events.length > 0} busy={busy}
             onPlayer={setReportPlayerId} onChooseEvent={() => openPanel('pick-event-for-report')}
             onExport={report => void exportPlayerPDF(report)}
+            onShare={state.sharePlayerPDF}
           />
           : record && projection ? tab === 'report'
             ? <MatchReport key={record.id} record={record} projection={projection} scoreboard={scoreboard} busy={busy}

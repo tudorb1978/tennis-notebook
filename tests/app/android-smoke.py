@@ -162,7 +162,7 @@ def exercise_prepared_pdf(report, prefix):
     items = wait_for_pdf_ready(report)
     title = {'summary': 'Match stats summary', 'match-and-sets': 'Match & set stats summaries',
         'point-by-point': 'Point by point',
-        'combined': 'Full combined report', 'player': 'Player performance'}[prefix]
+        'combined': 'Full combined report', 'event': 'Event report', 'player': 'Player performance'}[prefix]
     assert locate(items, text=title), f'{report} prepared the wrong report: {pdf_app_text(items)}'
     view = pdf_control(items, 'pdf-view')
     if view.attrib.get('enabled') == 'true':
@@ -197,6 +197,9 @@ try:
     tap(resource='new-match')
     fill('new-player-name', 'Alex')
     fill('opponent-name', 'Jamie')
+    tap(label='Tournament or group', scroll=True)
+    run('shell', 'input', 'text', 'Practice')
+    run('shell', 'input', 'keyevent', '4')
     tap(resource='fast4-match-tiebreak', scroll=True)
     tap(resource='save-match', scroll=True)
     tap(label='Alex vs Jamie, Not started')
@@ -312,6 +315,10 @@ try:
         wait_for(resource='match-pdf-export')
     capture('tennis-native-report.png')
 
+    tap(resource='back-to-matches')
+    tap(label='Event performance', scroll=True)
+    tap(resource='performance-pdf-export')
+    exercise_prepared_pdf('Event report', 'event')
     tap(resource='back-to-matches')
     tap(label='Player performance', scroll=True)
     tap(text='Export player PDF', scroll=True)

@@ -11,6 +11,7 @@ export interface NotebookFiles {
   // A null result means the platform delivered a download directly.
   exportMatchPDF(record: MatchRecord, variant: MatchPDFVariant): Promise<PreparedPDF | null>;
   exportPlayerPDF(report: PlayerPerformanceReport): Promise<PreparedPDF | null>;
+  sharePlayerPDF?: (report: PlayerPerformanceReport) => Promise<void>;
   viewPDF(pdf: PreparedPDF): Promise<void>;
   sharePDF(pdf: PreparedPDF): Promise<void>;
 }

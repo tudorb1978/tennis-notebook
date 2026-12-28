@@ -1,16 +1,14 @@
-import { PointDetailTables } from './MatchReportStats.tsx';
+import { MatchReportStats } from './MatchReportStats.tsx';
 import { useMemo, useState } from 'react';
-import { View, useWindowDimensions } from 'react-native';
+import { Platform, View, useWindowDimensions } from 'react-native';
 import { isMatchDate, localDate, monthsBefore } from '../domain/matchDates.ts';
-import { performanceCountLabels, playerPerformance } from '../reports/playerPerformance.ts';
+import { performanceCountLabels, performanceNotice, playerPerformance } from '../reports/playerPerformance.ts';
 import type { PlayerPerformanceReport } from '../reports/playerPerformance.ts';
-import { matchEventKey } from '../storage/matchGroups.ts';
 import type { MatchGroup } from '../storage/matchGroups.ts';
 import type { MatchRecord, PlayerProfile } from '../storage/model.ts';
-import { ScreenTitle, SectionTitle } from './ScreenTitle.tsx';
+import { SectionTitle } from './ScreenTitle.tsx';
 import { Icon } from './Icon.tsx';
-import { Button, Card, Choices, Eyebrow, Field, Notice, Stack, T, useContentWidth, useTheme } from './kit.tsx';
-import { PressurePoints, StatsTable } from './Stats.tsx';
+import { Button, Card, Choices, Divider, Field, Heading, Notice, Row, Stack, T, useContentWidth, useTheme } from './kit.tsx';
 
 const periods = [
   { value: 'all', label: 'All dates' }, { value: '1', label: 'Last month' },
@@ -19,7 +17,7 @@ const periods = [
 ] as const;
 type Period = (typeof periods)[number]['value'];
 
-export function PlayerPerformance({ players, matches, playerId, event, hasEvents, busy, onPlayer, onChooseEvent, onExport }: {
+export function PlayerPerformance({ players, matches, playerId, event, hasEvents, busy, onPlayer, onChooseEvent, onExport, onShare }: {
   players: readonly PlayerProfile[];
   matches: readonly MatchRecord[];
   playerId: string;
@@ -29,11 +27,14 @@ export function PlayerPerformance({ players, matches, playerId, event, hasEvents
   onPlayer: (id: string) => void;
   onChooseEvent: () => void;
   onExport: (report: PlayerPerformanceReport) => void;
+  onShare: ((report: PlayerPerformanceReport) => void) | undefined;
 }) {
   const c = useTheme();
   const width = useContentWidth();
   const { fontScale } = useWindowDimensions();
   const columns = width >= 900 && fontScale <= 1.3;
+  const [filtersOpen, setFiltersOpen] = useState(!event);
+  const [showMatches, setShowMatches] = useState(false);
   const [period, setPeriod] = useState<Period>('all');
   const today = localDate();
   const [customFrom, setCustomFrom] = useState(() => monthsBefore(today, 1));
@@ -42,55 +43,97 @@ export function PlayerPerformance({ players, matches, playerId, event, hasEvents
   const to = period === 'all' ? '' : period === 'custom' ? customTo.trim() : today;
   const valid = period !== 'custom' || (isMatchDate(from) && isMatchDate(to) && from <= to);
   const name = players.find(player => player.id === playerId)?.name ?? 'Player';
-  const eventKey = event?.key;
-  const scope = `${event ? `${event.name} (${event.dateLabel})` : 'All events'} · ${period === 'all' ? 'All dates' : `${from} to ${to}`}`;
+  const dateRange = period === 'all' ? event?.dateLabel ?? 'All dates' : `${from} to ${to}`;
+  const scope = `${event?.name ?? 'All events'} · ${dateRange}`;
   const report = useMemo(() => {
     if (!valid) return null;
-    const included = matches.filter(match => match.players[0].id === playerId &&
-      (!eventKey || matchEventKey(match) === eventKey) && (!from || match.date >= from) && (!to || match.date <= to));
-    return playerPerformance(included, name, scope);
-  }, [matches, playerId, eventKey, from, to, valid, name, scope]);
+    // The event group already has the exact event identity and is ordered newest first.
+    const included = (event?.matches ?? matches).filter(match => match.players[0].id === playerId &&
+      (!from || match.date >= from) && (!to || match.date <= to));
+    return playerPerformance(event ? included.reverse() : included, name, scope, event?.name);
+  }, [matches, playerId, event, from, to, valid, name, scope]);
+  const notice = report && performanceNotice(report);
+  const expanded = columns || filtersOpen;
 
   const eventLabel = event ? `Event · ${event.name}` : 'Event · All events';
 
   return <Stack>
-    <ScreenTitle label="Analysis" title="Player performance" />
+    <Row style={{ justifyContent: 'space-between' }}>
+      <Heading>{event ? 'Event stats' : 'Player performance'}</Heading>
+      {report && report.matchCount > 0 && <Row>
+        <Button primary compact icon={Platform.OS === 'web' ? 'download' : 'upload'}
+          testID="performance-pdf-export" disabled={busy} onPress={() => onExport(report)} style={{ paddingHorizontal: 10 }}>
+          {event ? (Platform.OS === 'web' ? 'Export event PDF' : 'View or share PDF') : 'Export player PDF'}
+        </Button>
+        {onShare && <Button compact icon="upload" disabled={busy} onPress={() => onShare(report)}
+          style={{ paddingHorizontal: 10 }}>Share PDF</Button>}
+      </Row>}
+    </Row>
     <View testID="player-report-columns" style={{ flexDirection: columns ? 'row' : 'column', alignItems: 'flex-start', gap: 16 }}>
       <View testID="player-report-filters" style={{ width: columns ? 300 : '100%', minWidth: 0 }}>
-        <Card>
-          <SectionTitle icon="sliders" title="Report filters" />
-          <Choices columns={2} label="Player" value={playerId} options={players.map(player => ({ value: player.id, label: player.name }))} onChange={onPlayer} disabled={busy} />
-          {hasEvents && <Button label={eventLabel} disabled={busy} onPress={onChooseEvent} style={{ backgroundColor: c.bg }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-              <Icon name="calendar" size={17} color={c.accent} />
-              <T small bold style={{ flex: 1, minWidth: 0 }}>{eventLabel}</T>
-              <Icon name="chevron-right" size={16} color={c.sub} />
-            </View>
-          </Button>}
-          <Choices<Period> columns={2} label="Period" value={period} options={periods} onChange={setPeriod} disabled={busy} />
-          {period === 'custom' && <View style={{ gap: 10, borderTopWidth: 1, borderColor: c.line, paddingTop: 10 }}>
-            <Field label="From (YYYY-MM-DD)" value={customFrom} onChange={setCustomFrom} maxLength={10} />
-            <Field label="To (YYYY-MM-DD)" value={customTo} onChange={setCustomTo} maxLength={10} />
-          </View>}
+        <Card style={{ padding: 12 }}>
+          {columns ? <SectionTitle icon="sliders" title="Report filters" /> :
+            <Button quiet compact label={expanded ? 'Hide report filters' : 'Show report filters'}
+              disabled={busy} onPress={() => setFiltersOpen(!filtersOpen)} style={{ paddingVertical: 0, minHeight: 44 }}>
+              <Row style={{ flexWrap: 'nowrap' }}>
+                <SectionTitle icon="sliders" title="Report filters" />
+                <T small muted style={{ flex: 1, textAlign: 'right' }}>{expanded ? 'Hide' : name}</T>
+                <View style={{ transform: [{ rotate: expanded ? '-90deg' : '90deg' }] }}>
+                  <Icon name="chevron-right" color={c.sub} size={16} />
+                </View>
+              </Row>
+            </Button>}
+          {expanded && <>
+            <Choices columns={2} label="Player" value={playerId} options={players.map(player => ({ value: player.id, label: player.name }))} onChange={onPlayer} disabled={busy} />
+            {hasEvents && <Button label={eventLabel} disabled={busy} onPress={onChooseEvent} style={{ backgroundColor: c.bg }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <Icon name="calendar" size={17} color={c.accent} />
+                <T small bold style={{ flex: 1, minWidth: 0 }}>{eventLabel}</T>
+                <Icon name="chevron-right" size={16} color={c.sub} />
+              </View>
+            </Button>}
+            <Choices<Period> columns={2} label="Period" value={period} options={periods} onChange={setPeriod} disabled={busy} />
+            {period === 'custom' && <View style={{ gap: 10, borderTopWidth: 1, borderColor: c.line, paddingTop: 10 }}>
+              <Field label="From (YYYY-MM-DD)" value={customFrom} onChange={setCustomFrom} maxLength={10} />
+              <Field label="To (YYYY-MM-DD)" value={customTo} onChange={setCustomTo} maxLength={10} />
+            </View>}
+          </>}
         </Card>
       </View>
       <View testID="player-report-results" style={{ width: columns ? undefined : '100%', flex: columns ? 1 : undefined, minWidth: 0, gap: 14 }}>
         {!report ? <Notice>Enter valid dates with the start date on or before the end date.</Notice>
           : report.matchCount === 0 ? <Notice>No matches for this player in the selected event and period.</Notice>
           : <>
-            <Card style={{ backgroundColor: c.soft, gap: 6 }}>
-              <Eyebrow>Report scope</Eyebrow>
-              <T small muted>{report.scope}</T>
+            <Card style={{ backgroundColor: c.court, borderColor: c.court, gap: 5 }}>
+              <T small bold style={{ color: c.highlight }}>{report.name}</T>
+              <T bold style={{ color: c.courtInk, fontSize: 20, lineHeight: 25 }}>{event?.name ?? 'All events'}</T>
+              <T small style={{ color: c.courtSub }}>{dateRange}</T>
+              <View style={{ borderTopWidth: 1, borderTopColor: c.courtLine, marginVertical: 6 }} />
               {performanceCountLabels(report).map((label, index) => <T key={label} small={index !== 0} bold={index === 0}
-                style={index === 0 ? { fontSize: 20, lineHeight: 26, letterSpacing: -0.4 } : { fontVariant: ['tabular-nums'] }}>{label}</T>)}
-              <Button primary icon="download" disabled={busy} onPress={() => onExport(report)} style={{ marginTop: 6, alignSelf: 'flex-start' }}>Export player PDF</Button>
+                style={{ color: index === 0 ? c.courtInk : c.courtSub, fontVariant: ['tabular-nums'] }}>{label}</T>)}
             </Card>
-            <PressurePoints names={[report.name]} stats={[report.stats]} />
-            <StatsTable name={report.name} stats={report.stats} />
-            {(report.details.serveFaults || report.details.recordedRallies > 0 || report.details.ownErrors > 0) && <Card>
-              <PointDetailTables name={report.name} details={report.details} />
+            {report.results.length > 0 && <Card style={{ gap: 8, padding: 12 }}>
+              <Button quiet compact disabled={busy} onPress={() => setShowMatches(!showMatches)}
+                style={{ minHeight: 44, paddingVertical: 0 }} label={showMatches ? 'Hide match results' : 'Show match results'}>
+                <Row style={{ justifyContent: 'space-between' }}>
+                  <SectionTitle title="Match results" icon="court" />
+                  <View style={{ transform: [{ rotate: showMatches ? '-90deg' : '90deg' }] }}>
+                    <Icon name="chevron-right" color={c.sub} size={16} />
+                  </View>
+                </Row>
+              </Button>
+              {showMatches && report.results.map(result => <View key={result.id} style={{ gap: 4 }}>
+                <Divider />
+                <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
+                  <T bold style={{ flex: 1 }}>vs {result.opponent}</T>
+                  <T small bold muted>{result.outcome}</T>
+                </Row>
+                <T bold style={{ fontVariant: ['tabular-nums'] }}>{result.score}</T>
+                <T small muted>{[result.date, result.round, result.points + (result.points === 1 ? ' point' : ' points')].filter(Boolean).join(' · ')}</T>
+              </View>)}
             </Card>}
-            {report.hasScoreCorrections && <Notice>Some match scores were adjusted. Statistics use recorded observations only.</Notice>}
+            {notice ? <Notice>{notice}</Notice> : null}
+            <MatchReportStats title={event ? 'Event totals' : 'Player totals'} names={report.names} stats={report.stats} showPressure />
             {report.noteSummary.map(section => <Card key={section.title} style={{ gap: 7 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Icon name="note" size={18} color={c.accent} />

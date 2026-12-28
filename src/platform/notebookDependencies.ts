@@ -1,7 +1,8 @@
 import { Platform } from 'react-native';
 import { randomUUID } from 'expo-crypto';
 import { openRepository } from '../storage/database.ts';
-import { pickBackup, prepareMatchPDF, preparePlayerPerformancePDF, sharePDF, sharePlayerPerformancePDF, sharePreparedPDF, shareText, viewPreparedPDF } from '../reports/files.ts';
+import { canSharePDFFile, downloadPlayerPerformancePDF, pickBackup, prepareMatchPDF, preparePlayerPerformancePDF,
+  sharePDF, sharePerformanceOnWeb, sharePreparedPDF, shareText, viewPreparedPDF } from '../reports/files.ts';
 import type { NotebookDependencies } from '../application/ports.ts';
 
 // This is the composition point for device services. Application workflows and
@@ -18,9 +19,10 @@ export const notebookDependencies: NotebookDependencies = {
       return prepareMatchPDF(record, variant);
     },
     async exportPlayerPDF(report) {
-      if (Platform.OS === 'web') { await sharePlayerPerformancePDF(report); return null; }
+      if (Platform.OS === 'web') { await downloadPlayerPerformancePDF(report); return null; }
       return preparePlayerPerformancePDF(report);
     },
+    ...(canSharePDFFile() && { sharePlayerPDF: sharePerformanceOnWeb }),
     viewPDF: viewPreparedPDF,
     sharePDF: sharePreparedPDF,
   },

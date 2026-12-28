@@ -49,6 +49,13 @@ function fixture() {
   try {
     const page = await browser.newPage({ viewport: { width: 360, height: 800 } });
     page.setDefaultTimeout(12000);
+    // Exercise the Web Share file path without opening a real destination.
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'canShare', { value: data => data.files?.[0]?.type === 'application/pdf' });
+      Object.defineProperty(navigator, 'share', { value: async ({ files: [file] }) => {
+        window.sharedPDF = { name: file.name, header: await file.slice(0, 5).text() };
+      } });
+    });
     const button = name => page.getByRole('button', { name, exact: true });
     async function pdf(name, trigger) {
       const file = path.join(output, name + '.pdf');
@@ -153,11 +160,23 @@ function fixture() {
     assert.equal(sets.match(/Points by rally length/g)?.length, 2);
     await page.getByTestId('back-to-matches').click();
     await button('Event performance').click();
-    await expect(page.getByText('23/40 · 58%', { exact: true })).toBeVisible();
-    const player = await pdf('player', button('Export player PDF'));
-    assert.match(player, /Total 19 3 0/);
-    assert.match(player, /58% *\(23\/40\)/);
-    for (const text of [summary, sets, combined, player]) {
+    await expect(page.getByLabel('Alex, First serves in: 58% (23/40)', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('Opponents, Return winners: 1', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('Opponents, Forehand, Winners: 17', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('Serve & return (1–2)*, Total: 4', { exact: true })).toBeVisible();
+    await page.screenshot({ path: path.join(output, 'event-overview.png') });
+    await button('Show match results').click();
+    await expect(page.getByText('vs Jamie', { exact: true })).toBeVisible();
+    await button('Share PDF').click();
+    await expect.poll(() => page.evaluate(() => window.sharedPDF)).toEqual({ name: 'Alex-Practice-event-report.pdf', header: '%PDF-' });
+    const eventReport = await pdf('event', button('Export event PDF'));
+    assert.match(eventReport, /EVENT REPORT/);
+    assert.match(eventReport, /Match results .*Jamie .*In progress 40/);
+    assert.match(eventReport, /Event totals Metric Alex Opponents Points won 20 20 Aces 1 0 Double faults 1 0 Return winners 0 1/);
+    assert.match(eventReport, /Total 19 3 0 17 0 1/);
+    assert.doesNotMatch(eventReport, /Worked on consistency|Aim <deep>/);
+    assert.match(eventReport, /58% *\(23\/40\)/);
+    for (const text of [summary, sets, combined, eventReport]) {
       assert.match(text, /First 16 1 0 0 17 First % 94.1% 5.9% 0% 0% Second 0 0 1 0 1/);
       assert.match(text, /Normal \(5-10\) 1 1 50% 2 5%/);
       assert.match(text, /Serve & return \(1-2\)\* 2 2 50% 4 10% Short \(3-4\) 0 0/);
@@ -170,7 +189,7 @@ function fixture() {
     assert.match(detailed, /Second serve fault \(in the net\)/);
     assert.doesNotMatch(detailed, /Serve faults by type/);
     assert.match(detailed, /Unforced error · Unknown/);
-    console.log('PASS Rally outcomes and error locations are included in match, set and player reports');
-    console.log('PASS Match, set and player PDFs agree with on-screen statistics for 23/40');
+    console.log('PASS Rally outcomes and error locations are included in match, set and event reports');
+    console.log('PASS Match, set and event PDFs agree with on-screen statistics for 23/40');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

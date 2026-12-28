@@ -126,6 +126,14 @@ Cloud backup, device synchronization, coach invitations, and richer longitudinal
 - The preferred balance between input during the rally and after the point.
 - Whether doubles is needed in the first usable version.
 
+## Event stats and player performance
+
+Open **Event stats** beside a tournament. **Report filters** changes the player, event or date range. **Match results** shows the opponents, rounds, scores and recorded points behind the totals. Matches that have started count, including unfinished matches. A match saved before play starts is excluded.
+
+The comparison shows your player alongside all opponents combined. Serve and return percentages use all observed attempts across the selection. Fault and unforced error directions refer to your player. The report includes observation counts and keeps free-text notes in individual match reports.
+
+Select **View or share PDF** on mobile to open the event report or share it with another app. In a browser, **Export event PDF** downloads it. Browsers that support sharing PDF files also offer **Share PDF**. For a period spanning several tournaments, use **Performance** and select **All events**.
+
 ## Match PDF exports
 
 Open **PDF report** from the match report. On a phone you can view or share the PDF. The browser downloads it directly.
