@@ -1,3 +1,6 @@
+import { matchComparison } from '../reports/matchComparison.ts';
+import { ReportInsights } from './ReportInsights.tsx';
+import { reportInsights } from '../reports/playerInsights.ts';
 import { MomentumChart } from './MomentumChart.tsx';
 import { MatchSituations } from './Situations.tsx';
 import type { SituationSelection } from '../reports/situations.ts';
@@ -27,7 +30,7 @@ export function MatchReport({ record, projection, scoreboard, initialSituation, 
   projection: MatchProjection;
   scoreboard: React.ReactNode;
   busy: boolean;
-  onExportPDF: () => void;
+  onExportPDF: (hasInsights: boolean) => void;
   onExportCSV: () => void;
   onEditNotes: () => void;
   renderPointActions: (entry: MatchProjection['pointEntries'][number]) => React.ReactNode;
@@ -39,6 +42,7 @@ export function MatchReport({ record, projection, scoreboard, initialSituation, 
   const columns = width >= 900 && fontScale <= 1.3;
   const [section, setSection] = useState<Section>(initialSituation ? 'situations' : 'overview');
   const [filter, setFilter] = useState<PointFilter>('all');
+  const [situation, setSituation] = useState(initialSituation);
   const [selected, selectStage] = useState(0);
   const multiSet = record.format.stages.length > 1;
   const [yourPlayer, opponent] = record.players;
@@ -46,6 +50,8 @@ export function MatchReport({ record, projection, scoreboard, initialSituation, 
   const opponentName = opponent.name;
   const names = useMemo(() => [yourName, opponentName] as const, [yourName, opponentName]);
   const stages = useMemo(() => buildPointByPoint(projection, names).map(indexStage), [projection, names]);
+  const comparison = useMemo(() => matchComparison(projection, names), [projection, names]);
+  const insights = useMemo(() => reportInsights({ kind: 'match', match: record, stages }), [record, stages]);
   const noteSummary = useMemo(() => pointNoteSummary(projection.points, names), [projection.points, names]);
   const count = (choice: PointFilter) => stages.reduce((sum, stage) =>
     sum + stage.filtered[choice].length, 0);
@@ -70,7 +76,7 @@ export function MatchReport({ record, projection, scoreboard, initialSituation, 
       <View style={{ flex: 1, minWidth: Math.min(width, 150 * fontScale), gap: 2 }}>
         <Heading>Match report</Heading>
       </View>
-      <Button primary compact icon="download" style={{ paddingHorizontal: 10 }} testID="match-pdf-export" disabled={busy} onPress={onExportPDF}>PDF report</Button>
+      <Button primary compact icon="download" style={{ paddingHorizontal: 10 }} testID="match-pdf-export" disabled={busy} onPress={() => onExportPDF(!!comparison || insights.length > 0)}>PDF report</Button>
     </Row>
     <View accessibilityRole="toolbar" accessibilityLabel="Match report sections" style={{
       flexDirection: 'row', flexWrap: 'wrap', gap: 4, padding: 4, borderRadius: 16, backgroundColor: '#e3ebe6',
@@ -82,8 +88,11 @@ export function MatchReport({ record, projection, scoreboard, initialSituation, 
     </View>
     {section === 'overview' && scoreboard}
     {projection.adjustments.length > 0 && <Notice>{adjustmentSummary(projection)}</Notice>}
+    {section === 'overview' && <ReportInsights scope="match" comparison={comparison} busy={busy} cards={insights}
+      onSet={index => { selectStage(index); switchSection('sets'); }}
+      onSituation={choice => { setSituation(choice); switchSection('situations'); }} />}
     {section === 'overview' && <MomentumChart names={names} stages={stages} />}
-    {section === 'situations' ? <MatchSituations stages={stages} projection={projection} names={names} initial={initialSituation} /> :
+    {section === 'situations' ? <MatchSituations stages={stages} projection={projection} names={names} initial={situation} /> :
     section !== 'overview' ? <MatchReportPoints stages={stages} names={names} view={section}
       selected={selected} selectStage={selectStage} filter={filter} setFilter={setFilter}
       renderActions={number => {

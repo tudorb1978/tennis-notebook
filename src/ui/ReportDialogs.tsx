@@ -26,6 +26,7 @@ export function ReportDialogs({ state }: { state: DialogState }) {
 function PDFOptions({ state }: { state: DialogState }) {
   const c = useTheme();
   const { panel, record, busy, exportMatchPDF, exportPlayerPDF, sharePlayerPDF } = state;
+  const [includeInsights, setIncludeInsights] = useState(false);
   const [include, setInclude] = useState(false);
   const performance = panel?.kind === 'export-performance-pdf' ? panel.report : null;
   const web = Platform.OS === 'web';
@@ -42,6 +43,13 @@ function PDFOptions({ state }: { state: DialogState }) {
         <T small muted>{performance ? 'Add totals for player behaviour and calls. Written notes stay private.'
           : 'Show match notes at the start of the PDF. Point logs also include point notes, behaviour, calls and custom adjustment reasons.'}</T>
       </Checkbox>}
+    {panel?.kind === 'export-match-pdf' &&
+      <Checkbox testID="pdf-insights" label="Include match insights" checked={includeInsights}
+        disabled={busy || !panel.hasInsights} onPress={() => setIncludeInsights(value => !value)}>
+        <T small bold>Include match insights</T>
+        <T small muted>{panel.hasInsights ? 'Add the insights and supporting figures at the end of the PDF.'
+          : 'No insights are available for this match yet.'}</T>
+      </Checkbox>}
     {performance ? <>
       <Button primary icon={web ? 'download' : 'report'} disabled={busy} testID="prepare-performance-pdf"
         onPress={() => void exportPlayerPDF(performance, include)}>{web ? 'Download PDF' : 'Prepare PDF'}</Button>
@@ -50,7 +58,7 @@ function PDFOptions({ state }: { state: DialogState }) {
       <View style={{ gap: 8 }}>
         {availableMatchPDFs(record.format).map(({ variant, title, description }) => <Button
           key={variant} testID={`match-pdf-${variant}`} label={`${title}. ${description}`} disabled={busy}
-          onPress={() => void exportMatchPDF(variant, title, include)}>
+          onPress={() => void exportMatchPDF(variant, title, { includeObservations: include, includeInsights })}>
           <Row style={{ flexWrap: 'nowrap', gap: 12 }}>
             <View style={{ padding: 9, borderRadius: 9, backgroundColor: c.soft }}><Icon name={reportIcons[variant]} color={c.accent} /></View>
             <View style={{ flex: 1, minWidth: 0 }}><T bold>{title}</T><T small muted>{description}</T></View>

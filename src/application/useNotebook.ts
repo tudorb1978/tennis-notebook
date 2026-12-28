@@ -222,7 +222,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
     setError('');
   };
   const openPanel = (kind: 'finish' | 'recording-mode' | 'correct' | 'settings' | 'match-details'
-    | 'pick-event-for-match' | 'pick-event-for-report' | 'export-match-pdf') => {
+    | 'pick-event-for-match' | 'pick-event-for-report') => {
     setError('');
     if (kind === 'settings') setNotice('');
     setPanel({ kind });

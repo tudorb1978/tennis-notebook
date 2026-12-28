@@ -18,7 +18,7 @@ export type Panel =
   | { kind: 'recording-mode' }
   | { kind: 'match-details' }
   | { kind: 'match-notes' }
-  | { kind: 'export-match-pdf' }
+  | { kind: 'export-match-pdf'; hasInsights: boolean }
   | { kind: 'export-performance-pdf'; report: PlayerPerformanceReport }
   | { kind: 'pdf-ready'; pdf: PreparedPDF; title: string; description: string }
   | { kind: 'pick-event-for-match' }

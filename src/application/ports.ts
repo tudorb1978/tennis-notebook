@@ -1,6 +1,6 @@
 import type { MatchRepository } from '../storage/repository.ts';
 import type { MatchRecord } from '../storage/model.ts';
-import type { MatchPDFVariant } from '../reports/pdf.ts';
+import type { MatchPDFExtras, MatchPDFVariant } from '../reports/matchPDFOptions.ts';
 import type { PlayerPerformanceReport } from '../reports/playerPerformance.ts';
 
 export interface PreparedPDF { uri: string; filename: string; canView: boolean }
@@ -9,7 +9,7 @@ export interface NotebookFiles {
   shareText(filename: string, contents: string, mimeType: string): Promise<void>;
   pickBackup(): Promise<string | null>;
   // A null result means the platform delivered a download directly.
-  exportMatchPDF(record: MatchRecord, variant: MatchPDFVariant, includeObservations: boolean): Promise<PreparedPDF | null>;
+  exportMatchPDF(record: MatchRecord, variant: MatchPDFVariant, extras: MatchPDFExtras): Promise<PreparedPDF | null>;
   exportPlayerPDF(report: PlayerPerformanceReport): Promise<PreparedPDF | null>;
   sharePlayerPDF?: (report: PlayerPerformanceReport) => Promise<void>;
   viewPDF(pdf: PreparedPDF): Promise<void>;

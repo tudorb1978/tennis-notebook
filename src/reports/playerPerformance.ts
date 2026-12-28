@@ -8,7 +8,10 @@ import type { MatchRecord } from '../storage/model.ts';
 import { formatNoteSummary } from './pointNotes.ts';
 import { resultLabel } from './report.ts';
 
+export interface EventFinding { id: string; page: number; expanded: boolean }
+
 export interface PerformanceFilters {
+  eventFinding?: EventFinding;
   period: 'all' | '1' | '3' | '6' | '12' | 'custom';
   customFrom: string;
   customTo: string;

@@ -1,3 +1,6 @@
+import { matchComparison, type MatchComparison } from './matchComparison.ts';
+import { reportInsights, type Insight } from './playerInsights.ts';
+import { limits, reportSample } from './insightEvidence.ts';
 import type { PointDetailStats } from '../domain/pointDetails.ts';
 import { PDFDocument, rgb } from 'pdf-lib';
 import type { PDFPage } from 'pdf-lib';
@@ -35,6 +38,7 @@ interface ReportWriter {
   pointDetails: (name: string, stats: PointDetailStats, section?: 'serve' | 'other', stage?: string) => void;
   pressurePoints: (names: readonly string[], stats: readonly PlayerStats[]) => void;
   matchNotes: (notes: string) => void;
+  matchInsights: (comparison: MatchComparison | null, cards: Insight[], player: string) => void;
   notesSummary: (summary: ReturnType<typeof pointNoteSummary>) => void;
   pointTable: (stage: PointByPointStage, intro: readonly TextBlock[]) => void;
 }
@@ -322,6 +326,35 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
       y -= 8;
     }
   }
+  function matchInsights(comparison: MatchComparison | null, cards: Insight[], player: string) {
+    if (!comparison && !cards.length) return;
+    // A comparison starts a dedicated closing page. A short list alone can
+    // fit below the last table, so keep the first finding with its heading.
+    if (comparison) newPage();
+    const intro: TextBlock[] = [['Match insights', 'lead', 9]];
+    if (comparison) {
+      group([...intro, [comparison.summary, 'body', 12]]);
+      comparisonTable('Player comparison', 'Metric', comparison.names,
+        comparison.rows.map(row => [row.label, ...row.values]), comparison.explanation);
+      intro.length = 0;
+    }
+    if (!cards.length) return;
+    intro.push([`Recorded highlights · ${player}`, 'heading', 4],
+      [`This match only. Each figure uses at least ${reportSample} observations with at least ${limits.coverage}% coverage.`, 'caption', 10]);
+    const findings = cards.map(({ title, observation, recent, comparison: other }) => {
+      const blocks: TextBlock[] = [[title, 'subheading', 1], [observation, 'body', other ? 1 : 9]];
+      // Single rates already include their counts in the observation.
+      if (other) blocks.push([
+        `${recent.label} ${recent.count}/${recent.total} · ${other.label} ${other.count}/${other.total}`, 'caption', 9,
+      ]);
+      return blocks;
+    });
+    findings[0]!.unshift(...intro);
+    // Keep the last two together so a longer report never ends with a lone finding.
+    const tail = findings.splice(-2);
+    findings.forEach(group);
+    group(tail.flat());
+  }
   function matchNotes(notes: string) {
     const title = layout(['Match notes', 'heading', 5]);
     const body = layout([notes, 'body', 14]);
@@ -441,7 +474,7 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
   doc.setCreator('tennis-notebook');
   doc.setProducer('tennis-notebook');
   newPage();
-  render({ group, summary, eventResults, statsTable, strokeTable, pointDetails, pressurePoints, matchNotes, notesSummary, pointTable });
+  render({ group, summary, eventResults, statsTable, strokeTable, pointDetails, pressurePoints, matchNotes, matchInsights, notesSummary, pointTable });
   for (const [index, item] of doc.getPages().entries()) {
     const number = `Page ${index + 1} of ${doc.getPageCount()}`;
     rule(item, 39);
@@ -460,7 +493,7 @@ function overviewStats(writer: ReportWriter, title: string, names: readonly [str
   pointDetails(names[0], stats.details, 'other');
 }
 
-export async function createMatchPDF(record: MatchRecord, assets: ReportAssets, variant: MatchPDFVariant = 'combined', includeObservations = false): Promise<Uint8Array> {
+export async function createMatchPDF(record: MatchRecord, assets: ReportAssets, variant: MatchPDFVariant = 'combined', includeObservations = false, includeInsights = false): Promise<Uint8Array> {
   const option = availableMatchPDFs(record.format).find(item => item.variant === variant);
   if (!option) throw new Error('This PDF is unavailable for the selected match format.');
   const title = `${record.players[0].name} vs ${record.players[1].name}`;
@@ -482,11 +515,10 @@ export async function createMatchPDF(record: MatchRecord, assets: ReportAssets, 
       if (includeObservations && variant === 'combined') notesSummary(pointNoteSummary(points, names));
     }
 
-    if (variant === 'summary') return;
     const showPoints = variant === 'point-by-point' || variant === 'combined';
     // A single set has the same figures as the match summary already in the combined report.
     const showSetStats = variant === 'match-and-sets' || (variant === 'combined' && record.format.stages.length > 1);
-    const stages = buildPointByPoint(projection, names, includeObservations);
+    const stages = variant === 'summary' ? [] : buildPointByPoint(projection, names, includeObservations);
     const logIntro: TextBlock[] = [
       ['Point by point', 'heading', 4],
       [`Scores are shown before each point, with ${names[0]} first. Green W and blue L show whether ${names[0]} won or lost the point.`, 'caption', 8],
@@ -509,6 +541,9 @@ export async function createMatchPDF(record: MatchRecord, assets: ReportAssets, 
         }
         pointDetails(names[0], stage.stats.details, 'other', stage.title);
       }
+    }
+    if (includeInsights) {
+      writer.matchInsights(matchComparison(projection, names), reportInsights({ kind: 'match', match: record, stages: [] }), names[0]);
     }
   });
 }

@@ -152,6 +152,15 @@ Each percentage uses combined counts across the period. Winning 2 of 3 break poi
 
 Trends stays on screen. Choose **Summary** for a printable player report.
 
+### Match and event insights
+
+Open **Match report → Overview** or **Event stats**. Tap **Show all** to expand the highlights. A finding needs at least eight relevant observations per rate and at least 70% coverage. When there is too little evidence, the section stays hidden.
+
+- Tap a match highlight to see the counts behind it. For multi-set matches, tap a set to open its statistics. For pressure, recovery and momentum, **View in Situations** opens the corresponding comparison.
+- In a completed match with at least 16 points recorded, **Compare players** can highlight differences in serve, return, strokes, pressure points and rally length. A stroke balance counts winners minus unforced errors on recorded endings. We need at least eight such endings for the stroke, at least three for each player and a difference of four or more. The app does not count every stroke attempted. A comparison can suggest what mattered without establishing why someone won.
+- Rate comparisons between players need a gap of at least 12 percentage points, equivalent to at least three points in the smaller sample. A point with several pressure labels counts once. Rows can overlap, so avoid adding the differences together.
+- Event insights use the current player, event and date filters. They pool the recorded points, including play before a pause or retirement. Tap a highlight to see the contributing matches. Opening a report and returning keeps your place in the list.
+
 ### Player insights
 
 Open **Performance → Insights** to review the latest ten completed matches. Tap the player and period to change the selection or focus on **Serve & return**, **Shots & errors**, **Rally length**, **Pressure**, **Recovery** or **Momentum**. Tap a finding to see the counts, coverage and contributing matches. In a comparison, use **Recent** and **Previous** to switch match lists. Opening a match and coming back keeps the selected finding and page.
@@ -207,6 +216,8 @@ Choose a set to zoom in. Tap the chart or use the arrows for the exact point, it
 ## PDF reports
 
 Choose **PDF report** from a match, event or player report. On Android, prepare the PDF to view or share it. Browsers download the file and can also share event or player PDFs when supported.
+
+**Include match insights** adds the same highlights shown in Overview and any player comparison to the end of all four match PDF formats. It starts off for each export and is unavailable when there are no findings. You can share the figures while keeping your notes private.
 
 **Include personal observations** starts off for each export. Names, match details, measurements, scores and server changes still appear where relevant. Custom score adjustment reasons appear as **Other** unless included. The setting affects PDFs only. CSV files and backups can contain personal notes.
 

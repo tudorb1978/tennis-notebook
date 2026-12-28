@@ -1,5 +1,6 @@
 import { PlayerInsights } from './PlayerInsights.tsx';
-import { initialInsights } from '../reports/playerInsights.ts';
+import { ReportInsights } from './ReportInsights.tsx';
+import { initialInsights, reportInsights } from '../reports/playerInsights.ts';
 import { PlayerSituations } from './Situations.tsx';
 import { initialSituation } from '../reports/situations.ts';
 import type { TrendSelection } from '../reports/trends.ts';
@@ -45,7 +46,7 @@ export function PlayerPerformance({ players, matches, playerId, event, hasEvents
   const [situation, setSituation] = useState(returnFilters?.situation ?? initialSituation);
   const [section, setSection] = useState(returnFilters?.insights ? 'insights' : returnFilters?.trend ? 'trends' : returnFilters?.situation ? 'situations' : 'summary');
   const [filtersOpen, setFiltersOpen] = useState(returnFilters?.filtersOpen ?? !event);
-  const [showMatches, setShowMatches] = useState(!!returnFilters && !returnFilters.trend && !returnFilters.insights);
+  const [showMatches, setShowMatches] = useState(!!returnFilters && !returnFilters.trend && !returnFilters.insights && !returnFilters.eventFinding);
   const [period, setPeriod] = useState<Period>(returnFilters?.period ?? 'all');
   const today = localDate();
   const [customFrom, setCustomFrom] = useState(() => returnFilters?.customFrom ?? monthsBefore(today, 1));
@@ -56,13 +57,18 @@ export function PlayerPerformance({ players, matches, playerId, event, hasEvents
   const name = players.find(player => player.id === playerId)?.name ?? 'Player';
   const dateRange = period === 'all' ? event?.dateLabel ?? 'All dates' : `${from} to ${to}`;
   const scope = `${event?.name ?? 'All events'} · ${dateRange}`;
-  const report = useMemo(() => {
+  const summary = useMemo(() => {
     if ((!event && section !== 'summary') || !valid || !playerId) return null;
     // The event group already has the exact event identity and is ordered newest first.
     const included = (event?.matches ?? matches).filter(match => match.players[0].id === playerId &&
       (!from || match.date >= from) && (!to || match.date <= to));
-    return playerPerformance(event ? included.reverse() : included, name, scope, event?.name);
+    if (event) included.reverse();
+    return {
+      report: playerPerformance(included, name, scope, event?.name),
+      findings: event ? reportInsights({ kind: 'event', matches: included }) : [],
+    };
   }, [matches, playerId, event, section, from, to, valid, name, scope]);
+  const report = summary?.report;
   const notice = report && performanceNotice(report);
   const expanded = columns || filtersOpen;
 
@@ -156,6 +162,9 @@ export function PlayerPerformance({ players, matches, playerId, event, hasEvents
               {performanceCountLabels(report).map((label, index) => <T key={label} small={index !== 0} bold={index === 0}
                 style={{ color: index === 0 ? c.courtInk : c.courtSub, fontVariant: ['tabular-nums'] }}>{label}</T>)}
             </Card>
+            {event && <ReportInsights scope="event" busy={busy} cards={summary.findings}
+              initial={returnFilters?.eventFinding}
+              onMatch={(id, eventFinding) => onResult(id, { period, customFrom, customTo, filtersOpen, eventFinding })} />}
             {report.results.length > 0 && <Card style={{ gap: 8, padding: 12 }}>
               <Button quiet compact disabled={busy} onPress={() => setShowMatches(!showMatches)}
                 style={{ minHeight: 44, paddingVertical: 0 }} label={showMatches ? 'Hide match results' : 'Show match results'}>

@@ -30,6 +30,7 @@ function fixture() {
     });
   }
   const situations = require('../fixtures/situationLibrary.ts').situationLibrary();
+  for (const match of situations.matches) match.eventId = 'riley-autumn';
   players.push(...situations.players);
   matches.push(...situations.matches);
   const extra = require('../fixtures/shotLibrary.ts').shotLibrary();
@@ -190,5 +191,23 @@ function fixture() {
       await button('Close').click();
     }
     console.log('PASS Factual pressure, recovery and momentum comparisons with match evidence');
+    await page.getByTestId('back-to-matches').click();
+    await button('Riley (demo)').click();
+    await button('Event performance').first().click();
+    await page.getByTestId('event-insights-toggle').click();
+    await page.getByTestId('event-insight-pressure-breakChance').click();
+    await button('Next ›').click();
+    const earliest = page.getByTestId('insight-match-riley-0');
+    await earliest.click();
+    await page.getByTestId('match-comparison').click();
+    await expect(page.getByText(/A break, set or match point counts once/)).toBeVisible();
+    await button('Close').click();
+    await page.getByTestId('match-insights-toggle').click();
+    await page.getByTestId('match-insight-pressure-breakChance').click();
+    await page.getByTestId('insight-show-situation').click();
+    await expect(page.getByTestId('match-report-situations')).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('back-to-matches').click();
+    await expect(earliest).toBeVisible();
+    console.log('PASS Event evidence opens a match, its player comparison and situations, then restores the page');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

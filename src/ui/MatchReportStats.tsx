@@ -25,7 +25,7 @@ function PlayerHeading({ side, name }: { side: (typeof sides)[number]; name: str
   </View>;
 }
 
-function SideBySideTable({ names, rows, label }: { names: PlayerNames; rows: readonly MetricRow[]; label: string }) {
+export function SideBySideTable({ names, rows, label }: { names: PlayerNames; rows: readonly MetricRow[]; label: string }) {
   const c = useTheme();
   return <View style={[styles.frame, { borderColor: c.line }]}>
     <View style={[styles.row, { backgroundColor: c.court }]}>

@@ -1,8 +1,11 @@
 import { situationInsights } from './situationInsights.ts';
 import { shotInsights, rallyInsights } from './shotInsights.ts';
-import { changed, evidence, limits, pairedGap, recurring, sufficient, type Coverage, type Measured } from './insightEvidence.ts';
+import { changed, evidence, limits, pairedGap, recurring, sufficient, type Coverage, type InsightPeriod, type Measured } from './insightEvidence.ts';
 import { findMetric, type TrendMetric } from './trendMetrics.ts';
-import { rateLabel, type TrendPeriod, type TrendWindow } from './trends.ts';
+import type { MatchRecord } from '../storage/model.ts';
+import { matchSummary } from '../storage/validateHistory.ts';
+import type { SituationSelection } from './situations.ts';
+import { buildPeriod, rateLabel, type TrendPeriod, type TrendWindow } from './trends.ts';
 
 export const topics = [
   { value: 'serve', label: 'Serve & return' }, { value: 'shots', label: 'Shots & errors' },
@@ -34,6 +37,7 @@ export interface Insight {
   recent: Measured;
   comparison?: Measured;
   trend?: boolean;
+  situation?: SituationSelection;
 }
 
 const allService: Coverage = ({ stats: { players: [p] } }) => ({ count: p.servicePoints, total: p.servicePoints });
@@ -63,7 +67,31 @@ export function playerInsights(recent: TrendPeriod, previous: TrendPeriod, windo
   if (recent.entries.length < limits.matches) return [];
   const comparable = previous.entries.length >= limits.matches
     && (!window.endsWith('m') || previous.entries.length === parseInt(window, 10));
-  const prior = comparable ? previous : null;
+  return findInsights(recent, comparable ? previous : null, topic);
+}
+
+type ReportSource =
+  | { kind: 'match'; match: MatchRecord; stages: NonNullable<InsightPeriod['stages']> }
+  | { kind: 'event'; matches: readonly MatchRecord[] };
+
+// Event stats already select the exact event, player and date range. Include
+// the same played points here, even for a retirement or a match still in play.
+export function reportInsights(source: ReportSource): Insight[] {
+  const matches = source.kind === 'match' ? [source.match] : source.matches;
+  const entries = matches.flatMap(match => {
+    if (match.firstServer === null) return [];
+    const summary = matchSummary(match);
+    return summary.pointCount ? [{ match, summary }] : [];
+  });
+  if (!entries.length) return [];
+  const period: InsightPeriod = {
+    ...buildPeriod(entries), report: source.kind,
+    ...(source.kind === 'match' && { stages: source.stages }),
+  };
+  return findInsights(period, null, 'all');
+}
+
+function findInsights(recent: InsightPeriod, prior: TrendPeriod | null, topic: Topic): Insight[] {
   const byTopic = topics.flatMap(({ value }) => {
     if (value === 'all' || (topic !== 'all' && value !== topic)) return [];
     switch (value) {
@@ -93,7 +121,7 @@ export function playerInsights(recent: TrendPeriod, previous: TrendPeriod, windo
   return [...new Set([...chosen, ...ranked])].slice(0, limits.cards);
 }
 
-function serveInsights(recent: TrendPeriod, previous: TrendPeriod | null) {
+function serveInsights(recent: InsightPeriod, previous: TrendPeriod | null) {
   const cards: Insight[] = [];
   function read(id: string, coverage: Coverage, label: string) {
     return evidence(recent, findMetric(id).item, coverage, label);
@@ -149,7 +177,7 @@ function serveInsights(recent: TrendPeriod, previous: TrendPeriod | null) {
           explanation: 'All recorded points in this role count, including aces and double faults. This highlights a share of 60% or more, or 40% or less.',
         });
       }
-    } else if (isDouble && now.rate >= 10 && recurring(now, r => r >= 8)) {
+    } else if (isDouble && (!recent.report || now.count >= 3) && now.rate >= 10 && recurring(now, r => r >= 8)) {
       cards.push({
         id, title, area, coverageLabel, recent: now, group: 'focus',
         observation: `${now.count} of ${now.total} known service outcomes were double faults (${rateLabel(now.rate)}).`,

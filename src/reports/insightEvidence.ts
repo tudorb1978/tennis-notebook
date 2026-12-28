@@ -1,3 +1,4 @@
+import type { PointByPointStage } from './pointByPoint.ts';
 import type { Sample, TrendMetric, TrendSummary } from './trendMetrics.ts';
 import { percent, trendSeries, type TrendPeriod } from './trends.ts';
 
@@ -5,9 +6,17 @@ import { percent, trendSeries, type TrendPeriod } from './trends.ts';
 // tests or performance targets for junior players.
 export const limits = { sample: 30, matches: 3, coverage: 70, coverageChange: 15, support: 60, cards: 6 };
 
+// A report describes the points actually recorded in its scope. A player
+// insight additionally needs evidence that the finding recurs across matches.
+export const reportSample = 8;
+export type InsightPeriod = TrendPeriod & {
+  report?: 'match' | 'event';
+  stages?: readonly Pick<PointByPointStage, 'title' | 'stats'>[];
+};
+
 export type Coverage = (summary: TrendSummary) => Sample;
 
-export function evidence(period: TrendPeriod, metric: Pick<TrendMetric, 'read'>, coverage: Coverage, label: string) {
+export function evidence(period: InsightPeriod, metric: Pick<TrendMetric, 'read'>, coverage: Coverage, label: string) {
   const series = trendSeries(period, metric);
   const observed = { count: 0, total: 0 };
   for (const { summary } of period.entries) {
@@ -15,8 +24,16 @@ export function evidence(period: TrendPeriod, metric: Pick<TrendMetric, 'read'>,
     observed.count += sample.count;
     observed.total += sample.total;
   }
+  const entry = period.entries[0];
+  // Only the serve, shot and rally metrics read set statistics. Sequences
+  // can cross set boundaries and use the full point index instead.
+  const sets = entry && period.stages && period.stages.length > 1
+    ? period.stages.map(({ title, stats }) => ({ title, ...metric.read({ ...entry.summary, stats }) }))
+    : undefined;
   return {
-    label, observed, coverage: percent(observed), from: period.from, to: period.to,
+    ...(period.report && { report: period.report }),
+    ...(sets && { sets }),
+    label: period.report && label === 'Recent' ? (period.report === 'match' ? 'This match' : 'This event') : label, observed, coverage: percent(observed), from: period.from, to: period.to,
     count: series.count, total: series.total, rate: series.rate, matches: series.matches,
   };
 }
@@ -24,9 +41,9 @@ export type Evidence = ReturnType<typeof evidence>;
 export type Measured = Evidence & { rate: number; coverage: number };
 
 export function sufficient(data: Evidence): data is Measured {
-  return data.total >= limits.sample && data.rate !== null
-    && data.coverage !== null && data.coverage >= limits.coverage
-    && data.matches.filter(m => m.total >= 3).length >= limits.matches;
+  if (data.rate === null || data.coverage === null || data.coverage < limits.coverage) return false;
+  if (data.report) return data.total >= reportSample;
+  return data.total >= limits.sample && data.matches.filter(m => m.total >= 3).length >= limits.matches;
 }
 
 function without(data: Measured, match: Sample) {
@@ -36,6 +53,7 @@ function without(data: Measured, match: Sample) {
 // Require the pattern to recur and survive removing any one match. Tiny
 // samples still contribute to the pooled percentage, never a deciding vote.
 export function recurring(data: Measured, test: (rate: number) => boolean) {
+  if (data.report) return test(data.rate);
   let support = 0;
   for (const match of data.matches) {
     if (!test(without(data, match))) return false;
@@ -49,6 +67,7 @@ export function recurring(data: Measured, test: (rate: number) => boolean) {
 export function pairedGap(a: Measured, b: Measured, minimum: number) {
   const sign = Math.sign(a.rate - b.rate);
   if (Math.abs(a.rate - b.rate) < minimum) return false;
+  if (a.report && b.report) return true;
   let support = 0, contributing = 0;
   for (const [index, left] of a.matches.entries()) {
     const right = b.matches[index]!;

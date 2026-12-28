@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
-import { Modal, ScrollView, View, useWindowDimensions } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { View, useWindowDimensions } from 'react-native';
+import { InsightEvidence } from './InsightEvidence.tsx';
 import { groups, playerInsights, topics, type Insight, type InsightSelection } from '../reports/playerInsights.ts';
-import { limits, type Measured } from '../reports/insightEvidence.ts';
-import { rateLabel, trendPeriods, windows } from '../reports/trends.ts';
+import { limits } from '../reports/insightEvidence.ts';
+import { trendPeriods, windows } from '../reports/trends.ts';
 import type { MatchRecord, PlayerProfile } from '../storage/model.ts';
 import { Icon } from './Icon.tsx';
-import { Button, Card, Choices, Divider, Eyebrow, Row, Stack, T, useContentWidth, useLayout, useTheme } from './kit.tsx';
+import { Button, Card, Choices, Eyebrow, Row, Stack, T, useContentWidth, useTheme } from './kit.tsx';
 
 interface Navigation {
   selection: InsightSelection;
@@ -34,88 +34,6 @@ function Finding({ card, onPress }: { card: Insight; onPress: () => void }) {
       </Row>
     </View>
   </Button>;
-}
-
-function Measure({ sample, secondary }: { sample: Measured; secondary: boolean }) {
-  const c = useTheme();
-  return <View style={{ gap: 5 }}>
-    <Row style={{ justifyContent: 'space-between' }}>
-      <T small bold>{sample.label} · {sample.count}/{sample.total}</T>
-      <T bold>{rateLabel(sample.rate)}</T>
-    </Row>
-    <View style={{ height: 7, backgroundColor: c.bg, borderRadius: 5 }}>
-      <View style={{ height: 7, borderRadius: 5, width: `${sample.rate}%`, backgroundColor: secondary ? '#72978b' : c.accent }} />
-    </View>
-  </View>;
-}
-
-function Evidence({ card, selection, onChange, onOpen, busy }: Navigation & { card: Insight }) {
-  const c = useTheme();
-  const layout = useLayout();
-  const { recent, comparison, trend } = card;
-  const shown = trend && selection.previous && comparison ? comparison : recent;
-  const paired = !trend && comparison;
-  const rows = shown.matches.map((match, i) => ({ match, other: paired ? paired.matches[i] : undefined }))
-    .filter(({ match, other }) => match.total || other?.total).reverse();
-  const size = 6;
-  const page = selection.page ?? 0;
-  const close = () => onChange({ window: selection.window, topic: selection.topic ?? 'all' });
-  const coverage = (sample: Measured) => `${sample.observed.count}/${sample.observed.total} (${rateLabel(sample.coverage)})`;
-  return <Modal visible transparent animationType="fade" onRequestClose={close}>
-    <SafeAreaView style={layout.modal}>
-      <View style={layout.sheet}>
-        <Row style={{ paddingHorizontal: 14, paddingVertical: 5, backgroundColor: c.card, flexWrap: 'nowrap' }}>
-          <T bold style={{ flex: 1 }}>Insight evidence</T>
-          <Button quiet compact icon="close" onPress={close}>Close</Button>
-        </Row>
-        <ScrollView contentContainerStyle={layout.dialogContent}>
-          <Card style={{ gap: 10, padding: 14 }}>
-            <T bold style={{ fontSize: 19, lineHeight: 25 }}>{card.title}</T>
-            <T small>{card.observation}</T>
-            <Measure sample={recent} secondary={false} />
-            {comparison && <Measure sample={comparison} secondary />}
-            <T small muted>{card.explanation}</T>
-            <Divider />
-            {card.area === 'Pressure' || card.id === 'momentum-score' ?
-              <T small muted>This comparison uses the recorded score. Shot details are optional.</T> :
-              <View style={{ gap: 5 }}>
-                <T small bold>Recording coverage · {card.coverageLabel}</T>
-                <T small muted>{trend ? 'Recent · ' : ''}{coverage(recent)}{trend && comparison ? `\nPrevious · ${coverage(comparison)}` : ''}</T>
-              </View>}
-          </Card>
-          <Card style={{ gap: 8, padding: 12 }}>
-            <T bold>Contributing matches · {rows.length}</T>
-            {trend && <Choices compact columns={2} value={selection.previous ? 'previous' : 'recent'}
-              options={[{ value: 'recent', label: 'Recent' }, { value: 'previous', label: 'Previous' }]}
-              onChange={v => onChange({ ...selection, previous: v === 'previous', page: 0 })} />}
-            <T small muted>{shown.from} – {shown.to}</T>
-            {paired && <T small muted>{card.area === 'Recovery' || card.id === 'momentum-runs' ? 'Next points won' : 'Points won'} in each group. A dash means no sample.</T>}
-            {rows.slice(page * size, (page + 1) * size).map(({ match, other }) =>
-              <Button key={match.id} testID={`insight-match-${match.id}`} disabled={busy} onPress={() => onOpen(match.id)}
-                label={`Open match vs ${match.opponent}, ${match.date}`} style={{ backgroundColor: c.bg, padding: 10 }}>
-                <Row style={{ flexWrap: 'nowrap' }}>
-                  <View style={{ flex: 1, gap: 3 }}>
-                    <T small bold>vs {match.opponent} · {match.score}</T>
-                    <T small muted>{[match.date, match.event, match.round].filter(Boolean).join(' · ')}</T>
-                    {[match, ...(other ? [other] : [])].map((value, i) =>
-                      <T key={i} small bold style={{ color: c.accent }}>
-                        {paired ? `${i ? paired.label : recent.label} · ` : ''}
-                        {value.total ? `${value.count}/${value.total} (${rateLabel(value.rate)})` : '—'}
-                      </T>)}
-                  </View>
-                  <Icon name="chevron-right" color={c.sub} size={15} />
-                </Row>
-              </Button>)}
-            {rows.length > size && <Row style={{ justifyContent: 'space-between' }}>
-              <Button compact label="Previous matches" disabled={!page} onPress={() => onChange({ ...selection, page: page - 1 })}>Previous</Button>
-              <T small muted>{page + 1} / {Math.ceil(rows.length / size)}</T>
-              <Button compact disabled={(page + 1) * size >= rows.length} onPress={() => onChange({ ...selection, page: page + 1 })}>Next ›</Button>
-            </Row>}
-          </Card>
-        </ScrollView>
-      </View>
-    </SafeAreaView>
-  </Modal>;
 }
 
 export function PlayerInsights({ players, matches, playerId, onPlayer, ...nav }: Navigation & {
@@ -196,6 +114,7 @@ export function PlayerInsights({ players, matches, playerId, onPlayer, ...nav }:
         </View>
       </View>;
     })}
-    {open && <Evidence card={open} {...nav} />}
+    {open && <InsightEvidence card={open} selection={selection} busy={nav.busy} onOpen={nav.onOpen}
+      onClose={() => onChange({ window, topic })} onChange={detail => onChange({ ...selection, ...detail })} />}
   </Stack>;
 }

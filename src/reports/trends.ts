@@ -23,7 +23,7 @@ function daysBefore(date: string, days: number) {
   return result.toISOString().slice(0, 10);
 }
 
-function buildPeriod(entries: Entry[], from = entries[0]?.match.date, to = entries.at(-1)?.match.date) {
+export function buildPeriod(entries: Entry[], from = entries[0]?.match.date, to = entries.at(-1)?.match.date) {
   return { entries, from, to };
 }
 

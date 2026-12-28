@@ -14,9 +14,9 @@ export const notebookDependencies: NotebookDependencies = {
   files: {
     shareText,
     pickBackup,
-    async exportMatchPDF(record, variant, includeObservations) {
-      if (Platform.OS === 'web') { await sharePDF(record, variant, includeObservations); return null; }
-      return prepareMatchPDF(record, variant, includeObservations);
+    async exportMatchPDF(record, variant, extras) {
+      if (Platform.OS === 'web') { await sharePDF(record, variant, extras); return null; }
+      return prepareMatchPDF(record, variant, extras);
     },
     async exportPlayerPDF(report) {
       if (Platform.OS === 'web') { await downloadPlayerPerformancePDF(report); return null; }

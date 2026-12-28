@@ -1,15 +1,16 @@
-import { evidence, pairedGap, sufficient } from './insightEvidence.ts';
+import { evidence, type InsightPeriod, pairedGap, sufficient } from './insightEvidence.ts';
 import { analyseMomentum } from './momentum.ts';
 import type { Insight } from './playerInsights.ts';
-import { analyseSituations, initialSituation } from './situations.ts';
+import { analyseSituations, initialSituation, type SituationSelection } from './situations.ts';
 import type { Sample, TrendSummary } from './trendMetrics.ts';
-import { rateLabel, type TrendPeriod } from './trends.ts';
+import { rateLabel } from './trends.ts';
 
 type Pair = { left: Sample; right: Sample; coverage: Sample };
 type Comparison = {
   id: string;
   area: 'Pressure' | 'Recovery' | 'Momentum';
   title: string;
+  situation: SituationSelection;
   labels: [string, string];
   describe: (a: string, b: string) => string;
   explanation: string;
@@ -35,6 +36,7 @@ const boundary = 'Only the very next point counts. Sequences stop at score adjus
 
 function pressurePairs(): Comparison[] {
   return pressures.map(([context, title, left, right, a, b]) => ({
+    situation: { ...initialSituation, view: 'pressure', context },
     id: `pressure-${context}`, area: 'Pressure', title, labels: [left, right],
     describe: (first, second) => `Won ${first} ${a} and ${second} ${b}.`,
     coverageLabel: 'Eligible points with a score',
@@ -53,6 +55,7 @@ function recoveryPairs(): Comparison[] {
   return responses.map(([trigger, title, left, right, a, b]) => {
     const needsEnding = trigger === 'unforced' || trigger === 'doubleFault';
     return {
+      situation: { ...initialSituation, trigger },
       id: `recovery-${trigger}`, area: 'Recovery', title, labels: [left, right],
       describe: (first, second) => `After ${a}, the player won the next point ${first} of the time, compared with ${second} after ${b}.`,
       explanation: boundary + (trigger === 'unforced' ? ' Double faults are separate from unforced errors.'
@@ -82,6 +85,7 @@ function momentumPairs(): Comparison[] {
     return result;
   }
   return [{
+    situation: { ...initialSituation, view: 'momentum', momentum: 'loss3' },
     id: 'momentum-runs', area: 'Momentum', title: 'After three points in a row',
     labels: ['After 3 losses', 'After 3 wins'],
     describe: (lost, won) => `After losing three points in a row, the player won the next point ${lost} of the time, compared with ${won} after winning three in a row.`,
@@ -95,6 +99,7 @@ function momentumPairs(): Comparison[] {
       } };
     },
   }, {
+    situation: { ...initialSituation, view: 'momentum', momentum: 'ahead' },
     id: 'momentum-score', area: 'Momentum', title: 'Ahead or behind in the set',
     labels: ['Ahead in games', 'Behind in games'],
     describe: (ahead, behind) => `Won ${ahead} of points when ahead in games and ${behind} when behind.`,
@@ -111,7 +116,7 @@ function momentumPairs(): Comparison[] {
 
 const comparisons = { pressure: pressurePairs, recovery: recoveryPairs, momentum: momentumPairs };
 
-export function situationInsights(period: TrendPeriod, topic: keyof typeof comparisons) {
+export function situationInsights({ stages: _stages, ...period }: InsightPeriod, topic: keyof typeof comparisons) {
   const cards: Insight[] = [];
   for (const spec of comparisons[topic]()) {
     // Evidence reads both sides and recording coverage independently. Run
@@ -125,7 +130,7 @@ export function situationInsights(period: TrendPeriod, topic: keyof typeof compa
     if (!sufficient(recent) || !sufficient(comparison) || !pairedGap(recent, comparison, 12)) continue;
     const gap = Math.round(Math.abs(recent.rate - comparison.rate) * 10) / 10;
     cards.push({
-      id: spec.id, title: spec.title, area: spec.area, group: 'pattern', recent, comparison,
+      situation: spec.situation, id: spec.id, title: spec.title, area: spec.area, group: 'pattern', recent, comparison,
       coverageLabel: spec.coverageLabel,
       observation: spec.describe(rateLabel(recent.rate), rateLabel(comparison.rate)),
       explanation: `${spec.explanation} The gap was ${gap} percentage points. We highlight gaps of at least 12 percentage points.`,

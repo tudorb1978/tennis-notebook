@@ -150,7 +150,7 @@ function Main() {
           />
           : record && projection ? tab === 'report'
             ? <MatchReport initialSituation={state.eventReturn?.situation} key={record.id} record={record} projection={projection} scoreboard={scoreboard} busy={busy}
-              onExportPDF={() => openPanel('export-match-pdf')}
+              onExportPDF={hasInsights => { state.setError(''); state.setPanel({ kind: 'export-match-pdf', hasInsights }); }}
               onExportCSV={() => void exportMatchCSV()}
               onEditNotes={openMatchNotes}
               renderPointActions={({ id, point }) => <PointActions state={state} id={id} observations={point.observations} />}

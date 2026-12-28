@@ -1,5 +1,10 @@
 import type { MatchFormat } from '../domain/scoring.ts';
 
+export interface MatchPDFExtras {
+  includeObservations: boolean;
+  includeInsights: boolean;
+}
+
 export const matchPDFOptions = [
   { variant: 'summary', title: 'Match stats summary', description: 'Overall statistics for both players.' },
   { variant: 'match-and-sets', title: 'Match & set stats summaries', description: 'Match summary plus stats for each set and any deciding tie-break.' },

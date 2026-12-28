@@ -1,3 +1,4 @@
+import type { MatchPDFExtras } from './matchPDFOptions.ts';
 import { Platform } from 'react-native';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
@@ -118,16 +119,16 @@ function matchPDFFilename(record: MatchRecord, variant: MatchPDFVariant): string
   return `${players.join('-vs-')}-${record.date}-${variant}.pdf`;
 }
 
-export function prepareMatchPDF(record: MatchRecord, variant: MatchPDFVariant, includeObservations: boolean): Promise<PreparedPDF> {
-  return prepareReportPDF(matchPDFFilename(record, variant), assets => createMatchPDF(record, assets, variant, includeObservations));
+export function prepareMatchPDF(record: MatchRecord, variant: MatchPDFVariant, extras: MatchPDFExtras): Promise<PreparedPDF> {
+  return prepareReportPDF(matchPDFFilename(record, variant), assets => createMatchPDF(record, assets, variant, extras.includeObservations, extras.includeInsights));
 }
 
 export function preparePlayerPerformancePDF(report: PlayerPerformanceReport): Promise<PreparedPDF> {
   return prepareReportPDF(performanceFilename(report), assets => createPlayerPerformancePDF(report, assets));
 }
 
-export function sharePDF(record: MatchRecord, variant: MatchPDFVariant, includeObservations: boolean): Promise<void> {
-  return shareReportPDF(matchPDFFilename(record, variant), assets => createMatchPDF(record, assets, variant, includeObservations));
+export function sharePDF(record: MatchRecord, variant: MatchPDFVariant, extras: MatchPDFExtras): Promise<void> {
+  return shareReportPDF(matchPDFFilename(record, variant), assets => createMatchPDF(record, assets, variant, extras.includeObservations, extras.includeInsights));
 }
 
 export function downloadPlayerPerformancePDF(report: PlayerPerformanceReport): Promise<void> {

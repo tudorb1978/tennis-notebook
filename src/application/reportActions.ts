@@ -1,5 +1,5 @@
 import type { PlayerPerformanceReport } from '../reports/playerPerformance.ts';
-import type { MatchPDFVariant } from '../reports/pdf.ts';
+import type { MatchPDFExtras, MatchPDFVariant } from '../reports/matchPDFOptions.ts';
 import { reportCSV } from '../reports/report.ts';
 import type { MatchRecord } from '../storage/model.ts';
 import type { NotebookFiles, PreparedPDF, RunOperation } from './ports.ts';
@@ -11,10 +11,11 @@ export function reportActions(files: NotebookFiles, record: MatchRecord | null, 
     setPanel(pdf ? { kind: 'pdf-ready', pdf, title, description } : null);
   }
 
-  const exportMatchPDF = (variant: MatchPDFVariant, title: string, include: boolean) => run('Preparing PDF…', async () => {
+  const exportMatchPDF = (variant: MatchPDFVariant, title: string, extras: MatchPDFExtras) => run('Preparing PDF…', async () => {
     if (!record) return;
-    const pdf = await files.exportMatchPDF(record, variant, include);
-    ready(pdf, title, `${record.players[0].name} vs ${record.players[1].name}`, include);
+    const pdf = await files.exportMatchPDF(record, variant, extras);
+    const details = `${record.players[0].name} vs ${record.players[1].name}`;
+    ready(pdf, title, extras.includeInsights ? details + ' · Match insights included' : details, extras.includeObservations);
   });
   const exportPlayerPDF = (report: PlayerPerformanceReport, include: boolean, share = false) => run('Preparing PDF…', async () => {
     // Apply the same privacy choice to download, native preview and web sharing.
