@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Modal, ScrollView, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { groups, playerInsights, type Insight, type InsightSelection } from '../reports/playerInsights.ts';
+import { groups, playerInsights, topics, type Insight, type InsightSelection } from '../reports/playerInsights.ts';
 import { limits, type Measured } from '../reports/insightEvidence.ts';
 import { rateLabel, trendPeriods, windows } from '../reports/trends.ts';
 import type { MatchRecord, PlayerProfile } from '../storage/model.ts';
@@ -68,7 +68,7 @@ function Evidence({ card, selection, onChange, onOpen, busy }: Navigation & { ca
     .filter(({ match, other }) => match.total || other?.total).reverse();
   const size = 6;
   const page = selection.page ?? 0;
-  const close = () => onChange({ window: selection.window });
+  const close = () => onChange({ window: selection.window, topic: selection.topic ?? 'all' });
   const coverage = (sample: Measured) => `${sample.observed.count}/${sample.observed.total} (${rateLabel(sample.coverage)})`;
   return <Modal visible transparent animationType="fade" onRequestClose={close}>
     <SafeAreaView style={layout.modal}>
@@ -95,7 +95,7 @@ function Evidence({ card, selection, onChange, onOpen, busy }: Navigation & { ca
               options={[{ value: 'recent', label: 'Recent' }, { value: 'previous', label: 'Previous' }]}
               onChange={v => onChange({ ...selection, previous: v === 'previous', page: 0 })} />}
             <T small muted>{shown.from} – {shown.to}</T>
-            {paired && <T small muted>Points won on {card.area === 'Serving' ? 'own serve' : 'opponent’s serve'}. A dash means no sample.</T>}
+            {paired && <T small muted>{card.area === 'Rally length' ? 'Points won by rally length.' : card.area === 'Serving' ? 'Points won on own serve.' : 'Points won on opponent’s serve.'} A dash means no sample.</T>}
             {rows.slice(page * size, (page + 1) * size).map(({ match, other }) =>
               <Button key={match.id} testID={`insight-match-${match.id}`} disabled={busy} onPress={() => onOpen(match.id)}
                 label={`Open match vs ${match.opponent}, ${match.date}`} style={{ backgroundColor: c.bg, padding: 10 }}>
@@ -105,7 +105,7 @@ function Evidence({ card, selection, onChange, onOpen, busy }: Navigation & { ca
                     <T small muted>{[match.date, match.event, match.round].filter(Boolean).join(' · ')}</T>
                     {[match, ...(other ? [other] : [])].map((value, i) =>
                       <T key={i} small bold style={{ color: c.accent }}>
-                        {paired ? (i ? '2nd serve · ' : '1st serve · ') : ''}
+                        {paired ? `${i ? paired.label : recent.label} · ` : ''}
                         {value.total ? `${value.count}/${value.total} (${rateLabel(value.rate)})` : '—'}
                       </T>)}
                   </View>
@@ -128,14 +128,14 @@ export function PlayerInsights({ players, matches, playerId, onPlayer, ...nav }:
   players: readonly PlayerProfile[]; matches: readonly MatchRecord[]; playerId: string; onPlayer: (id: string) => void;
 }) {
   const { selection, onChange } = nav;
-  const { window } = selection;
+  const { window, topic = 'all' } = selection;
   const c = useTheme();
   const wide = useContentWidth() / useWindowDimensions().fontScale >= 760;
   const [filters, setFilters] = useState(false);
   const [help, setHelp] = useState(false);
   const name = players.find(p => p.id === playerId)?.name;
   const periods = useMemo(() => trendPeriods(matches, playerId, window), [matches, playerId, window]);
-  const cards = useMemo(() => periods ? playerInsights(periods.recent, periods.previous, window) : [], [periods, window]);
+  const cards = useMemo(() => periods ? playerInsights(periods.recent, periods.previous, window, topic) : [], [periods, window, topic]);
   const open = cards.find(card => card.id === selection.open);
   const count = periods?.recent.entries.length ?? 0;
   return <Stack>
@@ -150,14 +150,15 @@ export function PlayerInsights({ players, matches, playerId, onPlayer, ...nav }:
     </Button>
     {filters && <Card>
       <Choices columns={2} label="Player" value={playerId} options={players.map(p => ({ value: p.id, label: p.name }))} onChange={onPlayer} />
-      <Choices columns={2} compact label="Completed matches" value={window} options={windows} onChange={window => onChange({ window })} />
+      <Choices columns={2} compact label="Topic" value={topic} options={topics} onChange={topic => onChange({ window, topic })} />
+      <Choices columns={2} compact label="Completed matches" value={window} options={windows} onChange={window => onChange({ window, topic })} />
       <T small muted>Weekly periods end on the latest completed match.</T>
       <Button primary onPress={() => setFilters(false)}>Done</Button>
     </Card>}
     <Card style={{ backgroundColor: c.court, borderColor: c.court, gap: 3, paddingVertical: 10 }}>
       <Row style={{ flexWrap: 'nowrap' }}>
         <View style={{ flex: 1, gap: 2 }}>
-          <Eyebrow style={{ color: c.highlight }}>Serve &amp; return</Eyebrow>
+          <Eyebrow style={{ color: c.highlight }}>{topics.find(t => t.value === topic)?.label}</Eyebrow>
           <T bold style={{ fontSize: 21, lineHeight: 27, color: c.courtInk }}>
             {cards.length} {cards.length === 1 ? 'insight' : 'insights'}
           </T>
@@ -170,6 +171,7 @@ export function PlayerInsights({ players, matches, playerId, onPlayer, ...nav }:
       {help && <View style={{ gap: 8, marginTop: 8 }}>
         <T small style={{ color: c.courtInk }}>Each rate needs at least {limits.sample} observations and {limits.coverage}% recording coverage. At least {limits.matches} matches and {limits.support}% of contributing matches must support the finding.</T>
         <T small style={{ color: c.courtInk }}>We check that removing any one match leaves a pattern. Period comparisons use the preceding matches or weeks with similar coverage. Opponents and playing conditions can vary.</T>
+        <T small style={{ color: c.courtInk }}>Tap the player above to focus on serving, shots and errors, or rally length. Each topic can show up to {limits.cards} findings.</T>
         <T small style={{ color: c.courtSub }}>These rules help pick questions to discuss with a coach. They aren’t targets for your player.</T>
       </View>}
     </Card>
@@ -177,7 +179,9 @@ export function PlayerInsights({ players, matches, playerId, onPlayer, ...nav }:
       <T bold>{count < limits.matches ? 'More matches needed' : 'No clear pattern yet'}</T>
       <T small muted>{count < limits.matches
         ? 'Choose a longer period or complete at least three matches for this player.'
-        : 'The results may be close or the observations too sparse. Try a longer period. Recording serves and returns makes more comparisons possible.'}</T>
+        : topic === 'rallies' ? 'Try a longer period or record rally lengths more often. We compare rallies of 3–4, 5–10 and 11+ shots.'
+        : topic === 'shots' ? 'Try a longer period or record more final strokes and the direction of unforced errors.'
+        : 'Results may be close or observations too sparse. Try a longer period or record more serve, shot and rally details.'}</T>
     </Card>}
     {(Object.keys(groups) as (keyof typeof groups)[]).map(key => {
       const items = cards.filter(card => card.group === key);
@@ -191,7 +195,7 @@ export function PlayerInsights({ players, matches, playerId, onPlayer, ...nav }:
         </Row>
         <View style={{ flexDirection: wide ? 'row' : 'column', flexWrap: 'wrap', gap: 12 }}>
           {items.map(card => <View key={card.id} style={wide ? { flexBasis: '48%', flexGrow: 1 } : { width: '100%' }}>
-            <Finding card={card} onPress={() => onChange({ window, open: card.id })} />
+            <Finding card={card} onPress={() => onChange({ window, topic, open: card.id })} />
           </View>)}
         </View>
       </View>;

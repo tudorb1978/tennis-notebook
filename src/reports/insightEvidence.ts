@@ -7,7 +7,7 @@ export const limits = { sample: 30, matches: 3, coverage: 70, coverageChange: 15
 
 export type Coverage = (summary: TrendSummary) => Sample;
 
-export function evidence(period: TrendPeriod, metric: TrendMetric, coverage: Coverage, label: string) {
+export function evidence(period: TrendPeriod, metric: Pick<TrendMetric, 'read'>, coverage: Coverage, label: string) {
   const series = trendSeries(period, metric);
   const observed = { count: 0, total: 0 };
   for (const { summary } of period.entries) {
@@ -44,7 +44,7 @@ export function recurring(data: Measured, test: (rate: number) => boolean) {
   return support >= limits.matches && 100 * support >= limits.support * data.matches.filter(m => m.total).length;
 }
 
-// Compare first and second serves within the same matches. Removing a
+// Compare two groups of points within the same matches. Removing a
 // match removes both sides of that comparison together.
 export function pairedGap(a: Measured, b: Measured, minimum: number) {
   const sign = Math.sign(a.rate - b.rate);

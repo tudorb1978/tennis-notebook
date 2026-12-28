@@ -154,14 +154,17 @@ Trends stays on screen. Choose **Summary** for a printable player report.
 
 ### Player insights
 
-Open **Performance → Insights** to review serving and returning across the latest ten completed matches. Tap the player and period to change either. Tap a finding to see the counts, coverage and contributing matches. In a comparison, use **Recent** and **Previous** to switch match lists. Opening a match and coming back keeps the selected finding and page.
+Open **Performance → Insights** to review the latest ten completed matches. Tap the player and period to change the selection or focus on **Serve & return**, **Shots & errors** or **Rally length**. Tap a finding to see the counts, coverage and contributing matches. In a comparison, use **Recent** and **Previous** to switch match lists. Opening a match and coming back keeps the selected finding and page.
 
 The app calculates up to six findings on the device. Each suggests a question for the coach. Opponents and conditions can vary, so a change in results alone cannot explain why it happened.
 
 - Each percentage needs at least 30 relevant observations and 70% recording coverage. At least three matches and 60% of contributing matches must support the finding. A match needs three relevant observations to contribute a supporting vote. Removing any single match must leave the pattern in place.
 - Score-only records can show overall service and return results. A share of 60% or more highlights a strength, and 40% or less suggests a discussion. First and second serves are compared only when the gap reaches 12 percentage points. Double faults are second-serve points. Return attempts exclude aces and double faults.
 - The app looks for double faults on at least 10% of known service outcomes, missed returns on at least 25% of observed returns, and repeated fault directions on at least 60% of faults with known direction. Missing observations stay out of the percentages.
-- Changes use adjacent periods and pooled counts, with at most a 15 percentage point difference in coverage. The minimum change is eight percentage points, or four for double faults and return winners. Match-count comparisons require two full periods.
+- For winners, unforced errors and forced errors, a leading stroke can appear when it accounts for at least 45% of that player's recorded endings of that kind. This includes returns and excludes serves and unknown strokes. We only know which stroke ended the point, so we cannot calculate how often each attempted shot succeeded.
+- The app highlights a direction when at least 60% of this player's unforced errors with a known direction go long, wide or into the net. It checks each stroke first, then combines non-serve strokes if no single stroke qualifies. Serve faults stay in **Serve & return**.
+- Rally results use **3–4**, **5–10** and **11+** shots. The last group combines all three longer bands. Aces, double faults, missed returns and return winners are outside these groups and their coverage calculation. Unknown lengths lower coverage. We compare short and long rallies when win rates differ by at least 12 percentage points. Individual groups can appear at 60% or more or 40% or less.
+- Changes use adjacent periods and pooled counts, with at most a 15 percentage point difference in coverage. The minimum change is eight percentage points, five for the share of points with a known final stroke ending in the player's non-serve winners or errors, and four for double faults and return winners. Match-count comparisons require two full periods.
 
 These thresholds control which topics appear on screen. They are neither age benchmarks nor technical assessments.
 

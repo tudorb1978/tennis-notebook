@@ -69,7 +69,7 @@ export function combineSamples(samples: Sample[]) {
   return { ...pooled, rate: percent(pooled) };
 }
 
-export function trendSeries(period: TrendPeriod, metric: TrendMetric) {
+export function trendSeries(period: TrendPeriod, metric: Pick<TrendMetric, 'read'>) {
   let contributing = 0, points = 0, serves = 0, endings = 0, strokes = 0, rallies = 0, directions = 0, errors = 0;
   const matches = period.entries.map(({ match, summary }) => {
     const sample = metric.read(summary);

@@ -29,6 +29,9 @@ function fixture() {
       })),
     });
   }
+  const extra = require('../fixtures/shotLibrary.ts').shotLibrary();
+  players.push(...extra.players);
+  matches.push(...extra.matches);
   return { application: 'tennis-tracker', schemaVersion: 1, exportedAt: createdAt, players, matches };
 }
 
@@ -144,5 +147,25 @@ function fixture() {
     await button('How insights work').click();
     await expect(page.getByText(/Each rate needs at least/)).toBeVisible();
     console.log('PASS Insights handle sparse data, period comparisons and returning to the selected evidence');
+    await button('Insight filters').click();
+    await button('Zoe (demo)').click();
+    await button('10 matches').click();
+    await button('Rally length').click();
+    await button('Done').click();
+    await page.getByTestId('insight-rally-gap').click();
+    const latest = page.getByTestId('insight-match-zoe-9');
+    await expect(latest).toContainText('3–4 shots · 4/12');
+    await expect(latest).toContainText('11+ shots · 9/12');
+    await latest.click();
+    await page.getByTestId('back-to-matches').click();
+    await expect(latest).toBeVisible();
+    await button('Close').click();
+    await expect(page.getByTestId('insight-direction-backhand-net')).toHaveCount(0);
+    await button('Insight filters').click();
+    await button('Shots & errors').click();
+    await button('Done').click();
+    await page.getByTestId('insight-direction-backhand-net').click();
+    await expect(latest).toContainText('6/8');
+    console.log('PASS Rally comparison, topic selection, report round trip and stroke-specific directions');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

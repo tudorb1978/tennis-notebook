@@ -81,7 +81,7 @@ export function PlayerPerformance({ players, matches, playerId, event, hasEvents
   }
 
   const selectPlayer = (id: string) => {
-    setInsights({ window: insights.window });
+    setInsights({ window: insights.window, topic: insights.topic ?? 'all' });
     setSituation({ ...situation, page: 0 });
     setTrend({ window: trend.window, metricId: trend.metricId, period: 'recent' });
     onPlayer(id);

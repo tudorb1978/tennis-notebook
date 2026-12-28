@@ -1,8 +1,15 @@
+import { shotInsights, rallyInsights } from './shotInsights.ts';
 import { changed, evidence, limits, pairedGap, recurring, sufficient, type Coverage, type Measured } from './insightEvidence.ts';
 import { findMetric, type TrendMetric } from './trendMetrics.ts';
 import { rateLabel, type TrendPeriod, type TrendWindow } from './trends.ts';
 
+export const topics = [
+  { value: 'all', label: 'All topics' }, { value: 'serve', label: 'Serve & return' },
+  { value: 'shots', label: 'Shots & errors' }, { value: 'rallies', label: 'Rally length' },
+] as const;
+type Topic = typeof topics[number]['value'];
 export interface InsightSelection {
+  topic?: Topic;
   window: TrendWindow;
   open?: string;
   previous?: boolean;
@@ -12,7 +19,7 @@ export const initialInsights: InsightSelection = { window: '10m' };
 export const groups = {
   strength: 'Strengths', focus: 'Areas to work on', improving: 'Improvements', pattern: 'Interesting patterns',
 } as const;
-type Area = 'Serving' | 'Returning';
+type Area = 'Serving' | 'Returning' | 'Shot making' | 'Error direction' | 'Rally length';
 export interface Insight {
   id: string;
   group: keyof typeof groups;
@@ -50,9 +57,33 @@ const measures = [
 const serveNote = 'Only points with a known serve number count. Double faults count as second-serve points.';
 const returnNote = 'Return attempts exclude aces and double faults. Only recorded returns count.';
 
-export function playerInsights(recent: TrendPeriod, previous: TrendPeriod, window: TrendWindow): Insight[] {
+export function playerInsights(recent: TrendPeriod, previous: TrendPeriod, window: TrendWindow, topic: Topic = 'all'): Insight[] {
+  if (recent.entries.length < limits.matches) return [];
+  const comparable = previous.entries.length >= limits.matches
+    && (!window.endsWith('m') || previous.entries.length === parseInt(window, 10));
+  const prior = comparable ? previous : null;
+  const cards = [
+    ...(topic === 'all' || topic === 'serve' ? serveInsights(recent, prior) : []),
+    ...(topic === 'all' || topic === 'shots' ? shotInsights(recent, prior) : []),
+    ...(topic === 'all' || topic === 'rallies' ? rallyInsights(recent, prior) : []),
+  ];
+
+  // Reserve space for each recorded area before filling the remaining
+  // slots with changes and other patterns. Topic filters rank independently.
+  const ranked = [...cards.filter(c => c.trend), ...cards.filter(c => !c.trend)];
+  const chosen = new Set<Insight>();
+  for (const area of new Set(ranked.map(card => card.area))) {
+    chosen.add(ranked.find(card => card.area === area)!);
+  }
+  for (const key of Object.keys(groups)) {
+    const first = ranked.find(card => card.group === key);
+    if (first) chosen.add(first);
+  }
+  return [...new Set([...chosen, ...ranked])].slice(0, limits.cards);
+}
+
+function serveInsights(recent: TrendPeriod, previous: TrendPeriod | null) {
   const cards: Insight[] = [];
-  const comparable = !window.endsWith('m') || previous.entries.length === parseInt(window, 10);
   function read(id: string, coverage: Coverage, label: string) {
     return evidence(recent, findMetric(id).item, coverage, label);
   }
@@ -86,7 +117,7 @@ export function playerInsights(recent: TrendPeriod, previous: TrendPeriod, windo
       : coverage === ownNumber || coverage === oppNumber ? 'Serve number' : 'Recorded points';
     const isDouble = id === 'doubleFaults';
     const threshold = isDouble || id === 'returnWinners' ? 4 : 8;
-    const before = comparable && previous.entries.length >= limits.matches
+    const before = previous
       ? evidence(previous, metric, coverage, 'Previous') : null;
     if (before && sufficient(before) && changed(now, before, threshold)) {
       const up = now.rate > before.rate;
@@ -126,19 +157,7 @@ export function playerInsights(recent: TrendPeriod, previous: TrendPeriod, windo
   // Prefer a specific pattern in the faults over another overall win rate.
   const directions = (read('firstIn', ownNumber, 'Recent').coverage ?? 0) >= limits.coverage
     ? faultPatterns(recent) : [];
-  // Keep at least one finding from each available group and role before
-  // filling the remaining places. Never invent an insight to fill a slot.
-  const ranked = [...cards.filter(c => c.trend), ...directions, ...cards.filter(c => !c.trend)];
-  const chosen = new Set<Insight>();
-  for (const key of Object.keys(groups)) {
-    const first = ranked.find(card => card.group === key);
-    if (first) chosen.add(first);
-  }
-  for (const area of ['Serving', 'Returning']) {
-    const first = ranked.find(card => card.area === area);
-    if (first) chosen.add(first);
-  }
-  return [...new Set([...chosen, ...ranked])].slice(0, limits.cards);
+  return [...directions, ...cards];
 }
 
 function faultPatterns(period: TrendPeriod) {
