@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { awardPoint, changeLifecycle, correctCurrentStage, createScore, pointLabels, pointStakes, tieBreakServer, validateFormat } from '../../src/domain/scoring.ts';
 import type { MatchFormat, MatchScore, SetRules, Side } from '../../src/domain/scoring.ts';
-import { presets } from '../../src/domain/presets.ts';
+import { presets, singleTieBreak } from '../../src/domain/presets.ts';
 
 function pointRun(score: MatchScore, winners: readonly Side[]): MatchScore { return winners.reduce(awardPoint, score); }
 function winGame(score: MatchScore, winner: Side): MatchScore { return pointRun(score, [winner, winner, winner, winner]); }
@@ -312,6 +312,49 @@ test('Seeded matches preserve score and service invariants through full completi
       assert.equal(score.status, 'completed');
       assert.equal(score.stagesWon[score.winner!], Math.floor(format.stages.length / 2) + 1);
       assert.throws(() => awardPoint(score, 0));
+    }
+  }
+});
+
+test('One normal set uses advantage, then a seven-point tie-break at 6–6 with no second set', () => {
+  let score = pointRun(createScore(presets['normal-single'], 0), [0, 0, 0, 1, 1, 1, 0]);
+  assert.deepEqual(pointLabels(score), ['Ad', '40']);
+  score = alternatingGames(winGame(awardPoint(score, 0), 1), 10);
+  assert.equal(score.current?.phase, 'set-tie-break');
+  assert.deepEqual(score.current?.games, [6, 6]);
+  score = pointRun(score, [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1]);
+  assert.deepEqual(pointStakes(score), [[], ['match', 'set']]);
+  score = awardPoint(score, 1);
+  assert.equal(score.status, 'completed');
+  assert.deepEqual(score.completedStages, [{ kind: 'set', winner: 1, games: [6, 7], tieBreakPoints: [6, 8] }]);
+  assert.equal(winSet(createScore(presets['normal-single'], 0), 1).status, 'completed');
+});
+
+test('Standalone tie-breaks use one then two serves and count only match points', () => {
+  for (const pointsToWin of [5, 7, 10]) {
+    for (const winBy of [1, 2] as const) {
+      const format = singleTieBreak({ pointsToWin, winBy });
+      let score = createScore(format, 1);
+      for (const server of [1, 0, 0, 1, 1, 0, 0] as const) {
+        assert.equal(score.current?.server, server);
+        score = awardPoint(score, server);
+      }
+      const level = pointsToWin - 1;
+      score = correctCurrentStage(score, { games: [0, 0], points: [level, level], nextServer: 1 });
+      assert.deepEqual(pointStakes(score), winBy === 1 ? [['match'], ['match']] : [[], []]);
+      if (winBy === 1) {
+        assert.throws(() => correctCurrentStage(score, {
+          games: [0, 0], points: [pointsToWin, pointsToWin], nextServer: 0,
+        }), /already end/);
+      } else {
+        score = pointRun(score, [0, 1, 1]);
+        assert.deepEqual(pointStakes(score), [[], ['match']]);
+      }
+      score = awardPoint(score, 1);
+      assert.equal(score.status, 'completed');
+      assert.equal(score.winner, 1);
+      assert.deepEqual(score.completedStages, [{ kind: 'match-tie-break', winner: 1,
+        points: winBy === 1 ? [level, pointsToWin] : [pointsToWin, pointsToWin + 2] }]);
     }
   }
 });

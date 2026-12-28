@@ -943,7 +943,7 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
     await page.screenshot({path:path.join(output,'tennis-setup-context-focused-320.png'),fullPage:true});
     await page.getByTestId('back-to-matches').click();await page.setViewportSize({width:390,height:915});
-    console.log('PASS Same-event setup inherits latest rules and recording depth for all four presets; fresh defaults, section order and focused fields remain usable');
+    console.log('PASS Same-event setup inherits latest rules and recording depth for the original four presets; fresh defaults, section order and focused fields remain usable');
 
     const editedNames=new Map();
     for(const fixture of editFixtures){

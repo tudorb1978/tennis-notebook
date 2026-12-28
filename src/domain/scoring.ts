@@ -29,9 +29,14 @@ export interface MatchFormat {
   readonly version: 1;
   readonly id: string;
   readonly name: string;
-  /** A deciding match tie-break is a stage, never an ordinary set of games. */
+  /** A match tie-break can be the only stage or the decider. */
   readonly stages: readonly StageRules[];
   readonly serviceLet: 'replay' | 'play-on';
+}
+
+export function standaloneTieBreak(format: MatchFormat): TieBreakRules | null {
+  const stage = format.stages[0];
+  return format.stages.length === 1 && stage?.kind === 'match-tie-break' ? stage.tieBreak : null;
 }
 
 export type StageResult =
@@ -283,7 +288,9 @@ export function correctCurrentStage(score: MatchScore, correction: ScoreCorrecti
     if ([0, 1].some(s => hasWon(points, s as Side, 4, margin))) throw new Error('This score would already end this game.');
   } else {
     const tie = rules.tieBreak!;
-    if ([0, 1].some(s => hasWon(points, s as Side, tie.pointsToWin, tie.winBy, tie.cap))) throw new Error('This score would already end this tie-break.');
+    // In sudden death even a tied score at the target is unreachable.
+    if ((tie.winBy === 1 && Math.max(...points) >= tie.pointsToWin) ||
+        [0, 1].some(s => hasWon(points, s as Side, tie.pointsToWin, tie.winBy, tie.cap))) throw new Error('This score would already end this tie-break.');
   }
   const pointTotal = points[0] + points[1];
   const first = tieBreakServer(0, pointTotal) === nextServer ? 0 : 1;

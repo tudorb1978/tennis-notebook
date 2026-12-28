@@ -5,9 +5,9 @@ import type { MatchEvent, MatchProjection } from '../domain/history.ts';
 import { decidePoint } from '../domain/pointDecision.ts';
 import { clearReturn, doubleFaultObservations } from '../domain/points.ts';
 import type { PointInput, PointObservations, Stroke } from '../domain/points.ts';
-import { presets } from '../domain/presets.ts';
-import type { PresetId } from '../domain/presets.ts';
-import { correctCurrentStage } from '../domain/scoring.ts';
+import { presets, singleTieBreak } from '../domain/presets.ts';
+import type { PresetId, TieBreakOptions } from '../domain/presets.ts';
+import { correctCurrentStage, standaloneTieBreak } from '../domain/scoring.ts';
 import type { MatchScore, ScoreCorrection, Side } from '../domain/scoring.ts';
 import { effectiveServer, scheduledAfterAdjustment } from '../domain/serviceOrder.ts';
 import { answerServeEntry, clearFirstFault, previousServeEntryStep, serveInObservations, skipServeEntry, skipToLastShot } from '../domain/serveEntry.ts';
@@ -24,6 +24,7 @@ export interface SetupValues extends MatchDetails {
   playerName: string;
   opponent: string;
   preset: PresetId;
+  tieBreak?: TieBreakOptions;
   mode: RecordingMode;
   extras?: RecordingExtras;
 }
@@ -48,8 +49,15 @@ export function canRecordMatch(status: MatchScore['status'] | undefined): boolea
   return status === 'in-progress' || status === 'suspended';
 }
 
-export function setupFormat(id: PresetId, event: MatchGroup | null) {
-  return event?.latest.format.id === id ? event.latest.format : presets[id];
+export function setupFormat(id: PresetId, event: MatchGroup | null, options?: TieBreakOptions) {
+  const format = event?.latest.format.id === id ? event.latest.format : presets[id];
+  if (id === 'single-tiebreak' && options) {
+    const previous = standaloneTieBreak(format);
+    if (previous?.pointsToWin !== options.pointsToWin || previous.winBy !== options.winBy) {
+      return singleTieBreak(options);
+    }
+  }
+  return format;
 }
 
 /** Construct the same saved record regardless of the form or layout that supplied the values. */
@@ -67,7 +75,7 @@ export function createMatch(values: SetupValues, players: readonly PlayerProfile
   const match: UnstartedMatchRecord = {
     schemaVersion: 1, id: runtime.id(), revision: 0, createdAt: now, updatedAt: now, timingStartedAt: null,
     players: [{ id: ownerId, name }, { id: null, name: values.opponent.trim() }], ...details, ...(eventId ? { eventId } : {}),
-    format: setupFormat(values.preset, setupEvent),
+    format: setupFormat(values.preset, setupEvent, values.tieBreak),
     firstServer: null, mode: values.mode, ...(values.extras && { extras: values.extras }), events: [], draft: emptyDraft(),
   };
   return { match, newPlayer };

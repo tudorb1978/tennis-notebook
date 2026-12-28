@@ -396,3 +396,18 @@ test('Serve tracking keeps second-serve shortcuts and clears first faults when c
   assert(corrected.firstServer !== null);
   assert.equal(activeProjection(corrected).stats.details.serveFaults, null);
 });
+
+test('A custom tie-break is saved, inherited and independently adjustable for the next match', () => {
+  const setup = { ...values, preset: 'single-tiebreak' } as const;
+  const latest = createMatch({ ...setup, tieBreak: { pointsToWin: 5, winBy: 1 } }, [player], null, runtime()).match;
+  validateMatch(latest);
+  const event = { key: latest.eventId!, name: latest.group, dateLabel: latest.date, named: true, latest, matches: [latest] };
+  assert.deepEqual(createMatch(setup, [player], event, runtime()).match.format, latest.format);
+  const changed = createMatch({ ...setup, tieBreak: { pointsToWin: 10, winBy: 2 } }, [player], event, runtime()).match;
+  assert.equal(describeFormat(changed.format), 'First to 10 points. Win by two.');
+  assert.equal(describeFormat(latest.format), 'First to 5 points. At 4–4, the next point wins.');
+  assert.deepEqual(createMatch(setup, [player], null, runtime()).match.format, presets['single-tiebreak']);
+  for (const pointsToWin of [0, -2, 3.5, NaN]) {
+    assert.throws(() => createMatch({ ...setup, tieBreak: { pointsToWin, winBy: 1 } }, [player], null, runtime()), /target/);
+  }
+});

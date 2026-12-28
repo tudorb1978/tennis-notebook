@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Image, Text, View, useWindowDimensions } from 'react-native';
 import type { MatchTiming } from '../domain/history.ts';
-import { pointLabels, pointStakes } from '../domain/scoring.ts';
+import { pointLabels, pointStakes, standaloneTieBreak } from '../domain/scoring.ts';
 import type { MatchScore, Side } from '../domain/scoring.ts';
 import { currentServer, persistentServerOrder } from '../application/matchCommands.ts';
 import { pressureLabels, setTieBreakLabel } from '../reports/report.ts';
@@ -53,25 +53,30 @@ export function Scoreboard({ compact, tight, hideEvent, record, score, timing, a
   const { width, fontScale } = useWindowDimensions();
   const showControlIcons = width >= 375 && fontScale <= 1.1;
   const c = useTheme(); const columns: Column[] = [];
+  const standalone = standaloneTieBreak(record.format);
+  const tieLabel = standalone ? 'Points' : 'MTB';
   for (const [i, result] of score.completedStages.entries()) {
     const label = reportView ? setTieBreakLabel(result) : '';
     columns.push({
-      label: result.kind === 'set' ? `Set ${i + 1}` : 'MTB',
+      label: result.kind === 'set' ? `Set ${i + 1}` : tieLabel,
       values: (result.kind === 'set' ? result.games : result.points).map(String) as [string, string],
-      large: false,
+      large: !!standalone,
       ...(label ? { tieBreak: { label, winner: result.winner } } : {}),
     });
   }
   if (score.current) {
-    if (score.current.phase === 'match-tie-break') columns.push({ label: 'MTB', values: pointLabels(score), large: true });
+    if (score.current.phase === 'match-tie-break') columns.push({ label: tieLabel, values: pointLabels(score), large: true });
     else { columns.push({ label: `Set ${score.current.index + 1}`, values: score.current.games.map(String) as [string, string], large: false }); columns.push({ label: 'Points', values: pointLabels(score), large: true }); }
   }
   const overridden = persistentServerOrder(record, score.current?.server);
   const serving = score.status === 'in-progress' && !reportView && !awaitingServer
     ? currentServer(record, score.current!.server) : null;
   const stakes = showPointStakes ? pointStakes(score, serving ?? undefined).map(pressureLabels) : null;
+  const tieStatus = standalone
+    ? `To ${standalone.pointsToWin} · ${standalone.winBy === 1 ? 'Sudden death' : 'Two clear'}`
+    : score.current?.phase !== 'game' ? 'Tie-break' : '';
   const status = serving !== null
-    ? `${record.players[serving].name} serving${overridden ? ' · order switched' : ''}${score.current!.phase !== 'game' ? ' · tie-break' : ''}`
+    ? `${record.players[serving].name} serving${overridden ? ' · order switched' : ''}${tieStatus ? ' · ' + tieStatus : ''}`
     : score.winner !== null
       ? `${record.players[score.winner].name} wins${score.status === 'retired' ? ' by retirement' : ''}`
       : score.status === 'abandoned' ? 'Abandoned · no winner' : score.status === 'suspended' ? 'Match paused' : 'In progress';
@@ -83,7 +88,7 @@ export function Scoreboard({ compact, tight, hideEvent, record, score, timing, a
     return Math.max(base, Math.ceil((col.large ? 36 : col.tieBreak ? base : 23) * fontScale));
   };
   const shortStatus = serving === null ? '' : [
-    overridden && 'Switched', score.current?.phase !== 'game' && 'Tie-break', record.players[serving].name + ' serving',
+    overridden && 'Switched', !standalone && tieStatus, record.players[serving].name + ' serving', standalone && tieStatus,
   ].filter(Boolean).join(' · ');
   const scoreArea = columns.reduce((total, col) => total + scoreWidth(col) + 5, 12);
   const courtRight = Math.max((useContentWidth() - 220) / 2, scoreArea - 12);

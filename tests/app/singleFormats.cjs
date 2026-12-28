@@ -1,0 +1,95 @@
+const { execFileSync } = require('node:child_process');
+const path = require('node:path');
+const pw = process.env.PLAYWRIGHT_MODULE || 'playwright';
+const { chromium } = require(pw);
+const { expect } = require(pw + '/test');
+const output = process.env.TEST_OUTPUT || '/tmp';
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: process.env.CHROME_EXECUTABLE, args: ['--no-sandbox'] });
+  const page = await browser.newPage({ viewport: { width: 360, height: 800 }, hasTouch: true });
+  const { button, points, confirmServer, idle } = require('./recordingFixture.cjs')(() => page);
+  const id = name => page.getByTestId(name);
+  const tap = async name => { await id(name).tap(); await idle(); };
+  const capture = name => page.screenshot({ path: path.join(output, 'single-' + name + '.png') });
+  async function start() {
+    await tap('save-match');
+    await button('Start saved match').tap();
+    await tap('first-server-0');
+    await tap('start-match');
+    await points('0', '0');
+  }
+  try {
+    await page.goto(process.env.APP_URL || 'http://localhost:8093');
+    await tap('new-match');
+    await id('new-player-name').fill('Alex');
+    await id('opponent-name').fill('Jamie');
+    await page.getByLabel('Tournament or group').fill('Winter Singles');
+    await tap('single-tiebreak');
+    await expect(id('match-format-summary')).toHaveText('First to 7 points. Win by two.');
+    await button('10').tap();
+    await expect(id('match-format-summary')).toContainText('First to 10 points');
+    await button('Other').tap();
+    await id('tie-break-target').fill('0');
+    await tap('save-match');
+    await expect(id('tie-break-target')).toBeFocused();
+    await id('tie-break-target').fill('5');
+    await button('Sudden death').tap();
+    await expect(id('match-format-summary')).toContainText('At 4–4, the next point wins.');
+    await id('match-format-summary').scrollIntoViewIfNeeded();
+    await capture('setup');
+    await tap('recording-depth-score');
+    await start();
+    await tap('point-winner-0');
+    await points('1', '0');
+    await page.reload();
+    await points('1', '0');
+    await capture('live');
+    await button('Adjust score').tap();
+    await expect(page.getByLabel('Alex games')).toHaveCount(0);
+    for (const name of ['Alex', 'Jamie']) await page.getByLabel(name + ' points', { exact: true }).fill('4');
+    await tap('apply-correction');
+    await confirmServer('Alex', 'Score adjustment');
+    for (const side of [0, 1]) await expect(id('point-stakes-' + side)).toContainText('Match point');
+    await capture('decider');
+    await tap('point-winner-1');
+    await expect(id('match-pdf-export')).toBeVisible();
+    await points('4', '5');
+    await expect(page.getByText('Set stats', { exact: true })).toHaveCount(0);
+    await tap('match-pdf-export');
+    await expect(id('match-pdf-match-and-sets')).toHaveCount(0);
+    const download = page.waitForEvent('download');
+    await id('match-pdf-combined').tap();
+    const text = execFileSync('pdftotext', [await (await download).path(), '-'], { encoding: 'utf8' });
+    expect(text).toContain('Single tie-break to 5, sudden death');
+    expect(text).toMatch(/^4[-–]5$/m);
+    await tap('back-to-matches');
+    await expect(button('Alex vs Jamie, Completed, 4–5')).toBeVisible();
+    console.log('PASS Standalone tie-break validates the target, resumes, awards match point to both players and exports the result');
+
+    await button('Add match to event').tap();
+    await page.getByRole('button', { name: /^Winter Singles ·/ }).tap();
+    await expect(id('tie-break-target')).toHaveValue('5');
+    await expect(button('Sudden death')).toHaveAttribute('aria-pressed', 'true');
+    await id('opponent-name').fill('Taylor');
+    await tap('normal-single');
+    await expect(id('tie-break-target')).toHaveCount(0);
+    await expect(id('match-format-summary')).toContainText('6–6 to 7, two clear');
+    await start();
+    await button('Adjust score').tap();
+    await expect(button('Alex points · Ad')).toBeVisible();
+    await page.getByLabel('Alex games').fill('5');
+    await button('Alex points · 40').tap();
+    await tap('apply-correction');
+    await confirmServer('Taylor', 'Score adjustment');
+    await tap('point-winner-0');
+    await expect(id('match-pdf-export')).toBeVisible();
+    await tap('back-to-matches');
+    await expect(button('Alex vs Taylor, Completed, 6–0')).toBeVisible();
+    await expect(button('Alex vs Jamie, Completed, 4–5')).toBeVisible();
+    console.log('PASS Event retains the custom tie-break settings until changed and a single normal set ends after six games');
+  } catch (error) {
+    await capture('failure');
+    throw error;
+  } finally { await browser.close(); }
+})().catch(error => { console.error(error); process.exitCode = 1; });

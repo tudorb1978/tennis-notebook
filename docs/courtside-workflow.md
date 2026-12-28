@@ -6,7 +6,7 @@ The first version should let a parent follow a junior match on an Android phone 
 
 Select your player and enter the opponent’s name. If you haven’t met the opponent yet, select **Name unknown**. The match will show “Opponent” until you enter their name in **Match details**. If you miss a required field, **Save match** takes you to the first one that needs attention.
 
-Choose a match format. The presets are one FAST4 set, two FAST4 sets with a deciding match tie-break, two normal sets with a deciding match tie-break, and best of three full normal sets. Show a plain-language summary of the actual rules before starting. A format name alone must not silently determine ambiguous rules.
+Choose one FAST4 or normal set, two FAST4 or normal sets with a deciding match tie-break, best of three full normal sets, or a single tie-break. For a single tie-break, choose the target and whether to win by two or play sudden death. Show a plain-language summary of the actual rules before starting. A format name alone must not silently determine ambiguous rules.
 
 Choose the recording depth and save the match before play begins. The saved match appears at the top of the library with **Start match** and **Details**. Choosing the first server and confirming **Start match** starts the clock. When the list spans multiple rows, a shortcut opens the most recently updated live or paused match for the selected player. Opening search hides the shortcut. Tournament, round, date, venue, court surface, indoor or outdoor conditions, weather, ball stage, and notes belong to the match but can be added later. Setup should not require completing every optional field.
 

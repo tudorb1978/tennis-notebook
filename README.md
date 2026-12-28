@@ -32,13 +32,13 @@ The first native trial device is an Android phone. Phone and tablet layouts shar
 - [Application structure](docs/architecture.md) explains the boundaries between rules, application operations, layouts, and platform adapters.
 - [Phone and tablet support](docs/tablet-readiness.md) describes rotation, window resizing, adaptive layouts, and native verification still required.
 - [iPhone/iPad build preparation](docs/ios-release.md) covers local preflight, EAS profiles, individual account setup, and the first TestFlight trial.
-- [Initial match formats](docs/match-formats.md) records the four supported presets and their explicit scoring rules.
+- [Match formats](docs/match-formats.md) records the six supported presets and their explicit scoring rules.
 - [Android trial](docs/android-trial.md) explains installation and what to try during a practice match.
 - [Development](docs/development.md) covers builds, tests, storage, and remaining public-release work.
 
 ## Current stage
 
-The Android application implements Quick endings with stroke selection, four match presets, player profiles, offline match history and recovery, serve and return observations, stroke statistics, point details and edits, undo, active-stage score adjustments, suspension, retirement, and abandonment. It includes JSON backup/restore and PDF/CSV report exports.
+The Android application implements Quick endings with stroke selection, six match presets, player profiles, offline match history and recovery, serve and return observations, stroke statistics, point details and edits, undo, active-stage score adjustments, suspension, retirement, and abandonment. It includes JSON backup/restore and PDF/CSV report exports.
 
 SQLite saves each recording action before the app advances the score. Pending stroke selections and serve observations are also persisted. The existing JavaScript and Flutter projects remain reference material.
 

@@ -8,7 +8,7 @@ Copy `output/android/tennis-notebook-preview.apk` to your Android phone and open
 
 The display name is Tennis Notebook. The Expo slug remains `tennis-notebook` and the Android package remains `uk.tennisnotebook.app`. Previews with the older `uk.tennistracker.app` package install separately. To transfer records from those older previews, create a JSON backup there, restore it in Tennis Notebook, and verify the imported records before removing the old app.
 
-Tap Start recording your first match in an empty library or New match once you have saved matches. Enter your player's name and the opponent, add event details below Players, select a format and recording depth, then save the match. Open it and choose Start match when play is about to begin; only then select the first server. To reuse the event details, match format and recording depth from the latest match in an event, tap Add to event and pick the event. The four match formats and their scoring rules are described in [Initial match formats](match-formats.md).
+Tap Start recording your first match in an empty library or New match once you have saved matches. Enter your player's name and the opponent, add event details below Players, select a format and recording depth, then save the match. Open it and choose Start match when play is about to begin; only then select the first server. To reuse the event details, match format and recording depth from the latest match in an event, tap Add to event and pick the event. The six match formats and their scoring rules are described in [Match formats](match-formats.md).
 
 Use Match details in the match header to correct the opponent's name or update the event, date, round, venue, surface, indoor or outdoor setting, and conditions during or after the match. This also works from a saved match's Match details option before it starts. Correcting a name keeps the recorded score, points and notes.
 
@@ -38,7 +38,7 @@ PDF report and Export points CSV are available from a match's Report tab. Person
 
 ## Current scope
 
-The first build supports singles and the four match formats, profiles for tracked players, opponents stored with each match, tournament/date grouping, surface and conditions, three recording depths, stroke statistics, serve/return observations, notes and call tags, history, edits, undo, active-stage score adjustments, suspension, retirement, abandonment, backups, and report exports.
+The first build supports singles and the six match formats, profiles for tracked players, opponents stored with each match, tournament/date grouping, surface and conditions, three recording depths, stroke statistics, serve/return observations, notes and call tags, history, edits, undo, active-stage score adjustments, suspension, retirement, abandonment, backups, and report exports.
 
 It does not yet include accounts, cloud synchronization, coach access, timed formats, doubles service order, editing completed set scores, automatic change-of-ends reminders, or a custom format editor. Those remain separate work from testing the core recording experience.
 

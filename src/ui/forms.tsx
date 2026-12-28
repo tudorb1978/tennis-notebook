@@ -8,8 +8,8 @@ import { describeFormat } from '../domain/formatDescription.ts';
 import { matchDetailsFrom, scoreAdjustment, setupFormat } from '../application/matchCommands.ts';
 import type { MatchDetails, MatchDetailsValues, SetupValues } from '../application/matchCommands.ts';
 import type { MatchGroup } from '../storage/matchGroups.ts';
-import type { PresetId } from '../domain/presets.ts';
-import { pointLabels } from '../domain/scoring.ts';
+import { presets, type PresetId, type TieBreakOptions } from '../domain/presets.ts';
+import { pointLabels, standaloneTieBreak } from '../domain/scoring.ts';
 import type { LifecycleAction, MatchScore, Pair, ScoreCorrection, Side } from '../domain/scoring.ts';
 import { matchNotesMaxLength } from '../storage/model.ts';
 import type { MatchRecord, PlayerProfile, RecordingMode } from '../storage/model.ts';
@@ -91,8 +91,10 @@ export function MatchNotesEditor({ notes, busy, onSave }: { notes: string; busy:
 const setupFormats: { id: PresetId; title: string; detail: string }[] = [
   { id: 'fast4-single', title: 'One FAST4 set', detail: 'One set to 4 games' },
   { id: 'fast4-match-tiebreak', title: 'FAST4 sets + match tie-break', detail: 'Sets to 4 games · deciding tie-break to 10' },
+  { id: 'normal-single', title: 'One normal set', detail: 'One set to 6 games · advantage at deuce' },
   { id: 'normal-match-tiebreak', title: 'Normal sets + match tie-break', detail: 'Sets to 6 games · deciding tie-break to 10' },
   { id: 'normal-best-of-three', title: 'Best of 3 normal sets', detail: 'First to two sets · full deciding set' },
+  { id: 'single-tiebreak', title: 'Single tie-break', detail: 'Play to 7, 10 or a custom target' },
 ];
 
 const modeDetails: Record<RecordingMode, string> = {
@@ -176,6 +178,18 @@ export function SetupForm({ players, event, preferredPlayerId, busy, onSave }: {
     date: localDate(), group: event?.name ?? '', round: '', venue: event?.latest.venue ?? '',
     surface: event?.latest.surface ?? '', courtSetting: event?.latest.courtSetting ?? '', conditions: event?.latest.conditions ?? '',
   }));
+  const initialTie = standaloneTieBreak(setupFormat('single-tiebreak', event)) ?? presets['single-tiebreak'].stages[0].tieBreak;
+  const [target, setTarget] = useState<7 | 10 | 'other'>(() =>
+    initialTie.pointsToWin === 7 || initialTie.pointsToWin === 10 ? initialTie.pointsToWin : 'other');
+  const [customTarget, setCustomTarget] = useState(() => target === 'other' ? String(initialTie.pointsToWin) : '');
+  const [winBy, setWinBy] = useState<1 | 2>(initialTie.winBy === 1 ? 1 : 2);
+  const targetRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const standalone = values.preset === 'single-tiebreak';
+  const customPoints = /^\d+$/.test(customTarget.trim()) ? Number(customTarget) : NaN;
+  const pointsToWin = target === 'other' ? customPoints : target;
+  const targetError = standalone && (!Number.isSafeInteger(pointsToWin) || pointsToWin < 1)
+    ? 'Enter a whole number greater than zero for the tie-break target.' : '';
+  const tieBreak: TieBreakOptions | undefined = standalone && !targetError ? { pointsToWin, winBy } : undefined;
   const [extra, setExtra] = useState(Boolean(event));
   const [attempted, setAttempted] = useState(false);
   const playerRef = useRef<React.ComponentRef<typeof TextInput>>(null);
@@ -185,11 +199,11 @@ export function SetupForm({ players, event, preferredPlayerId, busy, onSave }: {
   const missingOpponent = !values.opponent.trim();
   const invalidDate = !isMatchDate(values.date.trim());
   const message = missingPlayer ? 'Enter your player’s name.' : missingOpponent
-    ? 'Enter the opponent’s name or choose Name unknown.' : invalidDate ? 'Check the date under Event.' : '';
+    ? 'Enter the opponent’s name or choose Name unknown.' : invalidDate ? 'Check the date under Event.' : targetError;
   const save = () => {
     setAttempted(true);
-    if (!message) { onSave(values); return; }
-    const field = missingPlayer ? playerRef : missingOpponent ? opponentRef : dateRef;
+    if (!message) { onSave(tieBreak ? { ...values, tieBreak } : values); return; }
+    const field = missingPlayer ? playerRef : missingOpponent ? opponentRef : invalidDate ? dateRef : targetRef;
     if (field === dateRef) setExtra(true);
     // The date input can still be collapsed when Save is pressed.
     requestAnimationFrame(() => field.current?.focus());
@@ -237,9 +251,22 @@ export function SetupForm({ players, event, preferredPlayerId, busy, onSave }: {
         {setupFormats.map(({ id, title, detail }) => <SetupOption key={id} testID={id} title={title} detail={detail}
           selected={values.preset === id} disabled={busy} onPress={() => update('preset', id)} />)}
       </View>
-      <View testID="match-format-summary" style={{ backgroundColor: c.bg, borderRadius: 10, paddingHorizontal: 11, paddingVertical: 8 }}>
-        <T small muted>{describeFormat(setupFormat(values.preset, event))}</T>
-      </View>
+      {standalone && <View style={{ gap: 12 }}>
+        <Choices<7 | 10 | 'other'> label="Points to win" columns={3} value={target} disabled={busy}
+          options={[{ value: 7, label: '7' }, { value: 10, label: '10' }, { value: 'other', label: 'Other' }]}
+          onChange={value => {
+            setTarget(value);
+            if (value === 'other') requestAnimationFrame(() => targetRef.current?.focus());
+          }} />
+        {target === 'other' && <Field inputRef={targetRef} numeric label="Custom points to win" testID="tie-break-target"
+          value={customTarget} placeholder="e.g. 5" onChange={setCustomTarget} />}
+        <Choices<1 | 2> label="Winning margin" columns={2} value={winBy} disabled={busy}
+          options={[{ value: 2, label: 'Two points clear' }, { value: 1, label: 'Sudden death' }]} onChange={setWinBy} />
+      </View>}
+      {targetError ? ((attempted || customTarget.length > 0) && <Notice error>{targetError}</Notice>) :
+        <View testID="match-format-summary" style={{ backgroundColor: c.bg, borderRadius: 10, paddingHorizontal: 11, paddingVertical: 8 }}>
+          <T small muted>{describeFormat(setupFormat(values.preset, event, tieBreak))}</T>
+        </View>}
     </Card>
     <Card>
       <SectionTitle icon="sliders" title="Recording depth" />

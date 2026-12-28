@@ -1,3 +1,4 @@
+import { standaloneTieBreak } from './scoring.ts';
 import type { MatchFormat, StageRules, TieBreakRules } from './scoring.ts';
 
 function tieBreak(rules: TieBreakRules) {
@@ -18,6 +19,13 @@ function describeStage(stage: StageRules) {
 
 // An event may have kept an earlier version of a preset under its original ID.
 export function describeFormat(format: MatchFormat) {
+  const single = standaloneTieBreak(format);
+  if (single && single.cap === null && (single.winBy === 1 || single.winBy === 2)) {
+    const level = single.pointsToWin - 1;
+    if (level === 0) return single.winBy === 1 ? 'The first point wins.' : 'The first player to lead by two points wins.';
+    const margin = single.winBy === 2 ? 'Win by two.' : `At ${level}–${level}, the next point wins.`;
+    return `First to ${single.pointsToWin} points. ${margin}`;
+  }
   const stages = format.stages.map(describeStage);
   const first = stages[0]!;
   const last = stages.at(-1)!;
