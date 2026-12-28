@@ -1,3 +1,5 @@
+import { PlayerInsights } from './PlayerInsights.tsx';
+import { initialInsights } from '../reports/playerInsights.ts';
 import { PlayerSituations } from './Situations.tsx';
 import { initialSituation } from '../reports/situations.ts';
 import type { TrendSelection } from '../reports/trends.ts';
@@ -39,10 +41,11 @@ export function PlayerPerformance({ players, matches, playerId, event, hasEvents
   const { fontScale } = useWindowDimensions();
   const columns = width >= 900 && fontScale <= 1.3;
   const [trend, setTrend] = useState<TrendSelection>(returnFilters?.trend ?? { window: '10m', metricId: 'points', period: 'recent' });
+  const [insights, setInsights] = useState(returnFilters?.insights ?? initialInsights);
   const [situation, setSituation] = useState(returnFilters?.situation ?? initialSituation);
-  const [section, setSection] = useState(returnFilters?.trend ? 'trends' : returnFilters?.situation ? 'situations' : 'summary');
+  const [section, setSection] = useState(returnFilters?.insights ? 'insights' : returnFilters?.trend ? 'trends' : returnFilters?.situation ? 'situations' : 'summary');
   const [filtersOpen, setFiltersOpen] = useState(returnFilters?.filtersOpen ?? !event);
-  const [showMatches, setShowMatches] = useState(!!returnFilters && !returnFilters.trend);
+  const [showMatches, setShowMatches] = useState(!!returnFilters && !returnFilters.trend && !returnFilters.insights);
   const [period, setPeriod] = useState<Period>(returnFilters?.period ?? 'all');
   const today = localDate();
   const [customFrom, setCustomFrom] = useState(() => returnFilters?.customFrom ?? monthsBefore(today, 1));
@@ -78,6 +81,7 @@ export function PlayerPerformance({ players, matches, playerId, event, hasEvents
   }
 
   const selectPlayer = (id: string) => {
+    setInsights({ window: insights.window });
     setSituation({ ...situation, page: 0 });
     setTrend({ window: trend.window, metricId: trend.metricId, period: 'recent' });
     onPlayer(id);
@@ -93,12 +97,15 @@ export function PlayerPerformance({ players, matches, playerId, event, hasEvents
       </Button>}
     </Row>
     {!event && <Row style={{ backgroundColor: c.soft, borderRadius: 16, padding: 4, gap: 4 }}>
-      {(['Summary', 'Trends', 'Situations'] as const).map((title, i) =>
+      {(['Summary', 'Trends', 'Situations', 'Insights'] as const).map((title, i) =>
         <Button key={title} compact selected={section === title.toLowerCase()}
-          {...(width / fontScale >= 390 ? { icon: (['report', 'chart', 'record'] as const)[i]! } : {})}
-          style={{ flex: 1, minWidth: 0 }} onPress={() => setSection(title.toLowerCase())}>{title}</Button>)}
+          {...(width / fontScale >= 480 ? { icon: (['report', 'chart', 'record', 'bolt'] as const)[i]! } : {})}
+          style={{ flexGrow: 1, flexBasis: width / fontScale < 330 ? '45%' : 0, minWidth: 0, paddingHorizontal: 3 }} onPress={() => setSection(title.toLowerCase())}>{title}</Button>)}
     </Row>}
-    {!event && section === 'situations' ? <PlayerSituations players={players} matches={matches} playerId={playerId} busy={busy}
+    {!event && section === 'insights' ? <PlayerInsights players={players} matches={matches} playerId={playerId} busy={busy}
+      onPlayer={selectPlayer} selection={insights} onChange={setInsights}
+      onOpen={id => onResult(id, { period, customFrom, customTo, filtersOpen, insights })} /> :
+    !event && section === 'situations' ? <PlayerSituations players={players} matches={matches} playerId={playerId} busy={busy}
       onPlayer={selectPlayer} selection={situation} onChange={setSituation}
       onOpen={id => onResult(id, { period, customFrom, customTo, filtersOpen, situation })} /> :
     !event && section === 'trends' ? <PlayerTrends players={players} matches={matches} playerId={playerId} busy={busy}

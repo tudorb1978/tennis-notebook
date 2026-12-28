@@ -152,6 +152,19 @@ Each percentage uses combined counts across the period. Winning 2 of 3 break poi
 
 Trends stays on screen. Choose **Summary** for a printable player report.
 
+### Player insights
+
+Open **Performance → Insights** to review serving and returning across the latest ten completed matches. Tap the player and period to change either. Tap a finding to see the counts, coverage and contributing matches. In a comparison, use **Recent** and **Previous** to switch match lists. Opening a match and coming back keeps the selected finding and page.
+
+The app calculates up to six findings on the device. Each suggests a question for the coach. Opponents and conditions can vary, so a change in results alone cannot explain why it happened.
+
+- Each percentage needs at least 30 relevant observations and 70% recording coverage. At least three matches and 60% of contributing matches must support the finding. A match needs three relevant observations to contribute a supporting vote. Removing any single match must leave the pattern in place.
+- Score-only records can show overall service and return results. A share of 60% or more highlights a strength, and 40% or less suggests a discussion. First and second serves are compared only when the gap reaches 12 percentage points. Double faults are second-serve points. Return attempts exclude aces and double faults.
+- The app looks for double faults on at least 10% of known service outcomes, missed returns on at least 25% of observed returns, and repeated fault directions on at least 60% of faults with known direction. Missing observations stay out of the percentages.
+- Changes use adjacent periods and pooled counts, with at most a 15 percentage point difference in coverage. The minimum change is eight percentage points, or four for double faults and return winners. Match-count comparisons require two full periods.
+
+These thresholds control which topics appear on screen. They are neither age benchmarks nor technical assessments.
+
 ### Recovery and pressure
 
 Open **Performance → Situations**. Tap the player and period to select the last 5 or 10 completed matches, 4 to 52 weeks ending on the latest completed match, or all completed matches. Tap the situation to see the available choices and counts. Select a match to see the points behind the comparison. Back returns to that comparison. **Match report → Situations** also works during play, using just the points recorded so far.

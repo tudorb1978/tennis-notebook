@@ -1,3 +1,4 @@
+import type { InsightSelection } from './playerInsights.ts';
 import type { SituationSelection } from './situations.ts';
 import type { TrendSelection } from './trends.ts';
 import { poolSummaries } from '../domain/poolSummaries.ts';
@@ -13,6 +14,7 @@ export interface PerformanceFilters {
   customTo: string;
   filtersOpen: boolean;
   trend?: TrendSelection;
+  insights?: InsightSelection;
   situation?: SituationSelection;
 }
 

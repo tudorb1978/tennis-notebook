@@ -18,6 +18,17 @@ function fixture() {
         observations: { ...emptyDraft().observations, firstServe: 'fault', secondServe: 'in' } },
     })),
   }));
+  players.push({ id: 'tara', name: 'Tara', createdAt });
+  for (let i = 0; i < 10; i++) {
+    matches.push({
+      ...matches[i], id: 'insights-' + i, players: [players[2], matches[i].players[1]],
+      format: presets['fast4-single'],
+      events: Array.from({ length: 16 }, (_, j) => ({
+        type: 'point', id: 's' + j, input: { type: 'winner-only', winner: 0,
+          observations: { ...emptyDraft().observations, firstServe: i < 5 && j % 2 ? 'fault' : 'in' } },
+      })),
+    });
+  }
   return { application: 'tennis-tracker', schemaVersion: 1, exportedAt: createdAt, players, matches };
 }
 
@@ -116,5 +127,22 @@ function fixture() {
     await button('Done').click();
     await expect(page.getByText(/Trends will appear/)).toBeVisible();
     console.log('PASS Trend filters, chart paging, prior period, match report round trip and empty player');
+    await button('Insights').click();
+    await expect(page.getByText('More matches needed')).toBeVisible();
+    await button('Insight filters').click();
+    await button('Tara').click();
+    await button('5 matches').click();
+    await button('Done').click();
+    await page.getByTestId('insight-firstIn').click();
+    await expect(page.getByText('Previous · 20/40')).toBeVisible();
+    await button('Previous').click();
+    await page.getByTestId('insight-match-insights-0').click();
+    await expect(page.getByTestId('match-report-overview')).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('back-to-matches').click();
+    await expect(page.getByTestId('insight-match-insights-0')).toBeVisible();
+    await button('Close').click();
+    await button('How insights work').click();
+    await expect(page.getByText(/Each rate needs at least/)).toBeVisible();
+    console.log('PASS Insights handle sparse data, period comparisons and returning to the selected evidence');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
