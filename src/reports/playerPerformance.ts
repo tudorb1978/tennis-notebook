@@ -1,3 +1,4 @@
+import type { TrendSelection } from './trends.ts';
 import { poolSummaries } from '../domain/poolSummaries.ts';
 import { matchSummary } from '../storage/validateHistory.ts';
 import type { MatchScore } from '../domain/scoring.ts';
@@ -10,6 +11,7 @@ export interface PerformanceFilters {
   customFrom: string;
   customTo: string;
   filtersOpen: boolean;
+  trend?: TrendSelection;
 }
 
 interface EventResult {

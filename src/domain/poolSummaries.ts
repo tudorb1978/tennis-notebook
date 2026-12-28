@@ -53,6 +53,7 @@ export function poolSummaries(matches: readonly Summary[]): Summary {
     add(details.faultCounts.second, part.faultCounts.second);
     if (part.serveFaults) details.serveFaults = details.faultCounts;
 
+    add(noteCounts.taggedPoints, match.noteCounts.taggedPoints);
     add(noteCounts.rallies, match.noteCounts.rallies);
     const calls = match.noteCounts.callTallies;
     for (const key of Object.keys(calls) as (keyof typeof calls)[]) {

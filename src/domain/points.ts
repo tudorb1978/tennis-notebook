@@ -145,6 +145,8 @@ interface PointOutcomes { won: number; lost: number }
 interface PressurePointCounts { chances: PointOutcomes; faced: PointOutcomes }
 export interface PlayerStats {
   pointsWon: number;
+  servicePoints: number;
+  servicePointsWon: number;
   serveOutcomesObserved: number;
   aces: number;
   doubleFaults: number;
@@ -170,7 +172,7 @@ export function summarisePoints(points: readonly RecordedPoint[]): {
 } {
   function empty(): PlayerStats {
     const pressurePoint = (): PressurePointCounts => ({ chances: { won: 0, lost: 0 }, faced: { won: 0, lost: 0 } });
-    return { pointsWon: 0, serveOutcomesObserved: 0, aces: 0, doubleFaults: 0, returnWinners: 0, firstServesObserved: 0, firstServesIn: 0,
+    return { pointsWon: 0, servicePoints: 0, servicePointsWon: 0, serveOutcomesObserved: 0, aces: 0, doubleFaults: 0, returnWinners: 0, firstServesObserved: 0, firstServesIn: 0,
       firstServePointsWon: 0, firstServePointsLost: 0, secondServePointsWon: 0, secondServePointsLost: 0,
       secondServesObserved: 0, secondServesIn: 0, returnsObserved: 0, returnsIn: 0,
       pressurePoints: { break: pressurePoint(), set: pressurePoint(), match: pressurePoint() },
@@ -188,6 +190,7 @@ export function summarisePoints(points: readonly RecordedPoint[]): {
       }
     }
     const serve = players[point.server];
+    serve.servicePoints++;
     const receiver = players[other(point.server)];
     const obs = point.observations;
     // A known ending or return also tells us whether the serve ended the point.
@@ -199,6 +202,7 @@ export function summarisePoints(points: readonly RecordedPoint[]): {
     // On a completed point a first fault identifies a second-serve point
     // even if its placement was missed. A bare ace gives no serve number.
     const serverWon = point.winner === point.server;
+    if (serverWon) serve.servicePointsWon++;
     if (obs?.firstServe === 'in') serve[serverWon ? 'firstServePointsWon' : 'firstServePointsLost']++;
     else if (obs?.firstServe === 'fault') serve[serverWon ? 'secondServePointsWon' : 'secondServePointsLost']++;
     if (obs && obs.returnResult !== 'unknown') {

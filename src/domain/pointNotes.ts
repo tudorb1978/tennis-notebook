@@ -79,6 +79,7 @@ export function countPointNotes(points: readonly RecordedPoint[]) {
     'Disputed calls': { 0: 0, 1: 0, official: 0, unknown: 0 },
     'Incorrect calls': { 0: 0, 1: 0, official: 0, unknown: 0 },
   };
+  const taggedPoints = { Positive: 0, Negative: 0 };
   const mindset = ([0, 1] as const).map(() => Object.fromEntries(playerNotes.map(note => [note, 0])) as Record<PlayerNote, number>) as [Record<PlayerNote, number>, Record<PlayerNote, number>];
   for (const { observations } of points) {
     const rally = rallyLengthOf(observations);
@@ -87,11 +88,16 @@ export function countPointNotes(points: readonly RecordedPoint[]) {
     for (const source of questionableCallSources(observations)) callTallies['Questionable calls'][source]++;
     if (observations?.disputed) callTallies['Disputed calls'][observations.callBy ?? 'unknown']++;
     if (observations?.callIncorrect) callTallies['Incorrect calls'][observations.callBy ?? 'unknown']++;
+    // A point can have several observations of the same kind.
+    const own = observations?.playerNotes?.[0];
+    if (own?.length) for (const group of playerNoteGroups) {
+      if (own.some(note => group.notes.includes(note))) taggedPoints[group.title]++;
+    }
     for (const side of [0, 1] as const) {
       for (const note of observations?.playerNotes?.[side] ?? []) mindset[side][note]++;
     }
   }
 
-  return { rallies, callTallies, mindset };
+  return { rallies, callTallies, mindset, taggedPoints };
 }
 export type NoteCounts = ReturnType<typeof countPointNotes>;

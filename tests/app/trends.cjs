@@ -1,0 +1,66 @@
+const pw = process.env.PLAYWRIGHT_MODULE || 'playwright';
+const { chromium } = require(pw);
+const { expect } = require(pw + '/test');
+const { emptyDraft } = require('../../src/storage/model.ts');
+const { presets } = require('../../src/domain/presets.ts');
+
+function fixture() {
+  const createdAt = '2026-11-01T12:00:00Z';
+  const players = [{ id: 'alex', name: 'Alex', createdAt }, { id: 'sam', name: 'Sam', createdAt }];
+  const matches = Array.from({ length: 12 }, (_, index) => ({
+    id: 'test-' + index, schemaVersion: 1, revision: 1, createdAt, updatedAt: createdAt,
+    players: [{ id: 'alex', name: 'Alex' }, { id: null, name: 'Opponent ' + index }],
+    date: '2026-11-' + String(index + 1).padStart(2, '0'), group: 'Club', round: '', venue: '', surface: '', conditions: '',
+    format: presets['single-tiebreak'], firstServer: 0, mode: 'detailed', draft: emptyDraft(),
+    events: Array.from({ length: 7 }, (_, i) => ({
+      type: 'point', id: 'p' + i, input: { type: 'winner-only', winner: index % 2,
+        observations: { ...emptyDraft().observations, firstServe: 'fault', secondServe: 'in' } },
+    })),
+  }));
+  return { application: 'tennis-tracker', schemaVersion: 1, exportedAt: createdAt, players, matches };
+}
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: process.env.CHROME_EXECUTABLE, args: ['--no-sandbox'] });
+  try {
+    const page = await browser.newPage({ viewport: { width: 320, height: 740 } });
+    page.setDefaultTimeout(12000);
+    const { button } = require('./recordingFixture.cjs')(() => page);
+    await page.goto(process.env.APP_URL || 'http://localhost:8093');
+    await button('Settings').click();
+    const pick = page.waitForEvent('filechooser');
+    await button('Restore backup').click();
+    await (await pick).setFiles({ name: 'trends.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(fixture())) });
+    await button('Import new records').click();
+    await button('Player performance').click();
+    await button('Trends').click();
+    await expect(page.getByTestId('trend-recent')).toContainText('35 of 70');
+    await button('Choose statistic').click();
+    await button('Serving').click();
+    await button('2nd serve points won').click();
+    await expect(page.getByTestId('trend-recent')).toContainText('15 of 30');
+    await button('Earlier matches').click();
+    await expect(button('Later matches')).toBeEnabled();
+    await page.getByTestId('trend-previous').click();
+    await page.getByTestId('trend-match-test-0').click();
+    await expect(page.getByTestId('trend-open-report')).toContainText('3 of 3');
+    await page.getByTestId('trend-open-report').click();
+    await expect(page.getByText('Match stats', { exact: true })).toBeVisible();
+    await page.getByTestId('back-to-matches').click();
+    await expect(page.getByTestId('trend-open-report')).toContainText('vs Opponent 0');
+    await expect(button('Choose statistic')).toContainText('2nd serve points won');
+    await button('Summary').click();
+    await button('Trends').click();
+    await expect(page.getByTestId('trend-open-report')).toContainText('vs Opponent 0');
+    await button('Trend filters').click();
+    await button('4 weeks').click();
+    await button('Done').click();
+    await expect(page.getByTestId('trend-previous')).toBeDisabled();
+    await expect(page.getByTestId('trend-recent')).toContainText('18 of 36');
+    await button('Trend filters').click();
+    await button('Sam').click();
+    await button('Done').click();
+    await expect(page.getByText(/Trends will appear/)).toBeVisible();
+    console.log('PASS Trend filters, chart paging, prior period, match report round trip and empty player');
+  } finally { await browser.close(); }
+})().catch(error => { console.error(error); process.exitCode = 1; });

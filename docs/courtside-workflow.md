@@ -138,6 +138,20 @@ The comparison shows your player alongside all opponents combined. Serve and ret
 
 For a period spanning several tournaments, use **Performance** and select **All events**.
 
+### Points by serve
+
+In match, set, player and event statistics, **Points by serve** shows wins and losses from the tracked player’s perspective. Read **Own 1st serve** as “How often did my player win the point after getting their first serve in?” Read **Opp. 2nd serve** as “How often did my player win the point when receiving a second serve?” Double faults count as second-serve points won by the receiver. A recorded first fault identifies a second-serve point even if you skipped the next prompt. Points with no known serve number are excluded. The table appears when at least one serve number is known.
+
+### Player trends
+
+Open **Performance → Trends**. Tap the player’s name to change player or period. Choose 5 or 10 completed matches, or 4, 12, 26 or 52 weeks ending on the latest completed match day. Trends covers all events. Retirements, abandoned and unfinished matches stay out of the comparison. Match tie-breaks count towards the match result and point statistics but are excluded from sets won.
+
+Tap the statistic to choose a category and measure. **Recent** and **Previous** compare adjacent periods. Tap either to explore its matches, starting with the most recent page. Use the arrows for earlier or later matches. Select a bar to see the exact counts and open **Report**. Back returns to the selected match in Trends.
+
+Each percentage uses combined counts across the period. Winning 2 of 3 break points in one match and 1 of 1 in another gives 3 of 4, or 75%. A dash means there was no sample. Check **Recording coverage** before drawing conclusions from changes. The direction trends for long, wide and net use known directions. The unknown share uses all unforced errors. Observation percentages show how often you added a tag. Several positive tags on a point count once towards positive observations. A point without a tag tells you nothing about the player’s behaviour.
+
+Trends stays on screen. Choose **Summary** for a printable player report.
+
 ## PDF reports
 
 Choose **PDF report** from a match, event or player report. On Android, prepare the PDF to view or share it. Browsers download the file and can also share event or player PDFs when supported.

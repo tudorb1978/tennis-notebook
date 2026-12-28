@@ -1,3 +1,5 @@
+import type { TrendSelection } from '../reports/trends.ts';
+import { PlayerTrends } from './PlayerTrends.tsx';
 import { MatchReportStats } from './MatchReportStats.tsx';
 import { useMemo, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
@@ -34,8 +36,10 @@ export function PlayerPerformance({ players, matches, playerId, event, hasEvents
   const width = useContentWidth();
   const { fontScale } = useWindowDimensions();
   const columns = width >= 900 && fontScale <= 1.3;
+  const [trend, setTrend] = useState<TrendSelection>(returnFilters?.trend ?? { window: '10m', metricId: 'points', period: 'recent' });
+  const [trends, setTrends] = useState(!!returnFilters?.trend);
   const [filtersOpen, setFiltersOpen] = useState(returnFilters?.filtersOpen ?? !event);
-  const [showMatches, setShowMatches] = useState(!!returnFilters);
+  const [showMatches, setShowMatches] = useState(!!returnFilters && !returnFilters.trend);
   const [period, setPeriod] = useState<Period>(returnFilters?.period ?? 'all');
   const today = localDate();
   const [customFrom, setCustomFrom] = useState(() => returnFilters?.customFrom ?? monthsBefore(today, 1));
@@ -47,12 +51,12 @@ export function PlayerPerformance({ players, matches, playerId, event, hasEvents
   const dateRange = period === 'all' ? event?.dateLabel ?? 'All dates' : `${from} to ${to}`;
   const scope = `${event?.name ?? 'All events'} · ${dateRange}`;
   const report = useMemo(() => {
-    if (!valid || !playerId) return null;
+    if ((!event && trends) || !valid || !playerId) return null;
     // The event group already has the exact event identity and is ordered newest first.
     const included = (event?.matches ?? matches).filter(match => match.players[0].id === playerId &&
       (!from || match.date >= from) && (!to || match.date <= to));
     return playerPerformance(event ? included.reverse() : included, name, scope, event?.name);
-  }, [matches, playerId, event, from, to, valid, name, scope]);
+  }, [matches, playerId, event, trends, from, to, valid, name, scope]);
   const notice = report && performanceNotice(report);
   const expanded = columns || filtersOpen;
 
@@ -70,6 +74,10 @@ export function PlayerPerformance({ players, matches, playerId, event, hasEvents
     </Stack>;
   }
 
+  const selectPlayer = (id: string) => {
+    setTrend({ window: trend.window, metricId: trend.metricId, period: 'recent' });
+    onPlayer(id);
+  };
   const eventLabel = event ? `Event · ${event.name}` : 'Event · All events';
 
   return <Stack>
@@ -80,6 +88,13 @@ export function PlayerPerformance({ players, matches, playerId, event, hasEvents
         PDF report
       </Button>}
     </Row>
+    {!event && <Row style={{ backgroundColor: c.soft, borderRadius: 16, padding: 4, gap: 4 }}>
+      <Button compact selected={!trends} icon="report" style={{ flex: 1 }} onPress={() => setTrends(false)}>Summary</Button>
+      <Button compact selected={trends} icon="chart" style={{ flex: 1 }} onPress={() => setTrends(true)}>Trends</Button>
+    </Row>}
+    {!event && trends ? <PlayerTrends players={players} matches={matches} playerId={playerId} busy={busy}
+      onPlayer={onPlayer} selection={trend} setSelection={setTrend}
+      onOpen={(id, trend) => onResult(id, { period, customFrom, customTo, filtersOpen, trend })} /> :
     <View testID="player-report-columns" style={{ flexDirection: columns ? 'row' : 'column', alignItems: 'flex-start', gap: 16 }}>
       <View testID="player-report-filters" style={{ width: columns ? 300 : '100%', minWidth: 0 }}>
         <Card style={{ padding: 12 }}>
@@ -95,9 +110,9 @@ export function PlayerPerformance({ players, matches, playerId, event, hasEvents
               </Row>
             </Button>}
           {!expanded && eventPlayers.length > 1 && <Choices columns={2} value={playerId}
-            options={eventPlayers.map(player => ({ value: player.id, label: player.name }))} onChange={onPlayer} disabled={busy} />}
+            options={eventPlayers.map(player => ({ value: player.id, label: player.name }))} onChange={selectPlayer} disabled={busy} />}
           {expanded && <>
-            <Choices columns={2} label="Player" value={playerId} options={players.map(player => ({ value: player.id, label: player.name }))} onChange={onPlayer} disabled={busy} />
+            <Choices columns={2} label="Player" value={playerId} options={players.map(player => ({ value: player.id, label: player.name }))} onChange={selectPlayer} disabled={busy} />
             {hasEvents && <Button label={eventLabel} disabled={busy} onPress={onChooseEvent} style={{ backgroundColor: c.bg }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                 <Icon name="calendar" size={17} color={c.accent} />
@@ -163,6 +178,6 @@ export function PlayerPerformance({ players, matches, playerId, event, hasEvents
             </Card>)}
           </>}
       </View>
-    </View>
+    </View>}
   </Stack>;
 }
