@@ -8,7 +8,7 @@ import { Card, T, useContentWidth, useTheme } from './kit.tsx';
 
 const sides = [0, 1] as const;
 type PlayerNames = readonly [string, string];
-type MetricRow = { label: string; values: readonly (string | number)[] };
+type MetricRow = { label: string; values: readonly (string | number)[]; leader?: 0 | 1 | null };
 
 // A six-column table can split a two-digit count across lines at large
 // system font sizes. Use the same data as labelled rows in that case.
@@ -32,14 +32,14 @@ export function SideBySideTable({ names, rows, label }: { names: PlayerNames; ro
       <T small bold style={[styles.metric, { color: c.courtInk }]}>{label}</T>
       {sides.map(side => <PlayerHeading key={side} side={side} name={names[side]} />)}
     </View>
-    {rows.map(({ label: metric, values }, index) => <View key={metric} style={[styles.row, styles.separator, { borderColor: c.line, backgroundColor: index % 2 ? c.bg : c.card }]}>
+    {rows.map(({ label: metric, values, leader }, index) => <View key={metric} style={[styles.row, styles.separator, { borderColor: c.line, backgroundColor: index % 2 ? c.bg : c.card }]}>
       <T small style={styles.metric}>{metric}</T>
       {sides.map(side => {
         const value = values[side];
-        const { tint, ink } = c.reportPlayers[side];
-        return <View key={side} style={[styles.column, styles.value, { backgroundColor: tint }]}>
-          <Text accessibilityLabel={`${names[side]}, ${metric}: ${value === '—' ? 'not recorded' : value}`}
-            style={[styles.number, { color: ink }]}>{value}</Text>
+        const { tint, ink, header } = c.reportPlayers[side];
+        return <View key={side} style={[styles.column, styles.value, { backgroundColor: leader === side ? header : tint }]}>
+          <Text accessibilityLabel={`${names[side]}, ${metric}: ${value === '—' ? 'not recorded' : value}${leader === side ? ', leads' : ''}`}
+            style={[styles.number, { color: ink }, leader === side && { fontWeight: '800' }]}>{value}</Text>
         </View>;
       })}
     </View>)}

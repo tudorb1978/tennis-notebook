@@ -97,18 +97,22 @@ export function strokeValues(counts: StrokeCounts) {
   return strokeMetrics.map(({ key }) => counts[key]);
 }
 
+export function strokeTotals(player: PlayerStats): StrokeCounts {
+  const total = { winners: 0, unforcedErrors: 0, forcedErrors: 0 };
+  for (const stroke of strokes) {
+    for (const { key } of strokeMetrics) total[key] += player.byStroke[stroke][key];
+  }
+  return total;
+}
+
 export function strokeRows(players: readonly PlayerStats[]) {
-  const totals = players.map(() => ({ winners: 0, unforcedErrors: 0, forcedErrors: 0 }));
   const rows = [];
   for (const stroke of strokes) {
     const values = players.map(player => player.byStroke[stroke]);
     if (!values.some(row => strokeValues(row).some(Boolean))) continue;
-    values.forEach((row, i) => {
-      for (const { key } of strokeMetrics) totals[i]![key] += row[key];
-    });
     rows.push({ stroke, label: strokeNames[stroke], values });
   }
-  return [...rows, { stroke: 'total', label: 'Total', values: totals }];
+  return [...rows, { stroke: 'total', label: 'Total', values: players.map(strokeTotals) }];
 }
 
 function shareOfTotal(count: number, total: number) {

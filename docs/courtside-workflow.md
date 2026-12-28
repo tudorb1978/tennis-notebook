@@ -157,9 +157,18 @@ Trends stays on screen. Choose **Summary** for a printable player report.
 Open **Match report → Overview** or **Event stats**. Tap **Show all** to expand the highlights. A finding needs at least eight relevant observations per rate and at least 70% coverage. When there is too little evidence, the section stays hidden.
 
 - Tap a match highlight to see the counts behind it. For multi-set matches, tap a set to open its statistics. For pressure, recovery and momentum, **View in Situations** opens the corresponding comparison.
-- In a completed match with at least 16 points recorded, **Compare players** can highlight differences in serve, return, strokes, pressure points and rally length. A stroke balance counts winners minus unforced errors on recorded endings. We need at least eight such endings for the stroke, at least three for each player and a difference of four or more. The app does not count every stroke attempted. A comparison can suggest what mattered without establishing why someone won.
-- Rate comparisons between players need a gap of at least 12 percentage points, equivalent to at least three points in the smaller sample. A point with several pressure labels counts once. Rows can overlap, so avoid adding the differences together.
 - Event insights use the current player, event and date filters. They pool the recorded points, including play before a pause or retirement. Tap a highlight to see the contributing matches. Opening a report and returning keeps your place in the list.
+
+#### Comparing players in a match
+
+For completed matches with at least 16 recorded points, tap **Compare players** in Match insights. The overview highlights the leader in each comparison. Ties have no highlight. Select **Match insights** when exporting a PDF to include the same comparisons at the end.
+
+- **First serve battle** compares the percentage of first serves in and the gap in percentage points. Check the points won on first and second serve to see what that meant in this match. Each player needs eight observed first serves and 70% serve coverage. The coaching guide rates up to 55% as very low, above 55% to below 65% as low, 65% to below 75% as average, 75% to 80% as good and over 80% as very good. These are suggested reference points.
+- **Unforced errors battle** compares counts across all strokes, including double faults. It needs an ending for at least 70% of points.
+- **Shotmaking quality battle** compares winners minus unforced errors on those same points. Aces count as winners. Forced errors are excluded from the balance and remain in the shot breakdown.
+- **Forehand battle** compares forehand unforced errors and the balance of forehand winners minus forehand unforced errors. It needs the last stroke for at least 70% of points and at least eight forehand winners or unforced errors across both players. These are point endings. The app does not count every forehand attempted.
+
+**Other differences** can highlight serve, return, pressure points and rally length when a gap reaches 12 percentage points and represents at least three points in the smaller sample. Other stroke balances need eight relevant endings, at least three for each player and a gap of four or more. A point with several pressure labels counts once. Rows can overlap, so avoid adding the differences together.
 
 ### Player insights
 

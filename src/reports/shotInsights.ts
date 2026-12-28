@@ -1,7 +1,7 @@
 import { errorDirections, type RallyBand } from '../domain/pointDetails.ts';
 import { strokeNames } from './report.ts';
 import type { Insight } from './playerInsights.ts';
-import { changed, evidence, limits, pairedGap, recurring, sufficient, type Coverage } from './insightEvidence.ts';
+import { changed, evidence, limits, pairedGap, recurring, sufficient, type Coverage, type InsightPeriod } from './insightEvidence.ts';
 import type { Sample, TrendSummary } from './trendMetrics.ts';
 import { rateLabel, type TrendPeriod } from './trends.ts';
 
@@ -52,12 +52,13 @@ function directionInsights(period: TrendPeriod) {
   return cards;
 }
 
-export function shotInsights(period: TrendPeriod, prior: TrendPeriod | null) {
+export function shotInsights(period: InsightPeriod, prior: TrendPeriod | null) {
   const cards: Insight[] = [];
   const coverage = evidence(period, { read: strokeCoverage }, strokeCoverage, 'Stroke');
   if (!sufficient(coverage)) return cards;
 
   for (const [key, outcome] of outcomes) {
+    if (period.report === 'match' && key === 'forcedErrors') continue;
     const label = outcome.toLowerCase();
     // Check stroke identification for this outcome as well as for the
     // match overall. Unknown errors may be concentrated on just one side.

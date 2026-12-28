@@ -336,8 +336,14 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
     const intro: TextBlock[] = [['Match insights', 'lead', 9]];
     if (comparison) {
       group([...intro, [comparison.summary, 'body', 12]]);
-      comparisonTable('Player comparison', 'Metric', comparison.names,
-        comparison.rows.map(row => [row.label, ...row.values]), comparison.explanation);
+      for (const battle of comparison.battles) {
+        comparisonTable(battle.title, 'Metric', comparison.names,
+          battle.rows.map(row => [row.label, ...row.values]), battle.verdict + ' ' + battle.note);
+      }
+      if (comparison.rows.length > 1) {
+        comparisonTable('Other differences', 'Metric', comparison.names,
+          comparison.rows.map(row => [row.label, ...row.values]), comparison.explanation);
+      }
       intro.length = 0;
     }
     if (!cards.length) return;

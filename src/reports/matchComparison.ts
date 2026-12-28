@@ -1,7 +1,8 @@
 import type { MatchProjection } from '../domain/history.ts';
 import { other, type Side } from '../domain/scoring.ts';
 import type { PlayerStats } from '../domain/points.ts';
-import { limits, reportSample } from './insightEvidence.ts';
+import { coachingBattles, enough, signed } from './coachingBattles.ts';
+import { reportSample } from './insightEvidence.ts';
 import { strokeNames } from './report.ts';
 import { percent, rateLabel } from './trends.ts';
 import type { Sample } from './trendMetrics.ts';
@@ -15,22 +16,16 @@ type Difference = Row & {
   sentence: string;
 };
 
-function signed(n: number) {
-  return n > 0 ? '+' + n : String(n).replace('-', '−');
-}
-
-const enough = (observed: number, possible: number) =>
-  possible > 0 && 100 * observed >= limits.coverage * possible;
-
 // Compare two players within one completed match. The point groups overlap,
 // so rank the contrasts for readability and never add them to explain a score.
 export function matchComparison({ score, points, stats, hasScoreCorrections }: MatchProjection, names: Names) {
   if (score.status !== 'completed' || score.winner === null || points.length < 2 * reportSample) return null;
   const winner = score.winner, loser = other(winner);
   const { players, coverage, details } = stats;
+  const { battles, overview, headline, balanceNote } = coachingBattles(stats, names);
   const findings: Difference[] = [];
   if (enough(coverage.strokes, coverage.points)) {
-    for (const shot of ['forehand', 'backhand', 'volley', 'overhead'] as const) {
+    for (const shot of ['backhand', 'volley', 'overhead'] as const) {
       const both = players.map(p => p.byStroke[shot]);
       const balances = both.map(s => s.winners - s.unforcedErrors);
       const gap = balances[0]! - balances[1]!;
@@ -103,20 +98,18 @@ export function matchComparison({ score, points, stats, hasScoreCorrections }: M
 
   findings.sort((a, b) => b.weight - a.weight);
   const first = findings[0];
-  if (!first) return null;
-  const second = findings.find(f => f.leader !== first.leader)
-    ?? findings.find(f => f.family !== first.family);
+  if (!first && !battles.length) return null;
+  const second = first && (findings.find(f => f.leader !== first.leader)
+    ?? findings.find(f => f.family !== first.family));
   const last = score.completedStages.at(-1);
   const tie = last?.kind === 'match-tie-break' ? last.points : last?.tieBreakPoints;
-  const mixed = first.leader !== winner || players[winner].pointsWon <= players[loser].pointsWon;
-  const context = hasScoreCorrections ? 'The score was adjusted. These comparisons use recorded points only.'
-    : tie ? `${names[winner]} won the deciding tie-break ${tie[winner]}–${tie[loser]}.`
-    : mixed ? `${names[winner]} won the match, but the numbers were mixed.`
-    : first.family === 'stroke' ? `The ${first.label.toLowerCase()} looks like a key difference in ${names[winner]}’s win.`
-    : '';
-  const followUp = second?.family === 'stroke' && first.family === 'stroke'
-    ? second.sentence.replace(' (winners minus unforced errors)', '') : second?.sentence;
-  const summary = [context, first.sentence, followUp].filter(Boolean).join(' ');
+  const result = tie ? `${names[winner]} won the deciding tie-break ${tie[winner]}–${tie[loser]}.`
+    : `${names[winner]} won the match.`;
+  const context = hasScoreCorrections ? 'The score was adjusted. These comparisons use recorded points only.' : result;
+  const support = findings.find(f => f.family === 'pressure' && f.leader === winner)
+    ?? findings.find(f => f.leader === winner && f.family !== 'stroke') ?? first;
+  const summary = [context, headline || first?.sentence, headline ? support?.sentence : second?.sentence]
+    .filter(Boolean).join(' ');
   const rows: Row[] = [{ label: 'Points won', values: players.map(p => String(p.pointsWon)) }];
   for (const item of findings) rows.push({ label: item.label, values: item.values });
   const explanation = [
@@ -124,6 +117,6 @@ export function matchComparison({ score, points, stats, hasScoreCorrections }: M
     findings.some(f => f.family === 'pressure') && 'A break, set or match point counts once even when several apply.',
     'These comparisons can include the same point more than once across rows.',
   ].filter(Boolean).join(' ');
-  return { names, summary, rows, explanation };
+  return { names, summary, battles, overview, balanceNote, rows, explanation };
 }
 export type MatchComparison = NonNullable<ReturnType<typeof matchComparison>>;

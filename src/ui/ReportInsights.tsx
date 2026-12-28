@@ -44,8 +44,12 @@ export function ReportInsights(props: Props) {
     </Row>
     {comparison && <Button quiet compact testID="match-comparison" disabled={busy}
       onPress={() => setOpen('comparison')} style={{ paddingHorizontal: 2 }}>
-      <View style={{ gap: 6 }}>
+      <View style={{ gap: 8, flex: 1 }}>
         <T>{comparison.summary}</T>
+        {comparison.overview.length > 0 && <>
+          <SideBySideTable names={comparison.names} label="At a glance" rows={comparison.overview} />
+          {comparison.balanceNote && <T small muted>{comparison.balanceNote}</T>}
+        </>}
         <Row style={{ gap: 3, alignSelf: 'flex-end' }}>
           <T small bold style={{ color: c.accent }}>Compare players</T>
           <Icon name="chevron-right" color={c.accent} size={15} />
@@ -53,11 +57,18 @@ export function ReportInsights(props: Props) {
       </View>
     </Button>}
     {comparison && open === 'comparison' && <EvidenceSheet title="Compare players" onClose={() => setOpen(undefined)}>
-      <Card style={{ padding: 12, gap: 12 }}>
-        <T>{comparison.summary}</T>
+      <T>{comparison.summary}</T>
+      {comparison.battles.map(battle => <Card key={battle.title} style={{ padding: 12, gap: 8 }}>
+        <T bold style={{ fontSize: 18, color: c.court }}>{battle.title}</T>
+        <T small>{battle.verdict}</T>
+        <SideBySideTable names={comparison.names} label="Metric" rows={battle.rows} />
+        <T small muted>{battle.note}</T>
+      </Card>)}
+      {comparison.rows.length > 1 && <Card style={{ padding: 12, gap: 10 }}>
+        <T bold>Other differences</T>
         <SideBySideTable names={comparison.names} label="Comparison" rows={comparison.rows} />
         <T small muted>{comparison.explanation}</T>
-      </Card>
+      </Card>}
     </EvidenceSheet>}
     {(expanded ? cards : cards.slice(0, comparison ? 0 : 1)).map((card, index) =>
       <View key={card.id}>

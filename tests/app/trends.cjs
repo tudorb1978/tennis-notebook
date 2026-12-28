@@ -200,6 +200,10 @@ function fixture() {
     const earliest = page.getByTestId('insight-match-riley-0');
     await earliest.click();
     await page.getByTestId('match-comparison').click();
+    for (const title of ['Unforced errors battle', 'Shotmaking quality battle', 'Forehand battle']) {
+      await expect(page.getByText(title, { exact: true })).toBeVisible();
+    }
+    await expect(page.getByText('First serve battle', { exact: true })).toHaveCount(0);
     await expect(page.getByText(/A break, set or match point counts once/)).toBeVisible();
     await button('Close').click();
     await page.getByTestId('match-insights-toggle').click();
