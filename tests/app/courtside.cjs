@@ -107,6 +107,26 @@ const { expect } = require(pw + '/test');
       await expect(id('point-stakes-1')).toBeInViewport();
     }
     console.log('PASS Both players’ shot buttons and score-only fallbacks fit at phone sizes under pressure with long names');
+
+    // A short screen needs scrolling. Keep every action wide enough to tap and
+    // distinguish the repeated stroke buttons without relying on their colours.
+    await page.setViewportSize({ width: 320, height: 640 });
+    const shots = page.locator('[data-testid^="shot-"],[data-testid^="more-shots-"],[data-testid^="point-winner-"]');
+    await expect(shots).toHaveCount(20);
+    await expect.poll(() => shots.evaluateAll(nodes => nodes.map(node => {
+      const { left, right, width, height } = node.getBoundingClientRect();
+      if (left < 0 || right > window.innerWidth || width < 48 || height < 48) return node.dataset.testid;
+      return null;
+    }).filter(Boolean))).toEqual([]);
+    const names = await shots.evaluateAll(nodes => nodes.map(node => {
+      return node.getAttribute('aria-label');
+    }));
+    expect(names.every(Boolean)).toBe(true);
+    expect(new Set(names).size).toBe(20);
+    await expect(target).toHaveAccessibleName(opponent + ' Forced error Backhand');
+    await tap('shot-1-forced-error-backhand');
+    await points('0', '0');
+    console.log('PASS A small screen keeps all shot choices distinct and allows a lower row to score a point');
   } catch (error) {
     await capture('failure');
     throw error;

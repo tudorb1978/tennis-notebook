@@ -2,16 +2,14 @@ import { useEffect, useState } from 'react';
 import { Image, Text, View, useWindowDimensions } from 'react-native';
 import type { MatchTiming } from '../domain/history.ts';
 import { pointLabels, pointStakes } from '../domain/scoring.ts';
-import type { MatchScore, PointStake, Side } from '../domain/scoring.ts';
+import type { MatchScore, Side } from '../domain/scoring.ts';
 import { currentServer, persistentServerOrder } from '../application/matchCommands.ts';
-import { setTieBreakLabel } from '../reports/report.ts';
+import { pressureLabels, setTieBreakLabel } from '../reports/report.ts';
 import type { MatchRecord } from '../storage/model.ts';
 import { Icon } from './Icon.tsx';
 import { Button, Card, PlayerBadge, playerBadgeColors, T, useContentWidth, useTheme } from './kit.tsx';
 import { PointSavedConfirmation } from './PointSavedConfirmation.tsx';
 import type { PointSavedSummary } from '../reports/pointSaved.ts';
-
-const stakeLabels: Record<PointStake, string> = { match: 'Match point', set: 'Set point', break: 'Break point' };
 
 function MatchClock({ playingMs, runningSinceMs, short }: { short: boolean; playingMs: number; runningSinceMs: number | null }) {
   const c = useTheme();
@@ -71,9 +69,7 @@ export function Scoreboard({ compact, tight, hideEvent, record, score, timing, a
   const overridden = persistentServerOrder(record, score.current?.server);
   const serving = score.status === 'in-progress' && !reportView && !awaitingServer
     ? currentServer(record, score.current!.server) : null;
-  // A match point already implies a set point. Keep break point visible alongside it.
-  const stakes = showPointStakes ? pointStakes(score, serving ?? undefined).map(labels =>
-    labels.filter(stake => stake !== 'set' || !labels.includes('match')).map(stake => stakeLabels[stake])) : null;
+  const stakes = showPointStakes ? pointStakes(score, serving ?? undefined).map(pressureLabels) : null;
   const status = serving !== null
     ? `${record.players[serving].name} serving${overridden ? ' · order switched' : ''}${score.current!.phase !== 'game' ? ' · tie-break' : ''}`
     : score.winner !== null
@@ -81,7 +77,11 @@ export function Scoreboard({ compact, tight, hideEvent, record, score, timing, a
       : score.status === 'abandoned' ? 'Abandoned · no winner' : score.status === 'suspended' ? 'Match paused' : 'In progress';
   // Leave room for the player's name and two pressure labels even in a third set.
   const narrowSets = !reportView && width < 400 && columns.length >= 3 && fontScale <= 1.15;
-  const scoreWidth = (col: Column) => col.large ? 51 : col.tieBreak ? Math.max(35, 14 + col.tieBreak.label.length * 6) : narrowSets ? 24 : 35;
+  // Leave space for enlarged two-digit point scores and tie-break suffixes.
+  const scoreWidth = (col: Column) => {
+    const base = col.large ? 51 : col.tieBreak ? Math.max(35, 14 + col.tieBreak.label.length * 6) : narrowSets ? 24 : 35;
+    return Math.max(base, Math.ceil((col.large ? 36 : col.tieBreak ? base : 23) * fontScale));
+  };
   const shortStatus = serving === null ? '' : [
     overridden && 'Switched', score.current?.phase !== 'game' && 'Tie-break', record.players[serving].name + ' serving',
   ].filter(Boolean).join(' · ');
@@ -136,7 +136,7 @@ export function Scoreboard({ compact, tight, hideEvent, record, score, timing, a
           width: scoreWidth(col), minHeight: tight ? 29 : 34, justifyContent: 'center', borderRadius: 8,
           backgroundColor: col.large ? backgroundColor : 'transparent',
         }}>
-          <Text testID={`score-${side}-${i}`} accessibilityLabel={`${record.players[side].name}, ${col.label}, ${col.values[side]}${tieBreak}`} style={{
+          <Text numberOfLines={1} adjustsFontSizeToFit testID={`score-${side}-${i}`} accessibilityLabel={`${record.players[side].name}, ${col.label}, ${col.values[side]}${tieBreak}`} style={{
             textAlign: 'center', color: col.large ? ink : c.courtInk, fontSize: col.large ? (tight ? 23 : 26) : 20,
             fontWeight: col.large ? '700' : '500', fontVariant: ['tabular-nums'],
           }}>{col.values[side]}{tieBreak && <Text style={{ fontSize: 11 }}>{tieBreak}</Text>}</Text>

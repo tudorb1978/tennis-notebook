@@ -1,6 +1,6 @@
 import { errorDirections } from '../domain/pointDetails.ts';
-import { playerNoteGroups, playerNoteLabels, playerNotes, questionableCallSources, rallyLengthLabels, rallyLengthOf } from '../domain/pointNotes.ts';
-import type { CallSource, PlayerNote } from '../domain/pointNotes.ts';
+import { playerNoteGroups, playerNoteLabels, countPointNotes, questionableCallSources, rallyLengthLabels, rallyLengthOf } from '../domain/pointNotes.ts';
+import type { CallSource, NoteCounts } from '../domain/pointNotes.ts';
 import type { PointObservations, RecordedPoint } from '../domain/points.ts';
 
 export function callSourceLabel(source: CallSource, names: readonly [string, string]) {
@@ -45,25 +45,10 @@ export function pointNoteLabels(observations: PointObservations | undefined, nam
 }
 
 export function pointNoteSummary(points: readonly RecordedPoint[], names: readonly [string, string]) {
-  const rallies = { long: 0, 'very-long': 0, legacy: 0 };
-  const callTallies = {
-    'Questionable calls': { 0: 0, 1: 0, official: 0, unknown: 0 },
-    'Disputed calls': { 0: 0, 1: 0, official: 0, unknown: 0 },
-    'Incorrect calls': { 0: 0, 1: 0, official: 0, unknown: 0 },
-  };
-  const mindset = names.map(() => Object.fromEntries(playerNotes.map(note => [note, 0])) as Record<PlayerNote, number>) as [Record<PlayerNote, number>, Record<PlayerNote, number>];
-  for (const { observations } of points) {
-    const rally = rallyLengthOf(observations);
-    // New estimates appear in the win/loss table. Keep earlier estimates separate.
-    if (rally === 'long' || rally === 'very-long' || rally === 'legacy') rallies[rally]++;
-    for (const source of questionableCallSources(observations)) callTallies['Questionable calls'][source]++;
-    if (observations?.disputed) callTallies['Disputed calls'][observations.callBy ?? 'unknown']++;
-    if (observations?.callIncorrect) callTallies['Incorrect calls'][observations.callBy ?? 'unknown']++;
-    for (const side of [0, 1] as const) {
-      for (const note of observations?.playerNotes?.[side] ?? []) mindset[side][note]++;
-    }
-  }
+  return formatNoteSummary(countPointNotes(points), names);
+}
 
+export function formatNoteSummary({ rallies, callTallies, mindset }: NoteCounts, names: readonly [string, string]) {
   const sections: { title: string; lines: string[] }[] = [];
   if (rallies.long || rallies['very-long'] || rallies.legacy) {
     const lines = (['long', 'very-long'] as const).map(rally => `${rallyLengthLabels[rally]} · ${rallies[rally]}`);

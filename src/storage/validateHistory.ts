@@ -1,6 +1,7 @@
 import { ReplayError, replayMatch, validateServerChange } from '../domain/history.ts';
 import type { StartedMatchRecord } from './model.ts';
 import type { MatchEvent, MatchProjection } from '../domain/history.ts';
+import { countPointNotes, type NoteCounts } from '../domain/pointNotes.ts';
 import { validateObservations, validatePointShape } from '../domain/points.ts';
 import { validateCorrection, validateLifecycle } from '../domain/scoring.ts';
 
@@ -74,6 +75,10 @@ interface Summary {
   format: StartedMatchRecord['format'];
   score: MatchProjection['score'];
   pointCount: number;
+  stats: MatchProjection['stats'];
+  noteCounts: NoteCounts;
+  hasScoreCorrections: boolean;
+  serverChanges: number;
 }
 
 // The library owns its event arrays. Removing or reloading a row also drops
@@ -84,7 +89,14 @@ let active: { format: StartedMatchRecord['format']; events: readonly MatchEvent[
 // createScore takes its own rules copy. Compare the original input reference.
 export function validateHistory(match: StartedMatchRecord) {
   const result = checkHistory(match);
-  summaries.set(match.events, { format: match.format, score: result.score, pointCount: result.points.length });
+  // Validation already replayed edits and undo. Keep the resulting counts,
+  // never a second copy of the point log or the text of personal notes.
+  summaries.set(match.events, {
+    format: match.format, score: result.score, pointCount: result.points.length,
+    stats: result.stats, noteCounts: countPointNotes(result.points),
+    hasScoreCorrections: result.hasScoreCorrections,
+    serverChanges: result.adjustments.filter(change => change.type === 'server-change').length,
+  });
   return result;
 }
 

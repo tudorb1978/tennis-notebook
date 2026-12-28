@@ -68,8 +68,6 @@ function Main() {
     const listener = BackHandler.addEventListener('hardwareBackPress', handleBack);
     return () => listener.remove();
   });
-  const busyLabel = panel?.kind === 'export-match-pdf' || panel?.kind === 'export-performance-pdf'
-    ? 'Preparing PDF…' : panel?.kind === 'pdf-ready' ? 'Opening PDF…' : 'Saving…';
   const errorBlock = error ? <Stack>
     <Notice error>{error}</Notice>
     {canRetrySave && <Button disabled={busy} onPress={() => void retrySave()}>Retry saving</Button>}
@@ -106,7 +104,7 @@ function Main() {
         <Image source={require('./assets/tennis-notebook-wordmark.png')} accessible accessibilityLabel="Tennis Notebook"
           resizeMode="contain" style={{ width: 114, height: 36, tintColor: c.ink }} />
       </View> : <Button quiet compact icon="chevron-left" testID="back-to-matches" disabled={busy} onPress={() => void home()}>{state.backToEvent ? (state.reportEventKey ? 'Event stats' : 'Performance') : 'Matches'}</Button>}
-      {busy ? <View accessibilityLiveRegion="polite"><T small muted>{busyLabel}</T></View>
+      {busy ? <View accessibilityLiveRegion="polite"><T small muted>{state.busyLabel}</T></View>
         : screen === 'home' ? <Button icon="settings" compact style={{ paddingHorizontal: 12, borderRadius: 16 }} disabled={!available} onPress={() => openPanel('settings')}>Settings</Button>
         : screen === 'match' && record && <Row style={{ flex: 1, minWidth: 0, justifyContent: 'flex-end', gap: 6 }}>
           {showRecordingNotes && <Button compact icon="note" label="Match notes" onPress={openMatchNotes} style={{ paddingHorizontal: 7 }}>Match notes</Button>}

@@ -26,3 +26,5 @@ export interface NotebookDependencies {
   now(): string;
   files: NotebookFiles;
 }
+
+export type RunOperation = (label: string, operation: () => Promise<void>) => Promise<void>;

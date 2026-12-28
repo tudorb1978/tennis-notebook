@@ -109,6 +109,8 @@ export function summarisePointDetails(points: readonly RecordedPoint[]) {
   const recordedRallies = points.length - unknownRallies.won - unknownRallies.lost;
   return { serveAndReturn, rallies, unknownRallies, allPoints, recordedRallies, totalPoints: points.length,
     errors, byStroke, ownErrors, recordedErrors,
-    serveFaults: trackedFaults ? faults : null };
+    // Retain unknown faults for the denominator when another match has
+    // tracked directions. A single untracked match still hides the table.
+    faultCounts: faults, serveFaults: trackedFaults ? faults : null };
 }
 export type PointDetailStats = ReturnType<typeof summarisePointDetails>;

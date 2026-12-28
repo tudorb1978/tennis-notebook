@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import * as SQLite from 'expo-sqlite';
 import { MatchRepository } from './src/storage/repository.ts';
 import { emptyDraft } from './src/storage/model.ts';
+import { playerPerformance } from './src/reports/playerPerformance.ts';
 import { presets } from './src/domain/presets.ts';
 import { notebookDependencies } from './src/platform/notebookDependencies.ts';
 
@@ -90,7 +91,19 @@ async function run(mount) {
     start = clock();
     await latest.home();
     const library = await settled(s => s.screen === 'home');
-    log({ size, launch, report, library, points, drafts: writes });
+    // Time a full season and repeated opens separately from the cost of rendering.
+    const totals = [];
+    for (let sample = 0; sample < 3; sample++) {
+      await wait(150);
+      const before = clock();
+      const aggregate = playerPerformance(latest.matches, 'A', 'All dates');
+      totals.push(clock() - before);
+      if (aggregate.pointCount !== size * 150 + 8) throw new Error('Wrong season point count');
+    }
+    start = clock();
+    latest.showPlayerReport(null);
+    const performanceScreen = await settled(s => s.screen === 'player-report');
+    log({ size, launch, report, library, points, drafts: writes, totals, performanceScreen });
     mount(0);
     await wait(300);
   }

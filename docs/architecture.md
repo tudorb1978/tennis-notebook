@@ -10,7 +10,9 @@ The application separates tennis rules, saved records, application operations, a
 | `src/storage/model.ts` and `matchGroups.ts` | Saved-record definitions, validation, and grouping | Domain and storage models |
 | `src/storage/repository.ts` | Transactions, revision checks, persistence, and backup/restore | Domain, storage models, and an injected database interface |
 | `src/application/matchCommands.ts` | Typed match inputs and transformations used by recording operations | Domain and storage models |
-| `src/application/useNotebook.ts` | Application state, commands, save/retry coordination, recovery, and export orchestration | React, application modules, domain, storage contracts, and report calculations |
+| `src/application/useNotebook.ts` | Application state, command coordination, operation lock and save retries | React, application modules, domain, storage contracts, and report calculations |
+| `src/application/navigation.ts` | Match destinations, tabs and dialog types | Application contracts, storage models and domain calculations |
+| `src/application/backupActions.ts` and `reportActions.ts` | Backup, recovery, import, report privacy choices and file actions | Injected repository and file operations, storage and report helpers |
 | `src/reports` except `files.ts` | Shared report calculations and PDF generation | Domain, storage models, and PDF libraries |
 | `src/ui` and the view in `App.tsx` | Controls, forms, presentation state, screen composition, scrolling, keyboards, accessibility, and responsive layout | Application state and command contracts, read-only models, domain calculators, and report helpers |
 | `src/storage/database.ts` and `src/reports/files.ts` | Expo SQLite and device/browser file operations | Platform libraries and the shared core |
@@ -24,9 +26,11 @@ The dependency direction matters more than whether a component imports a domain 
 
 `useNotebook` stays mounted above recording, history and dialogs. The views receive the parts of the controller they need. Tab changes clear the previous confirmation. Point edits and help dialogs preserve the original point identity.
 
-`activeProjection` checks one scoring history and shares its result with the save, confirmation and view. Its inputs are the event array, rules snapshot, first server and timing start. Active events and rules are frozen recursively. Create new snapshots for edits, corrections and undo. Each tap still writes its draft to SQLite with a revision check. A let count belongs to the current serve and clears with the draft.
+`activeProjection` checks one scoring history and shares its result with the save, confirmation and view. Its inputs are the event array, rules snapshot, first server and timing start. Active events and rules are frozen recursively. Create new snapshots for edits, corrections and undo. Each tap still writes its draft to SQLite with a revision check. The controller takes a shared lock before starting asynchronous work. It releases the lock even when a platform operation fails. A failed write can retry the original change without creating a second event.
 
-Library reads and imports validate the entire input. Library cards use the score and point count from that validation. A weak map ties each summary to the event array, with extra checks for the original format and first server. Replacing or restoring a record creates a new key even if the match ID is reused. Only the active calculation keeps a complete point history projection. Returning home groups records by event and date. Long lists render rows as needed.
+Library reads and imports validate the entire input. Library cards use the score and point count from that validation. Player and event reports reuse its statistics and observation counts. The summary stores no personal note text. `poolSummaries` adds raw counts before rates are calculated, including faults with unknown directions. A player rename changes the labels without changing those counts. A weak map ties each summary to the event array, with extra checks for the original format and first server. Replacing or restoring a record creates a new key even if the match ID is reused. Only the active calculation keeps a complete point history projection. Returning home groups records by event and date. Long lists render rows as needed.
+
+Recording and reports share pressure labels. The point log indexes counts for each stage so a filter can show the number of matching entries without repeatedly scanning all the points.
 
 ## Changing a screen
 

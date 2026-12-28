@@ -4,11 +4,19 @@ import { pointDetailTables, coverageLabel, countRows, formattedRates, strokeMetr
 import type { PlayerStats, summarisePoints } from '../domain/points.ts';
 import { pressurePointExplanation, pressurePointRows } from '../reports/report.ts';
 import { SectionTitle } from './ScreenTitle.tsx';
-import { Card, T, useTheme } from './kit.tsx';
+import { Card, T, useContentWidth, useTheme } from './kit.tsx';
 
 const sides = [0, 1] as const;
 type PlayerNames = readonly [string, string];
 type MetricRow = { label: string; values: readonly (string | number)[] };
+
+// A six-column table can split a two-digit count across lines at large
+// system font sizes. Use the same data as labelled rows in that case.
+function useStackedStats() {
+  const { fontScale } = useWindowDimensions();
+  const width = useContentWidth();
+  return fontScale > 1.15 && width / fontScale < 290;
+}
 
 function PlayerHeading({ side, name }: { side: (typeof sides)[number]; name: string }) {
   const { ink, header } = useTheme().reportPlayers[side];
@@ -41,6 +49,20 @@ function SideBySideTable({ names, rows, label }: { names: PlayerNames; rows: rea
 function ShotTable({ names, players }: { names: PlayerNames; players: readonly [PlayerStats, PlayerStats] }) {
   const c = useTheme();
   const rows = strokeRows(players);
+  const stacked = useStackedStats();
+  if (stacked) {
+    return <>{rows.map(({ stroke, label, values }) =>
+      <View key={stroke} style={[styles.frame, { borderColor: c.line }]}>
+        <T small bold style={{ padding: 8 }}>{label}</T>
+        {sides.map(side => <View key={side} style={{ padding: 8, backgroundColor: c.reportPlayers[side].tint }}>
+          <T small bold style={{ color: c.reportPlayers[side].ink }}>{names[side]}</T>
+          {strokeMetrics.map(({ key, fullLabel }) =>
+            <Text key={key} testID={`shot-${stroke}-${side}-${key}`}
+              accessibilityLabel={`${names[side]}, ${label}, ${fullLabel}: ${values[side]![key]}`}
+              style={{ color: c.ink, fontSize: 13, lineHeight: 19 }}>{fullLabel} · {values[side]![key]}</Text>)}
+        </View>)}
+      </View>)}</>;
+  }
   return <View style={[styles.frame, { borderColor: c.line }]}>
     <View style={[styles.row, { backgroundColor: c.court }]}>
       <T small bold style={[styles.stroke, { color: c.courtInk }]}>Stroke</T>
@@ -75,11 +97,19 @@ export function PointDetailTables({ name, details, section }: {
 }) {
   const c = useTheme();
   const narrow = useWindowDimensions().width < 350;
+  const stacked = useStackedStats();
   return <>{pointDetailTables(details, section).map(table => <View key={table.title} style={styles.section}>
     <T bold>{table.title}</T>
     <T small muted>{name} · {table.detail}</T>
     <View style={[styles.frame, { borderColor: c.line }]}>
       {[[table.label, ...table.columns], ...table.rows].map(([label, ...values], index) => {
+        if (stacked) {
+          if (index === 0) return null;
+          return <View key={label} style={{ padding: 10, gap: 4, backgroundColor: index % 2 ? c.bg : c.card }}>
+            <T small bold>{label}</T>
+            {values.map((value, i) => value !== '' && <T key={i} small>{table.columns[i]} · {value}</T>)}
+          </View>;
+        }
         const header = index === 0;
         const dense = table.footerRows === 2;
         const total = index > table.rows.length - table.footerRows;
@@ -112,6 +142,7 @@ export function MatchReportStats({ names, stats, title, pressureLink, showPressu
 }) {
   const c = useTheme();
   const { players, coverage } = stats;
+  const stacked = useStackedStats();
   const ownShare = coverage.points ? Math.round(players[0].pointsWon / coverage.points * 100) : 0;
   const rows = [...countRows(players), ...formattedRates(players, '—')];
   const pressure = showPressure ? pressurePointRows(players) : [];
@@ -122,9 +153,10 @@ export function MatchReportStats({ names, stats, title, pressureLink, showPressu
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 6 }}>
         {sides.map(side => <View key={side} style={{ flex: 1, alignItems: side ? 'flex-end' : 'flex-start' }}>
           <Text numberOfLines={1} style={{ color: c.reportPlayers[side].ink, fontSize: 13, fontWeight: '600' }}>{names[side]}</Text>
-          <T bold style={{ color: c.reportPlayers[side].ink, fontSize: 23, lineHeight: 28 }}>
+          <Text accessibilityLabel={`${names[side]} won ${side === 0 ? ownShare : 100 - ownShare}% of recorded points`}
+            style={{ color: c.reportPlayers[side].ink, fontWeight: '700', fontSize: 23, lineHeight: 28 }}>
             {side === 0 ? ownShare : 100 - ownShare}%
-          </T>
+          </Text>
         </View>)}
       </View>
       <View style={{ flexDirection: 'row', height: 9, borderRadius: 5, overflow: 'hidden' }}>
@@ -138,7 +170,7 @@ export function MatchReportStats({ names, stats, title, pressureLink, showPressu
     {coverage.endings > 0 && <View style={styles.section}>
       <T bold>Shot breakdown</T>
       <ShotTable names={names} players={players} />
-      <T small muted>W = winners · UFE = unforced errors · FE = forced errors</T>
+      {!stacked && <T small muted>W = winners · UFE = unforced errors · FE = forced errors</T>}
     </View>}
     {coverage.endings > 0 && <T small muted>Aces count as serve winners. Double faults count as unforced serve errors.</T>}
     <PointDetailTables name={names[0]} details={stats.details} section="other" />

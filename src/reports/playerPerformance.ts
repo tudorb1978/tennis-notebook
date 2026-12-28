@@ -1,9 +1,8 @@
-import { replayMatch } from '../domain/history.ts';
-import { summarisePoints } from '../domain/points.ts';
-import type { RecordedPoint } from '../domain/points.ts';
+import { poolSummaries } from '../domain/poolSummaries.ts';
+import { matchSummary } from '../storage/validateHistory.ts';
 import type { MatchScore } from '../domain/scoring.ts';
 import type { MatchRecord } from '../storage/model.ts';
-import { pointNoteSummary } from './pointNotes.ts';
+import { formatNoteSummary } from './pointNotes.ts';
 import { resultLabel } from './report.ts';
 
 export interface PerformanceFilters {
@@ -32,32 +31,31 @@ function outcome(score: MatchScore) {
 }
 
 export function playerPerformance(matches: readonly MatchRecord[], name: string, scope: string, eventName: string | null = null) {
-  const points: RecordedPoint[] = [];
+  const summaries = [];
   const results: EventResult[] = [];
-  let matchCount = 0, wins = 0, losses = 0, serverChanges = 0;
+  let wins = 0, losses = 0, serverChanges = 0;
   let hasScoreCorrections = false;
   for (const match of matches) {
     if (match.firstServer === null) continue;
-    const projection = replayMatch(match.format, match.firstServer, match.events);
-    const { score } = projection;
-    matchCount++;
+    const summary = matchSummary(match);
+    summaries.push(summary);
+    const { score } = summary;
     if (score.winner === 0) wins++;
     if (score.winner === 1) losses++;
-    hasScoreCorrections ||= projection.hasScoreCorrections;
-    serverChanges += projection.adjustments.filter(entry => entry.type === 'server-change').length;
-    for (const point of projection.points) points.push(point);
+    hasScoreCorrections ||= summary.hasScoreCorrections;
+    serverChanges += summary.serverChanges;
     if (eventName) results.push({
       id: match.id, date: match.date, round: match.round, opponent: match.players[1].name,
-      score: resultLabel(score), outcome: outcome(score), points: projection.points.length,
+      score: resultLabel(score), outcome: outcome(score), points: summary.pointCount,
     });
   }
-  // Pool observations before calculating rates, so short matches and missing serves don't skew percentages.
-  const stats = summarisePoints(points);
+  const matchCount = summaries.length;
+  const { stats, noteCounts } = poolSummaries(summaries);
   const names = [name, 'Opponents'] as const;
   return {
-    name, names, scope, eventName, results, matchCount, pointCount: points.length,
+    name, names, scope, eventName, results, matchCount, pointCount: stats.coverage.points,
     wins, losses, undecided: matchCount - wins - losses, stats,
-    noteSummary: pointNoteSummary(points, names),
+    noteSummary: formatNoteSummary(noteCounts, names),
     hasScoreCorrections, serverChanges,
   };
 }

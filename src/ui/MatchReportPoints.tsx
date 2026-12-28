@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { matchesFilter, type PointFilter, type PointByPointEntry, type PointByPointStage, type ScoreAdjustmentEntry, type ServerChangeEntry } from '../reports/pointByPoint.ts';
+import type { indexStage, PointFilter, PointByPointEntry, PointByPointStage, ScoreAdjustmentEntry, ServerChangeEntry } from '../reports/pointByPoint.ts';
 import { Icon } from './Icon.tsx';
 import { Button, Card, Row, Stack, T, useTheme, useContentWidth } from './kit.tsx';
-
 
 const filters = [
   { value: 'all', label: 'All points' },
@@ -11,7 +10,7 @@ const filters = [
   { value: 'notable', label: 'Notable' },
 ] as const;
 type Props = {
-  stages: readonly PointByPointStage[];
+  stages: readonly ReturnType<typeof indexStage>[];
   names: readonly [string, string];
   renderStats: (stats: PointByPointStage['stats'], title: string) => React.ReactNode;
   renderActions?: (pointNumber: number) => React.ReactNode;
@@ -36,7 +35,7 @@ export function MatchReportPoints({ stages, names, renderStats, renderActions, v
   if (!stage) return <Card><T small muted>No points recorded yet.</T></Card>;
 
   const total = stage.points.length;
-  const filteredRows = filter === 'all' ? stage.rows : stage.points.filter(point => matchesFilter(point, filter));
+  const filteredRows = filter === 'all' ? stage.rows : stage.filtered[filter];
   const description = filter === 'pressure' ? 'Break, set and match points for either player.'
     : filter === 'notable' ? 'Written notes, calls and player observations.'
     : `Scores before each point, with ${names[0]} first.`;
@@ -67,7 +66,7 @@ export function MatchReportPoints({ stages, names, renderStats, renderActions, v
           <Row style={{ gap: 6, alignItems: 'stretch' }}>
             {filters.map(({ value, label }) => {
               const active = filter === value;
-              const count = value === 'all' ? total : stage.points.filter(point => matchesFilter(point, value)).length;
+              const count = stage.filtered[value].length;
               return <Button key={value} compact toggle selected={active} label={`${label}, ${count}`}
                 style={{ flex: 1, minWidth: 72, paddingHorizontal: 2, borderRadius: 10,
                   backgroundColor: active ? c.soft : c.card, borderColor: active ? c.accent : c.line }}

@@ -7,7 +7,7 @@ import { other, stagePointLabels } from '../domain/scoring.ts';
 import type { CurrentStage, Side } from '../domain/scoring.ts';
 import { pointNoteDetails } from './pointNotes.ts';
 import type { PointNoteDetail } from './pointNotes.ts';
-import { pointEndingLabel, pointScoreBefore, setTieBreakLabel, strokeNames } from './report.ts';
+import { pointEndingLabel, pointScoreBefore, pressureLabels, setTieBreakLabel, strokeNames } from './report.ts';
 
 export interface PointByPointEntry {
   number: number;
@@ -76,6 +76,18 @@ export function matchesFilter(point: PointByPointEntry, filter: PointFilter) {
   return filter === 'all' || (filter === 'pressure' ? point.pressure.length > 0 : isNotable(point));
 }
 
+// Index once per stage so the overview links, filter counts and point
+// list always agree. Adjustments belong in the log, never in the counts.
+export function indexStage(stage: PointByPointStage) {
+  const { points } = stage;
+  const filtered = {
+    all: points,
+    pressure: points.filter(point => matchesFilter(point, 'pressure')),
+    notable: points.filter(point => matchesFilter(point, 'notable')),
+  };
+  return { ...stage, filtered };
+}
+
 export function pointEntry(point: RecordedPoint, number: number, names: readonly [string, string], includeObservations = true): PointByPointEntry {
   const { observations } = point;
   return {
@@ -84,9 +96,7 @@ export function pointEntry(point: RecordedPoint, number: number, names: readonly
     winnerSide: point.winner,
     ending: pointEndingLabel(point, names),
     serve: serveDescription(point, names),
-    pressure: point.stakes.flatMap((stakes, side) => stakes
-      .filter(stake => stake !== 'set' || !stakes.includes('match'))
-      .map(stake => `${stake[0]!.toUpperCase()}${stake.slice(1)} point for ${names[side]}`)),
+    pressure: point.stakes.flatMap((stakes, side) => pressureLabels(stakes).map(label => `${label} for ${names[side]}`)),
     labels: pointNoteDetails(observations, names).filter(label => includeObservations || label.measurement),
     notes: includeObservations ? observations?.notes.trim() ?? '' : '',
   };

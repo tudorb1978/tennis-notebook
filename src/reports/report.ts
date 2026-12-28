@@ -5,11 +5,18 @@ import type { PlayerStats, RecordedPoint } from '../domain/points.ts';
 import { playerNoteLabels, questionableCallSources, rallyLengthLabels, rallyLengthOf } from '../domain/pointNotes.ts';
 import { callSourceLabel } from './pointNotes.ts';
 import { other, stagePointLabels } from '../domain/scoring.ts';
-import type { MatchScore, Side, StageResult } from '../domain/scoring.ts';
+import type { MatchScore, PointStake, Side, StageResult } from '../domain/scoring.ts';
 import type { MatchRecord } from '../storage/model.ts';
 
 export const strokeNames = { forehand: 'Forehand', backhand: 'Backhand', volley: 'Volley', overhead: 'Overhead', serve: 'Serve', other: 'Other', unknown: 'Not sure' };
 export const endingNames = { winner: 'Winner', 'unforced-error': 'Unforced error', 'forced-error': 'Forced error', ace: 'Ace', 'double-fault': 'Double fault', unknown: 'Outcome only' };
+// Keep both chances in the statistics, but avoid repeating “set point”
+// when showing a match point. A simultaneous break point is still useful.
+const stakeLabels: Record<PointStake, string> = { match: 'Match point', set: 'Set point', break: 'Break point' };
+export function pressureLabels(stakes: readonly PointStake[]) {
+  return stakes.filter(stake => stake !== 'set' || !stakes.includes('match')).map(stake => stakeLabels[stake]);
+}
+
 export const pressurePointExplanation = 'Counts use recorded points. A chance to win both the set and the match counts in both categories.';
 export function pressurePointGroups(players: readonly PlayerStats[]) {
   if (!players.some(player => Object.values(player.pressurePoints).some(({ chances, faced }) => chances.won || chances.lost || faced.won || faced.lost))) return [];

@@ -11,49 +11,23 @@ import { returnEndingInput, serveEntryStep } from '../domain/serveEntry.ts';
 import type { ReturnEnding, ReturnStroke, ServiceEnding } from '../domain/serveEntry.ts';
 import { other } from '../domain/scoring.ts';
 import type { LifecycleAction, ScoreCorrection, Side } from '../domain/scoring.ts';
-import { encodeBackup } from '../storage/backup.ts';
-import { recoveryFile } from '../storage/library.ts';
+import { matchDestination } from './navigation.ts';
+import type { Panel, PointPanel, Screen, Tab, OpenChoice } from './navigation.ts';
+import { reportActions } from './reportActions.ts';
+import { backupActions } from './backupActions.ts';
 import type { ReadIssue } from '../storage/library.ts';
 import { saveChange } from './matchSave.ts';
 import type { SaveResult } from './matchSave.ts';
 import { MatchConflictError } from '../storage/repository.ts';
-import type { ImportPreview } from '../storage/repository.ts';
 import { groupMatches, matchEventKey } from '../storage/matchGroups.ts';
 import type { MatchGroup } from '../storage/matchGroups.ts';
-import type { Backup, MatchDraft, MatchRecord, PlayerProfile, RecordingMode, UnstartedMatchRecord } from '../storage/model.ts';
-import { reportCSV } from '../reports/report.ts';
-import type { PerformanceFilters, PlayerPerformanceReport } from '../reports/playerPerformance.ts';
-import type { MatchPDFVariant } from '../reports/pdf.ts';
+import type { MatchDraft, MatchRecord, PlayerProfile, RecordingMode, UnstartedMatchRecord } from '../storage/model.ts';
+import type { PerformanceFilters } from '../reports/playerPerformance.ts';
 import { pointSavedSummary } from '../reports/pointSaved.ts';
 import type { PointSavedSummary } from '../reports/pointSaved.ts';
-import type { NotebookDependencies, NotebookRepository, PreparedPDF } from './ports.ts';
+import type { NotebookDependencies, NotebookRepository } from './ports.ts';
 import { appendMatchEvent, backDraftService, canRecordMatch, changeDraftObservations, pendingServerCheck, createMatch, currentServer, preparePointInput, selectPointDetail as changePointDetail, selectStrokeInput, serviceEndingInput, revisitDraftService, skipDraftService, skipDraftToLastShot, selectServer, undoMatch } from './matchCommands.ts';
 import type { MatchDetailsValues, SetupValues } from './matchCommands.ts';
-
-type Screen = 'loading' | 'home' | 'setup' | 'match' | 'player-report';
-type Tab = 'record' | 'history' | 'report';
-type PointPanel = 'edit-point' | 'point-notes' | 'delete-point';
-type Panel =
-  | { kind: 'return-conflict'; input: PointInput; issue: string }
-  | { kind: 'backup-parts'; parts: Backup[] }
-  | { kind: 'point-details' }
-  | { kind: 'correct' }
-  | { kind: 'finish' }
-  | { kind: 'recording-mode' }
-  | { kind: 'match-details' }
-  | { kind: 'match-notes' }
-  | { kind: 'export-match-pdf' }
-  | { kind: 'export-performance-pdf'; report: PlayerPerformanceReport }
-  | { kind: 'pdf-ready'; pdf: PreparedPDF; title: string; description: string }
-  | { kind: 'pick-event-for-match' }
-  | { kind: 'pick-event-for-report' }
-  | { kind: 'open-paused-match'; match: MatchRecord }
-  | { kind: 'open-unstarted-match' | 'start-match'; match: UnstartedMatchRecord }
-  | { kind: 'settings' }
-  | { kind: 'rename-player' | 'delete-player'; player: PlayerProfile }
-  | { kind: PointPanel; id: string }
-  | { kind: 'import'; text: string; preview: ImportPreview }
-  | null;
 
 export function useNotebook(dependencies: NotebookDependencies) {
   const repository = useRef<NotebookRepository | null>(null);
@@ -73,7 +47,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
   const [dialog, setPanel] = useState<Panel>(null);
   const panel: Panel = dialog ?? (screen === 'match' && selectedTab === 'record' && record?.draft.finishing ? { kind: 'point-details' } : null);
   const [guideOpen, setGuideOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busyLabel, setBusyLabel] = useState('');
   const [notice, setNotice] = useState('');
   const [savedPoint, setSavedPoint] = useState<{ id: string; matchId: string; summary: PointSavedSummary } | null>(null);
   const dismissSavedPoint = useCallback((id: string) => {
@@ -112,31 +86,36 @@ export function useNotebook(dependencies: NotebookDependencies) {
   }, [dependencies]);
   useEffect(() => { void load(); }, [load]);
 
-  const external = async (operation: () => Promise<void>, reloading = false) => {
+  // Take the lock before the first await. A second tap can arrive before
+  // React paints the disabled controls, including while a retry is running.
+  const run = async (label: string, operation: () => Promise<void>, reloading = false) => {
     if (saving.current) return;
+    saving.current = true;
     setSavedPoint(null);
-    saving.current = true; setBusy(true); setError('');
+    setBusyLabel(label);
+    setError('');
     try { await operation(); }
     catch (e) {
       setFailure({ message: e instanceof Error ? e.message : 'The operation could not be completed.',
         reload: reloading || e instanceof MatchConflictError });
+    } finally {
+      saving.current = false;
+      setBusyLabel('');
     }
-    finally { saving.current = false; setBusy(false); }
   };
   const runSave = async (operation: () => Promise<SaveResult>) => {
-    if (saving.current) return false;
-    setSavedPoint(null);
-    saving.current = true; setBusy(true); setError(''); setNotice('');
-    try {
+    let saved = false;
+    await run('Saving…', async () => {
+      setNotice('');
       const result = await operation();
       if (result.kind === 'saved') {
+        saved = true;
         if (result.warning) setFailure({ message: result.warning, reload: true });
-        return true;
-      }
-      if (result.kind === 'write-failed') setFailure({ message: result.message, reload: true, retry: result.retry });
-      else setFailure({ message: result.message, reload: result.kind === 'conflict' });
-      return false;
-    } finally { saving.current = false; setBusy(false); }
+      } else if (result.kind === 'write-failed') {
+        setFailure({ message: result.message, reload: true, retry: result.retry });
+      } else setFailure({ message: result.message, reload: result.kind === 'conflict' });
+    });
+    return saved;
   };
   const mutate = (transform: (previous: MatchRecord) => MatchRecord, done?: (saved: MatchRecord) => void) => {
     const previous = current.current, repo = repository.current;
@@ -207,33 +186,22 @@ export function useNotebook(dependencies: NotebookDependencies) {
   const revisitService = (step: 'first-serve' | 'return-result') => mutate(m => revisitDraftService(m, step), notifyEntrySaved);
   const backServiceDetail = () => mutate(backDraftService, notifyEntrySaved);
   const backToEvent = screen === 'match' && eventReturn !== null;
-  const home = () => external(async () => {
-    await repository.current!.setResumeId(null);
+  const home = () => run('Loading…', async () => {
+    if (!backToEvent) await repository.current!.setResumeId(null);
     setPanel(null); setCurrent(null); setNotice('');
     setScreen(backToEvent ? 'player-report' : 'home');
     if (!backToEvent) setEventReturn(null);
   });
-  const openMatch = async (id: string, choice?: 'resume' | 'report', returnFilters?: PerformanceFilters) => {
+  const openMatch = async (id: string, choice?: OpenChoice, returnFilters?: PerformanceFilters) => {
     let resume = false;
-    await external(async () => {
-      const latest = await repository.current!.getMatch(id);
-      if (!latest) throw new Error('This match could not be found.');
-      if (latest.firstServer === null) {
-        setPanel({ kind: 'open-unstarted-match', match: latest });
-        return;
-      }
-      const status = activeProjection(latest).score.status;
-      if (status === 'suspended' && choice === undefined) {
-        setPanel({ kind: 'open-paused-match', match: latest });
-        return;
-      }
-      // Viewing a result must never resume a paused match or redirect the next cold launch.
-      if (!returnFilters) await repository.current!.setResumeId(latest.id);
+    await run('Opening match…', async () => {
+      const next = await matchDestination(repository.current!, id, choice, !!returnFilters);
+      if (next.kind !== 'match') { setPanel(next); return; }
       setEventReturn(returnFilters ?? null);
       setCreatedMatchId(null);
-      setCurrent(latest); setPanel(null); setScreen('match'); setNotice('');
-      setTab(choice !== 'report' && canRecordMatch(status) ? 'record' : 'report');
-      resume = status === 'suspended' && choice === 'resume';
+      setCurrent(next.match); setPanel(null); setScreen('match'); setNotice('');
+      setTab(next.tab);
+      resume = next.resume;
     });
     if (resume) await addLifecycle({ type: 'resume' });
   };
@@ -323,7 +291,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
     setScreen('player-report');
   };
 
-  const saveSetup = (values: SetupValues) => external(async () => {
+  const saveSetup = (values: SetupValues) => run('Saving…', async () => {
     const { match: next, newPlayer } = createMatch(values, players, setupEvent, { id: dependencies.createId, now: dependencies.now });
     const saved = await repository.current!.createMatch(next, newPlayer);
     if (newPlayer) setPlayers(previous => [...previous, newPlayer].sort((a, b) => a.name.localeCompare(b.name)));
@@ -331,45 +299,11 @@ export function useNotebook(dependencies: NotebookDependencies) {
     setSearch(null);
     updateList(saved); setCreatedMatchId(saved.id); setScreen('home');
   });
-  const startMatch = (match: UnstartedMatchRecord, firstServer: Side) => external(async () => {
+  const startMatch = (match: UnstartedMatchRecord, firstServer: Side) => run('Starting match…', async () => {
     const saved = await repository.current!.startMatch(match, firstServer);
     setCreatedMatchId(null);
     updateList(saved); setCurrent(saved); setPanel(null); setTab('record'); setScreen('match');
     setNotice('');
-  });
-  const sharePart = (part: Backup) => {
-    const prefix = part.part?.excluded ? 'tennis-readable' : 'tennis-backup';
-    const suffix = part.part && part.part.total > 1 ? `-part-${part.part.number}-of-${part.part.total}` : '';
-    const stamp = part.exportedAt.replace(/[:.]/g, '-');
-    return dependencies.files.shareText(`${prefix}-${stamp}${suffix}.json`, encodeBackup(part), 'application/json');
-  };
-  const exportBackup = () => external(async () => {
-    const plan = await repository.current!.backupParts();
-    setIssues(plan.issues);
-    setNotice('');
-    if (plan.issues.length && !issues.length) {
-      setNotice('Some records could not be read. Review the warning before saving a partial backup.');
-      return;
-    }
-    if (plan.parts.length > 1) {
-      setPanel({ kind: 'backup-parts', parts: plan.parts });
-      return;
-    }
-    await sharePart(plan.parts[0]!);
-    if (!plan.issues.length) setPanel(null);
-    setNotice(plan.issues.length ? 'Readable records prepared. Keep the recovery file separately.'
-      : 'Backup prepared. Keep a copy outside this app.');
-  });
-  const exportPart = (part: Backup) => external(() => sharePart(part));
-  const exportRecovery = () => external(async () => {
-    const now = dependencies.now();
-    await dependencies.files.shareText(`tennis-recovery-${now.replace(/[:.]/g, '-')}.json`,
-      recoveryFile(issues, now), 'application/json');
-    setNotice('Recovery file prepared. Keep it private and save a backup of the readable records too.');
-  });
-  const restore = () => external(async () => {
-    const text = await dependencies.files.pickBackup();
-    if (text !== null) setPanel({ kind: 'import', text, preview: await repository.current!.previewImport(text) });
   });
   const refreshPlayerRecords = async () => {
     const { players: nextPlayers, matches: nextMatches, issues: unreadable } = await repository.current!.library();
@@ -382,17 +316,17 @@ export function useNotebook(dependencies: NotebookDependencies) {
     setSetupEvent(event => event ? nextGroups.find(group => group.key === event.key) ?? null : null);
     if (current.current) setCurrent(nextMatches.find(match => match.id === current.current?.id) ?? null);
   };
-  const recheckLibrary = () => external(async () => {
+  const recheckLibrary = () => run('Checking records…', async () => {
     setNotice('');
     await refreshPlayerRecords();
     setNotice('Finished checking saved records.');
   });
-  const renamePlayer = (player: PlayerProfile, name: string) => external(async () => {
+  const renamePlayer = (player: PlayerProfile, name: string) => run('Renaming player…', async () => {
     await repository.current!.renamePlayer(player.id, name);
     await refreshPlayerRecords();
     setPanel({ kind: 'settings' }); setNotice(`Player renamed to ${name.trim()}.`);
   });
-  const deletePlayer = (player: PlayerProfile) => external(async () => {
+  const deletePlayer = (player: PlayerProfile) => run('Deleting player…', async () => {
     await repository.current!.deletePlayer(player.id);
     await refreshPlayerRecords();
     setPanel({ kind: 'settings' }); setScreen('home');
@@ -429,7 +363,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
     return savePoint(serviceEndingInput(record, type, pointServer, direction), `${type}:${direction ?? ''}`);
   };
 
-  const reloadSavedRecords = () => external(async () => {
+  const reloadSavedRecords = () => run('Loading matches…', async () => {
     if (!repository.current) { await load(); return; }
     const activeId = current.current?.id;
     await refreshPlayerRecords();
@@ -451,7 +385,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
     const eventId = matchEventKey(m) ?? (details.group ? `event:${dependencies.createId()}` : undefined);
     return { ...m, ...details, players: [m.players[0], { ...m.players[1], name: opponent }], ...(eventId ? { eventId } : {}) };
   }, () => { closePanel(); setNotice('Match details saved.'); });
-  const deleteMatch = () => external(async () => {
+  const deleteMatch = () => run('Deleting match…', async () => {
     if (!record) return;
     await repository.current!.deleteMatch(record.id, record.revision);
     setMatches(rows => rows.filter(match => match.id !== record.id));
@@ -476,38 +410,6 @@ export function useNotebook(dependencies: NotebookDependencies) {
     return addEvent({ id: dependencies.createId(), type: 'delete-point', targetId: selectedEntry.id },
       () => { setPanel(null); setNotice('Point deleted. Tap Undo to restore it.'); }, true);
   };
-  const importBackup = () => {
-    if (panel?.kind !== 'import') return;
-    const text = panel.text;
-    return external(async () => {
-      const result = await repository.current!.importNew(text);
-      await refreshPlayerRecords();
-      setPanel(null); setScreen('home'); setNotice(`Restored ${result.newMatches} matches. Existing records were kept.`);
-    });
-  };
-  const exportMatchPDF = (variant: MatchPDFVariant, title: string, includeObservations: boolean) => external(async () => {
-    if (!record) return;
-    const pdf = await dependencies.files.exportMatchPDF(record, variant, includeObservations);
-    setPanel(pdf ? { kind: 'pdf-ready', pdf, title, description: `${record.players[0].name} vs ${record.players[1].name}${includeObservations ? ' · Personal observations included' : ''}` } : null);
-  });
-  const exportPlayerPDF = (report: PlayerPerformanceReport, include: boolean, share = false) => external(async () => {
-    // Apply the same privacy choice to download, native preview and web sharing.
-    const output = include ? report : { ...report, noteSummary: [] };
-    if (share && dependencies.files.sharePlayerPDF) {
-      await dependencies.files.sharePlayerPDF(output);
-      setPanel(null);
-      return;
-    }
-    const pdf = await dependencies.files.exportPlayerPDF(output);
-    setPanel(pdf ? { kind: 'pdf-ready', pdf, title: report.eventName ? 'Event report' : 'Player performance', description: `${report.name} · ${report.scope}${include ? ' · Personal observations included' : ''}` } : null);
-  });
-  const sharePlayerPDF = dependencies.files.sharePlayerPDF &&
-    ((report: PlayerPerformanceReport, include: boolean) => exportPlayerPDF(report, include, true));
-  const exportMatchCSV = () => external(async () => {
-    if (record) await dependencies.files.shareText(`tennis-match-${record.id}.csv`, reportCSV(record), 'text/csv');
-  });
-  const viewPDF = (pdf: PreparedPDF) => external(() => dependencies.files.viewPDF(pdf));
-  const sharePDF = (pdf: PreparedPDF) => external(() => dependencies.files.sharePDF(pdf));
   const recordShot = (actor: Side, ending: 'winner' | 'unforced-error' | 'forced-error', stroke: Stroke) => {
     if (record) return savePoint({ type: 'ending', actor, ending, stroke, observations: record.draft.observations }, `${actor}:${ending}:${stroke}`);
   };
@@ -519,19 +421,22 @@ export function useNotebook(dependencies: NotebookDependencies) {
   };
 
   return {
-    screen, players, matches, issues, record, panel, guideOpen, busy, error: failure?.message ?? '', notice, savedPoint, entrySavedVersion,
+    screen, players, matches, issues, record, panel, guideOpen, busy: !!busyLabel, busyLabel, error: failure?.message ?? '', notice, savedPoint, entrySavedVersion,
     filter, search, setSearch, createdMatchId, backToEvent, eventReturn, setupEvent, reportPlayerId, reportEventKey, projection, canRecord, tab,
     pointServer, serverCheck, confirmServer, endingDraft, strokeMenuOpen, allowServeStroke, selectedEntry, groups, events, reportEvent,
     available: repository.current !== null, canRetrySave: !!failure?.retry, canReload: !!failure?.reload,
     setFilter, setReportPlayerId, setReportEventKey, selectTab, openPanel, setPanel, setGuideOpen, setError, setNotice,
     dismissSavedPoint, home, openMatch, closePanel, handleBack, togglePointServer,
-    showSetup, showPlayerReport, saveSetup, startMatch, exportBackup, exportPart, exportRecovery, recheckLibrary, restore, renamePlayer, deletePlayer,
+    showSetup, showPlayerReport, saveSetup, startMatch, recheckLibrary, renamePlayer, deletePlayer,
     openPointPanel, openMatchNotes, saveSelectedPoint, saveWithoutReturn, selectPointDetail, stroke, saveServiceEnding,
     saveDraft, recordReturnEnding, skipServiceDetail, skipToLastShot, revisitService, stepBack, showUndo, undo,
     pauseMatch: () => addLifecycle({ type: 'suspend' }), resumeMatch: () => addLifecycle({ type: 'resume' }),
     reloadSavedRecords, retrySave, showMatchDetails, saveMatchDetails, deleteMatch, saveMatchNotes,
-    changeRecordingMode, finishDetails, correctScore, finishMatch, deleteSelectedPoint, importBackup,
-    exportMatchPDF, exportPlayerPDF, sharePlayerPDF, exportMatchCSV, viewPDF, sharePDF, choosePointWinner, recordShot,
+    changeRecordingMode, finishDetails, correctScore, finishMatch, deleteSelectedPoint,
+    choosePointWinner, recordShot,
+    ...reportActions(dependencies.files, record, run, setPanel),
+    ...backupActions({ dependencies, repo: () => repository.current!, panel, issues, run, setPanel, setIssues, setNotice,
+      refreshPlayerRecords, returnHome: () => setScreen('home') }),
   };
 }
 

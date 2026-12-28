@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Text, View, useWindowDimensions } from 'react-native';
 import type { MatchProjection } from '../domain/history.ts';
-import { buildPointByPoint, matchesFilter, type PointFilter } from '../reports/pointByPoint.ts';
+import { buildPointByPoint, indexStage, type PointFilter } from '../reports/pointByPoint.ts';
 import { pointNoteSummary } from '../reports/pointNotes.ts';
 import { adjustmentSummary, timingLabels } from '../reports/report.ts';
 import type { MatchRecord } from '../storage/model.ts';
@@ -40,10 +40,10 @@ export function MatchReport({ record, projection, scoreboard, busy, onExportPDF,
   const yourName = yourPlayer.name;
   const opponentName = opponent.name;
   const names = useMemo(() => [yourName, opponentName] as const, [yourName, opponentName]);
-  const stages = useMemo(() => buildPointByPoint(projection, names), [projection, names]);
+  const stages = useMemo(() => buildPointByPoint(projection, names).map(indexStage), [projection, names]);
   const noteSummary = useMemo(() => pointNoteSummary(projection.points, names), [projection.points, names]);
   const count = (choice: PointFilter) => stages.reduce((sum, stage) =>
-    sum + stage.points.filter(point => matchesFilter(point, choice)).length, 0);
+    sum + stage.filtered[choice].length, 0);
   const notableCount = count('notable');
   const pressureCount = count('pressure');
   const matchNotes = record.matchNotes?.trim();
@@ -54,15 +54,15 @@ export function MatchReport({ record, projection, scoreboard, busy, onExportPDF,
     // The overview counts the whole match. Jump to the first matching set.
     if (shortcut) {
       setFilter(shortcut);
-      selectStage(Math.max(0, stages.findIndex(stage => stage.points.some(point => matchesFilter(point, shortcut)))));
+      selectStage(Math.max(0, stages.findIndex(stage => stage.filtered[shortcut].length > 0)));
     }
     setSection(next);
     scrollToTop();
   };
 
   return <Stack>
-    <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap', alignItems: 'center' }}>
-      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+    <Row style={{ justifyContent: 'space-between', flexWrap: width / fontScale < 300 ? 'wrap' : 'nowrap', alignItems: 'center' }}>
+      <View style={{ flex: 1, minWidth: Math.min(width, 150 * fontScale), gap: 2 }}>
         <Heading>Match report</Heading>
       </View>
       <Button primary compact icon="download" style={{ paddingHorizontal: 10 }} testID="match-pdf-export" disabled={busy} onPress={onExportPDF}>PDF report</Button>
@@ -71,7 +71,7 @@ export function MatchReport({ record, projection, scoreboard, busy, onExportPDF,
       flexDirection: 'row', gap: 4, padding: 4, borderRadius: 16, backgroundColor: '#e3ebe6',
     }}>
       {sections.filter(item => multiSet || item.value !== 'sets')
-        .map(({ value, label, icon }) => <Button key={value} toggle compact {...(width / fontScale >= 365 || !multiSet ? { icon } : {})} selected={section === value}
+        .map(({ value, label, icon }) => <Button key={value} toggle compact {...(width / fontScale >= (multiSet ? 365 : 270) ? { icon } : {})} selected={section === value}
           testID={`match-report-${value}`} style={{ flex: 1, minWidth: 0, borderRadius: 12, borderColor: 'transparent', backgroundColor: section === value ? c.accent : 'transparent' }}
           onPress={() => switchSection(value)}>{label}</Button>)}
     </View>

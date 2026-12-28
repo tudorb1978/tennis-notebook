@@ -1,6 +1,6 @@
 import { rallyBands } from './pointDetails.ts';
 import type { RallyBand } from './pointDetails.ts';
-import type { PointObservations } from './points.ts';
+import type { PointObservations, RecordedPoint } from './points.ts';
 import type { Side } from './scoring.ts';
 
 export const rallyLengthLabels = {
@@ -46,7 +46,7 @@ export function questionableCallSources(observations?: PointObservations): reado
 }
 
 export function hasPointNotes(observations?: PointObservations) {
-  return Boolean(observations && (observations.notes || observations.errorDirection || observations.disputed || observations.callIncorrect || rallyLengthOf(observations)
+  return Boolean(observations && (observations.notes.trim() || observations.errorDirection || observations.disputed || observations.callIncorrect || rallyLengthOf(observations)
     || questionableCallSources(observations).length || observations.playerNotes?.some(notes => notes.length > 0)));
 }
 
@@ -70,3 +70,28 @@ export function validatePointNoteOptions(rallyLength: unknown, calls: unknown, n
     throw new Error('Invalid player observations.');
   }
 }
+
+// Keep counts independent of names so a player rename only changes formatting.
+export function countPointNotes(points: readonly RecordedPoint[]) {
+  const rallies = { long: 0, 'very-long': 0, legacy: 0 };
+  const callTallies = {
+    'Questionable calls': { 0: 0, 1: 0, official: 0, unknown: 0 },
+    'Disputed calls': { 0: 0, 1: 0, official: 0, unknown: 0 },
+    'Incorrect calls': { 0: 0, 1: 0, official: 0, unknown: 0 },
+  };
+  const mindset = ([0, 1] as const).map(() => Object.fromEntries(playerNotes.map(note => [note, 0])) as Record<PlayerNote, number>) as [Record<PlayerNote, number>, Record<PlayerNote, number>];
+  for (const { observations } of points) {
+    const rally = rallyLengthOf(observations);
+    // New estimates appear in the win/loss table. Keep earlier estimates separate.
+    if (rally === 'long' || rally === 'very-long' || rally === 'legacy') rallies[rally]++;
+    for (const source of questionableCallSources(observations)) callTallies['Questionable calls'][source]++;
+    if (observations?.disputed) callTallies['Disputed calls'][observations.callBy ?? 'unknown']++;
+    if (observations?.callIncorrect) callTallies['Incorrect calls'][observations.callBy ?? 'unknown']++;
+    for (const side of [0, 1] as const) {
+      for (const note of observations?.playerNotes?.[side] ?? []) mindset[side][note]++;
+    }
+  }
+
+  return { rallies, callTallies, mindset };
+}
+export type NoteCounts = ReturnType<typeof countPointNotes>;

@@ -1,0 +1,10 @@
+// Use this only with the disposable emulator. Expo resolves the usual entry
+// before Gradle runs, so ENTRY_FILE alone can silently build the normal app.
+gradle.projectsEvaluated {
+    def app = gradle.rootProject.findProject(':app')
+    if (app != null) {
+        app.tasks.named('createBundleReleaseJsAndAssets').configure {
+            entryFile.set(app.rootProject.file('../output/profile/index.js'))
+        }
+    }
+}

@@ -23,6 +23,7 @@ export function ReturnRecordingCard({ receiver, name, busy, onHelp, onIn, onEndi
   const narrow = width / fontScale < 375;
   const compact = height < 860;
   const tiny = width / fontScale < 350;
+  const largeText = fontScale > 1.3;
   const receiverBadge = <PlayerBadge side={receiver} numberOfLines={1}>{name}</PlayerBadge>;
   const card = { paddingHorizontal: narrow ? 7 : 9, paddingTop: 0, paddingBottom: compact ? 7 : 10, gap: compact ? 5 : 7 };
 
@@ -37,7 +38,7 @@ export function ReturnRecordingCard({ receiver, name, busy, onHelp, onIn, onEndi
         return <Button key={stroke} compact disabled={busy} testID={prefix + result + '-' + stroke}
           label={result === 'in' ? inLabel : [name, titles[result], label].join(', ')}
           onPress={() => result === 'in' ? onIn(stroke) : onEnding(result, stroke)}
-          style={{ ...(unknown ? { width: tiny ? 60 : 64 } : { flex: 1, minWidth: 0 }),
+          style={{ ...(unknown && !largeText ? { width: tiny ? 60 : 64 } : { flex: 1, minWidth: 0 }),
             minHeight: compact ? 48 : 52, borderRadius: 10, paddingHorizontal: 1, paddingVertical: 4,
             backgroundColor: unknown ? c.card : colours.backgroundColor, borderColor: colours.borderColor,
             borderWidth: unknown ? 2 : 1 }}>
