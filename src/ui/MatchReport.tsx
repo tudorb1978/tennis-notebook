@@ -1,3 +1,4 @@
+import { MomentumChart } from './MomentumChart.tsx';
 import { MatchSituations } from './Situations.tsx';
 import type { SituationSelection } from '../reports/situations.ts';
 import React, { useMemo, useState } from 'react';
@@ -81,7 +82,8 @@ export function MatchReport({ record, projection, scoreboard, initialSituation, 
     </View>
     {section === 'overview' && scoreboard}
     {projection.adjustments.length > 0 && <Notice>{adjustmentSummary(projection)}</Notice>}
-    {section === 'situations' ? <MatchSituations projection={projection} names={names} initial={initialSituation} /> :
+    {section === 'overview' && <MomentumChart names={names} stages={stages} />}
+    {section === 'situations' ? <MatchSituations stages={stages} projection={projection} names={names} initial={initialSituation} /> :
     section !== 'overview' ? <MatchReportPoints stages={stages} names={names} view={section}
       selected={selected} selectStage={selectStage} filter={filter} setFilter={setFilter}
       renderActions={number => {

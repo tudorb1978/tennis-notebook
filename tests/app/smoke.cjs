@@ -609,6 +609,22 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     await page.screenshot({path:path.join(output,'tennis-android-report.png'),fullPage:true});
     console.log('PASS Set tie-break, second set, deciding match tie-break, and two-clear completion');
 
+    await page.getByTestId('momentum-preview').click({position:{x:2,y:20}});
+    await expect(reportPoint(1)).toBeVisible();
+    await button('Next point on chart').click();
+    await expect(reportPoint(2)).toBeVisible();
+    await page.getByTestId('chart-scope-1').click();
+    await expect(reportPoint(14)).toBeVisible();
+    await page.getByTestId('chart-scope-2').click();
+    await expect(reportPoint(15)).toBeVisible();
+    await page.getByTestId('chart-filter-pressure').click();
+    await expect(page.getByTestId('chart-filter-pressure')).toHaveAttribute('aria-pressed','true');
+    await page.getByTestId('chart-scope-match').click();
+    await page.getByTestId('momentum-plot').click({position:{x:1,y:10}});
+    await expect(reportPoint(1)).toBeVisible();
+    await button('Close momentum chart').click();
+    console.log('PASS Match momentum chart opens the tapped point, navigates sets, pressure and match tie-break');
+
     await button('View notable points (2)').click();
     await expect(reportSection('points')).toHaveAttribute('aria-pressed','true');
     await expect(page.getByTestId('report-points-notable')).toHaveAttribute('aria-pressed','true');

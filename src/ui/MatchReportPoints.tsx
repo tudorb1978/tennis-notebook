@@ -98,7 +98,7 @@ export function MatchReportPoints({ stages, names, renderStats, renderActions, v
   </Stack>;
 }
 
-function ReportAdjustment({ adjustment, stacked }: { adjustment: ScoreAdjustmentEntry | ServerChangeEntry; stacked: boolean }) {
+export function ReportAdjustment({ adjustment, stacked }: { adjustment: ScoreAdjustmentEntry | ServerChangeEntry; stacked: boolean }) {
   const c = useTheme();
   const server = 'from' in adjustment;
   const score = (label: string, value: string) => <View style={{ flex: stacked ? undefined : 1 }}>

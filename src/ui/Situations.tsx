@@ -5,7 +5,8 @@ import type { MatchProjection } from '../domain/history.ts';
 import type { MatchRecord, PlayerProfile } from '../storage/model.ts';
 import { initialSituation, type SituationSelection } from '../reports/situations.ts';
 import { momentumGroup } from '../reports/momentum.ts';
-import { pointEntry } from '../reports/pointByPoint.ts';
+import { MomentumChart } from './MomentumChart.tsx';
+import { pointEntry, type PointByPointStage } from '../reports/pointByPoint.ts';
 import { resultLabel } from '../reports/report.ts';
 import { percent, rateLabel, trendPeriods, windows } from '../reports/trends.ts';
 import { Button, Card, Choices, Notice, Row, Stack, T, useTheme } from './kit.tsx';
@@ -94,7 +95,8 @@ function sequenceLabel(group: ReturnType<typeof momentumGroup> | null, offset: n
   return ' · Next game';
 }
 
-export function MatchSituations({ projection, names, initial }: {
+export function MatchSituations({ projection, names, stages, initial }: {
+  stages: readonly PointByPointStage[];
   projection: MatchProjection; names: readonly [string, string]; initial: SituationSelection | undefined;
 }) {
   const [selection, onChange] = useState({ ...(initial ?? initialSituation), page: 0 });
@@ -105,7 +107,10 @@ export function MatchSituations({ projection, names, initial }: {
   const size = sequence ? 3 : 8;
   const start = selection.page * size;
   return <Stack>
-    <T bold>{names[0]} vs {names[1]}</T>
+    <Row style={{ justifyContent: 'space-between' }}>
+      <T bold>{names[0]} vs {names[1]}</T>
+      {group && <MomentumChart compact stages={stages} names={names} />}
+    </Row>
     <SituationPanel indices={indices} selection={selection} onChange={onChange} single>
       {({ points }) => <Stack>
         <Card style={{ gap: 7 }}>

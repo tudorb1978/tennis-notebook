@@ -4,6 +4,7 @@ import { replayMatch } from '../../src/domain/history.ts';
 import type { MatchEvent } from '../../src/domain/history.ts';
 import { emptyObservations } from '../../src/domain/points.ts';
 import { presets } from '../../src/domain/presets.ts';
+import { buildMomentumChart, chartStops, nearestStop, pointAtOffset } from '../../src/reports/momentumChart.ts';
 import { buildPointByPoint, matchesFilter } from '../../src/reports/pointByPoint.ts';
 
 const format = presets['fast4-match-tiebreak'];
@@ -151,4 +152,30 @@ test('A known miss with an unknown error type describes the receiver once withou
   assert.equal(match.stats.players[0].returnsObserved, 1);
   assert.deepEqual(match.stats.players[0].byStroke.forehand, { winners: 0, unforcedErrors: 0, forcedErrors: 0 });
   assert.equal(match.stats.details.serveAndReturn.lost, 1);
+});
+
+test('Momentum uses a rolling five-point balance even across sets, with no synthetic points for adjustments', () => {
+  const winners = [0, 0, 0, 0, 1, 0, 1, 1, 0] as const;
+  const events: MatchEvent[] = winners.map((winner, i) => ({
+    id: String(i), type: 'point', input: { type: 'winner-only', winner,
+      observations: { ...emptyObservations(), notes: i === 3 || i === 6 ? 'Note' : '' } },
+  }));
+  events.splice(7, 0, { type: 'correction', reason: 'Other', id: 'gap', correction: { games: [1, 2], points: [1, 0], nextServer: 0 } });
+  events.splice(4, 0, { type: 'server-change', id: 'server', reason: 'new-set', from: 0 });
+  events.unshift({ type: 'correction', reason: 'Other', id: 'late', correction: { games: [3, 1], points: [0, 0], nextServer: 0 } });
+  const data = buildMomentumChart(buildPointByPoint(replayMatch(format, 0, events), names));
+  assert.deepEqual(data.map(d => d.balance), [1, 2, 3, 4, 3, 3, 1, -1, 0]);
+  assert.deepEqual(data.map(d => d.start), [0, 0, 0, 0, 0, 1, 2, 7, 7]);
+  assert.equal(data[4]?.stage, 1);
+  assert.equal(data[4]?.changes[0]?.id, 'server');
+  assert.equal(data[7]?.changes[0]?.id, 'gap');
+  const notes = chartStops(data, 'notable');
+  assert.deepEqual(notes.map(d => d.point.number), [4, 7]);
+  assert.equal(nearestStop(notes, 6), data[6]);
+  assert.equal(nearestStop(notes, 1), data[3]);
+  assert.equal(pointAtOffset(data, 0, 90), data[0]);
+  assert.equal(pointAtOffset(data, 90, 90), data[8]);
+  assert.equal(pointAtOffset(data.slice(4), 20, 100), data[5]);
+  assert.equal(chartStops(data, 'pressure')[0]?.point.number, 4);
+  assert.deepEqual(buildMomentumChart([]), []);
 });

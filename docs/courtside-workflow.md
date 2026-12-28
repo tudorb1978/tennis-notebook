@@ -174,6 +174,14 @@ Open **Situations → Momentum** in player performance or a match report. Tap a 
 - **Games** shows how often the player held after breaking or broke back after losing serve in the same set. It also shows opening games after winning or losing a set. Only completed regular games with no intervening score adjustment count. To include the start of a deciding match tie-break, use **Recovery → Lost set tie-break**.
 - **Set score** uses the game score before each point. A player ahead 1–0 after holding serve is ahead in games but level on breaks. Breaks use the actual server on game point. If the game score is adjusted, break comparisons resume at the next set. Select a row to compare serve, return and shot results against all regular games. Missing observations stay out of the relevant percentages.
 
+### Match momentum chart
+
+In a match report, tap the chart in **Overview** or use **Situations → Momentum → View momentum chart**. Green bars above the line favour your player. Blue bars below favour their opponent. Each bar compares points won over the five points ending there. For example, winning four and losing one gives a green bar three units high. The point at the end of that stretch may still be a loss.
+
+The first few bars use however many points are available. The count continues across games and sets. An amber line marks a score adjustment and starts a fresh count. Switching servers alone keeps the count going.
+
+Choose a set to zoom in. Tap the chart or use the arrows for the exact point, its score beforehand, the recorded shots and any notes. **Pressure** and **Notes** restrict navigation to matching points. The other bars fade so the surrounding play stays visible. The chart is available on screen in all recording modes.
+
 ## PDF reports
 
 Choose **PDF report** from a match, event or player report. On Android, prepare the PDF to view or share it. Browsers download the file and can also share event or player PDFs when supported.
