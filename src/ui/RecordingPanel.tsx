@@ -1,4 +1,4 @@
-import { QuickObservations } from './PlayerObservations.tsx';
+import { ActiveObservations, QuickObservations } from './PlayerObservations.tsx';
 import { Pressable, View, Text, useWindowDimensions } from 'react-native';
 import { hasPointNotes } from '../domain/pointNotes.ts';
 import type { RecordingMode } from '../storage/model.ts';
@@ -191,7 +191,7 @@ function PreviousPoint({ state }: { state: Pick<NotebookController, 'record' | '
 }
 
 type RecordingState = Pick<NotebookController,
-  'record' | 'projection' | 'busy' | 'canRecord' | 'markIncident' | 'favourites' | 'serverCheck' | 'confirmServer' | 'pointServer' | 'openPointPanel' | 'resumeMatch' |
+  'record' | 'projection' | 'busy' | 'canRecord' | 'changeObservation' | 'markIncident' | 'favourites' | 'serverCheck' | 'confirmServer' | 'pointServer' | 'openPointPanel' | 'resumeMatch' |
   'selectPointDetail' | 'recordShot' | 'recordReturnEnding' | 'setGuideOpen' | 'stepBack' | 'skipToLastShot' | 'revisitService' |
   'saveDraft' | 'saveServiceEnding' | 'skipServiceDetail' | 'choosePointWinner' |
   'openPanel'>;
@@ -214,6 +214,7 @@ export function RecordingPanel({ state, compact, tight }: { state: RecordingStat
       <Button primary disabled={busy} onPress={() => void resumeMatch()}>Resume recording</Button>
       <Button quiet disabled={busy} onPress={() => openPanel('finish')}>Finish early</Button>
     </Card>
+    <ActiveObservations state={state} />
     <PreviousPoint state={state} />
   </Stack>;
   const detailed = record.mode === 'detailed';
@@ -221,8 +222,7 @@ export function RecordingPanel({ state, compact, tight }: { state: RecordingStat
   if (state.serverCheck && score.current) return <Stack>
     <ConfirmServer check={state.serverCheck} setNumber={score.current.index + 1} names={names}
       busy={busy} onSelect={side => void state.confirmServer(side)} />
-    {projection.periods.some(p => p.end === null) &&
-      <Button compact icon="clock" disabled={busy} onPress={() => openPanel('observations')}>Review ongoing observations</Button>}
+    <ActiveObservations state={state} />
     <PreviousPoint state={state} />
     <Button quiet compact icon="flag" disabled={busy} onPress={() => openPanel('finish')}>Finish early</Button>
   </Stack>;
@@ -253,6 +253,7 @@ export function RecordingPanel({ state, compact, tight }: { state: RecordingStat
     />)}
     {!serviceQuestion && <WinnerButtons names={names} busy={busy} scoreOnly={!lastShot} onWinner={choosePointWinner} />}
     {serviceReference}
+    <ActiveObservations state={state} />
     <PreviousPoint state={state} />
     <View style={{ marginTop: 5, borderTopWidth: 1, borderColor: c.line, paddingTop: 6 }}>
       <Button quiet compact icon="sliders" testID="recording-mode" disabled={busy} onPress={() => openPanel('recording-mode')}>

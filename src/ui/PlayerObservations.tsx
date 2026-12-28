@@ -4,8 +4,16 @@ import type { NotebookController } from '../application/useNotebook.ts';
 import type { Side } from '../domain/scoring.ts';
 import { defaultFavourites, incidentGroups, incidents, ongoing, ongoingKeys } from '../domain/observations.ts';
 import type { Incident, ObservationPeriod } from '../domain/observations.ts';
-import { Button, Card, Checkbox, Eyebrow, Field, Heading, InfoButton, PlayerBadge, Row, Stack, T, playerBadgeColors, useTheme } from './kit.tsx';
+import { Button, Card, Checkbox, Eyebrow, Field, Heading, InfoButton, PlayerBadge, Row, Stack, T, playerBadgeColors, useContentWidth, useTheme } from './kit.tsx';
+import type { IconName } from './Icon.tsx';
 import { Icon } from './Icon.tsx';
+
+const incidentIcons: Record<Incident, IconName> = {
+  'great-effort': 'shield', 'low-effort': 'low-energy', celebration: 'award',
+  frustration: 'frustration', 'negative-talk': 'talk-minus', outburst: 'bolt',
+  abuse: 'racket', distress: 'drop', 'positive-talk': 'talk-plus',
+  calming: 'breath', reset: 'reset', rushing: 'rush',
+};
 
 const colours = {
   positive: { ink: '#195d46', tint: '#f2faf4' },
@@ -36,13 +44,54 @@ export function ObservationButton({ state }: { state: Pick<NotebookController, '
   </Button>;
 }
 
+// Keep this row below the point controls so active observations never move
+// the scoring buttons or take space away from them on a small phone.
+export function ActiveObservations({ state }: { state: Pick<Live, 'record' | 'projection' | 'changeObservation' | 'busy'> }) {
+  const { record, projection, changeObservation, busy } = state;
+  const { fontScale } = useWindowDimensions();
+  const width = useContentWidth();
+  const c = useTheme();
+  if (!record || !projection) return null;
+  const active = projection.periods.filter(p => p.end === null);
+  if (!active.length) return null;
+  const paired = active.length > 1 && width / fontScale >= 320;
+  return <View testID="active-observations" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
+    {active.map(({ id, side, key, start }) => {
+      const { ink, backgroundColor } = playerBadgeColors(c, side);
+      const name = record.players[side].name;
+      const { title, short } = ongoing[key];
+      const count = projection.points.length - start;
+      const duration = count === 0 ? 'Next point' : count + (count === 1 ? ' point' : ' points');
+      const compactDuration = count === 0 ? 'Next' : count + (count === 1 ? ' pt' : ' pts');
+      return <View key={id} style={{ flexBasis: paired ? '47%' : '100%', flexGrow: 1, flexDirection: 'row',
+        alignItems: 'center', backgroundColor, borderRadius: 12, paddingLeft: 10, gap: 4 }}>
+        {!paired && <Icon name="clock" color={ink} size={18} />}
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Row style={{ gap: 3, flexWrap: 'nowrap' }}>
+            <Text numberOfLines={1} style={{ flexShrink: 1, color: ink, fontSize: 12, lineHeight: 16, fontWeight: '600' }}>{name}</Text>
+            <T small style={{ color: ink, fontSize: 12, lineHeight: 16 }}>· {paired ? compactDuration : duration}</T>
+          </Row>
+          <T small bold style={{ color: ink, lineHeight: 17 }}>{paired ? short : title}</T>
+        </View>
+        <Button compact quiet testID={`end-${side}-${key}`} disabled={busy}
+          label={`End ${title} · ${name} · ${duration}`} onPress={() => void changeObservation(side, key, false)}>
+          <View style={{ backgroundColor: c.card, paddingVertical: 6, paddingHorizontal: 8, borderRadius: 8 }}>
+            <T bold small style={{ color: ink, lineHeight: 17 }}>End</T>
+          </View>
+        </Button>
+      </View>;
+    })}
+  </View>;
+}
+
 function IncidentButtons({ keys, selected, busy, onToggle, prefix, full = false }: {
   keys: readonly Incident[]; selected: readonly Incident[]; busy: boolean; onToggle: (key: Incident) => void;
   prefix: string; full?: boolean;
 }) {
   const { width, fontScale } = useWindowDimensions();
-  const wide = width / fontScale >= 350;
-  const basis = full || !wide || keys.length === 4 ? '47%' : '30%';
+  const threeAcross = !full && width / fontScale >= 350 && keys.length > 2 && keys.length !== 4;
+  const stacked = threeAcross && width / fontScale < 450;
+  const basis = threeAcross ? '30%' : '47%';
   return <Row style={{ alignItems: 'stretch', gap: 6 }}>
     {keys.map(key => {
       const { title, short, tone } = incidents[key];
@@ -50,11 +99,14 @@ function IncidentButtons({ keys, selected, busy, onToggle, prefix, full = false 
       const checked = selected.includes(key);
       return <Button key={key} compact toggle selected={checked} label={prefix + ' · ' + title}
         testID={(full ? 'incident-' : 'quick-') + key} disabled={busy} onPress={() => onToggle(key)}
-        style={{ flexBasis: basis, flexGrow: 1, borderRadius: 10, paddingHorizontal: 3,
+        style={{ flexBasis: basis, flexGrow: 1, borderRadius: 10, paddingHorizontal: 3, paddingVertical: 4,
           backgroundColor: checked ? ink : tint, borderColor: checked ? ink : ink + '38' }}>
-        <T small bold style={{ textAlign: 'center', color: checked ? '#fff' : ink, lineHeight: 17 }}>
-          {checked && '✓ '}{full ? title : short}
-        </T>
+        <View style={{ flexDirection: stacked ? 'column' : 'row', gap: stacked ? 2 : 5, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name={checked ? 'check' : incidentIcons[key]} color={checked ? '#fff' : ink} size={17} />
+          <T small bold style={{ flexShrink: 1, textAlign: 'center', color: checked ? '#fff' : ink, lineHeight: 17 }}>
+            {full ? title : short}
+          </T>
+        </View>
       </Button>;
     })}
   </Row>;
@@ -64,8 +116,8 @@ export function QuickObservations({ state }: { state: Quick }) {
   const last = state.projection?.pointEntries.at(-1);
   if (!last || !state.record || !state.favourites.length) return null;
   const name = state.record.players[0].name;
-  return <View style={{ gap: 3 }} testID="quick-observations">
-    <Row style={{ gap: 6, flexWrap: 'nowrap', marginBottom: 2 }}>
+  return <View style={{ gap: 4 }} testID="quick-observations">
+    <Row style={{ gap: 6, flexWrap: 'nowrap' }}>
       <PlayerBadge side={0} numberOfLines={1}>{name}</PlayerBadge>
       <T small muted>· Point {state.projection?.points.length}</T>
     </Row>

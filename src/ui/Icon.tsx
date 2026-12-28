@@ -1,6 +1,14 @@
 import { Image } from 'react-native';
 
 const icons = {
+  'talk-plus': require('../../assets/icons/talk-plus.png'),
+  'talk-minus': require('../../assets/icons/talk-minus.png'),
+  'reset': require('../../assets/icons/reset.png'),
+  'low-energy': require('../../assets/icons/low-energy.png'),
+  'frustration': require('../../assets/icons/frustration.png'),
+  'drop': require('../../assets/icons/drop.png'),
+  'breath': require('../../assets/icons/breath.png'),
+  'rush': require('../../assets/icons/rush.png'),
   ball: require('../../assets/icons/ball.png'),
   check: require('../../assets/icons/check.png'),
   clock: require('../../assets/icons/clock.png'),

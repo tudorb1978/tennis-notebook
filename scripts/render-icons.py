@@ -4,6 +4,14 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 paths = {
+    "talk-plus": "M6 4h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-8l-6 4v-5a3 3 0 0 1-1-2V7a3 3 0 0 1 3-3z M9 11h6 M12 8v6",
+    "talk-minus": "M6 4h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-8l-6 4v-5a3 3 0 0 1-1-2V7a3 3 0 0 1 3-3z M9 11h6",
+    "reset": "M4 10a8 8 0 1 1 2 8 M4 5v5h5",
+    "low-energy": "M4 6h13a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z M22 10v4 M6 10v4",
+    "frustration": "M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 0 1 19 0z M8 16q4-5 8 0 M7 8l3 2 M17 8l-3 2",
+    "drop": "M12 2C10 6 5 10 5 15a7 7 0 0 0 14 0c0-5-5-9-7-13z M9 15q0 3 3 3",
+    "breath": "M3 8h8a2.5 2.5 0 1 0-2.5-2.5 M2 12h17a2.5 2.5 0 1 0-2.5-2.5 M5 16h8a2.5 2.5 0 1 1-2.5 2.5",
+    "rush": "M5 6l6 6-6 6 M13 6l6 6-6 6",
     "ball": "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z M4 16a10 10 0 0 0 9-13 M20 8a10 10 0 0 0-9 13",
     "check": "M4 12l5 5L20 6",
     "clock": "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z M12 7v5l3 2",
