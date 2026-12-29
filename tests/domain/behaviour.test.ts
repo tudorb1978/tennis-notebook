@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { replayMatch, type MatchEvent } from '../../src/domain/history.ts';
 import { emptyObservations } from '../../src/domain/points.ts';
 import { presets } from '../../src/domain/presets.ts';
+import type { Incident } from '../../src/domain/observations.ts';
+import { incidentResponse } from '../../src/reports/incidentResponse.ts';
 import { behaviourSummary } from '../../src/reports/behaviour.ts';
 import { behaviourTimeline, observationsAt, nearestBandPoint } from '../../src/reports/behaviourTimeline.ts';
 import { buildMomentumChart } from '../../src/reports/momentumChart.ts';
@@ -87,4 +89,61 @@ test('Timeline keeps momentum and full ranges across sets and groups simultaneou
 test('Tapping a band picks the actual point inside it or snaps to the closest endpoint in gaps', () => {
   const bands = [{ from: 3, to: 6 }, { from: 11, to: 15 }];
   assert.deepEqual([1, 5, 8, 9, 11, 18].map(n => nearestBandPoint(bands, n)), [3, 5, 6, 11, 11, 15]);
+});
+
+const tagged = (id: string, winner: 0 | 1, own: Incident[], opponent: Incident[] = []): MatchEvent => ({
+  id, type: 'point', input: {
+    type: 'winner-only', winner, observations: { ...emptyObservations(), incidents: [own, opponent] },
+  },
+});
+
+test('Incident responses separate wins and losses, count overlapping groups and keep other tags in the comparison', () => {
+  const match = replayMatch(format, 0, [
+    tagged('1', 1, ['frustration', 'reset']), tagged('2', 0, ['frustration']),
+    tagged('3', 1, ['frustration']), tagged('4', 1, ['reset'], ['frustration', 'distress']),
+    tagged('5', 0, []), tagged('6', 1, ['frustration']),
+  ]);
+  const { losses, wins } = incidentResponse(match, null);
+  assert.deepEqual(losses.map(r => r.key), ['frustration', 'reset']);
+  assert.deepEqual(wins.map(r => r.key), ['frustration']);
+  assert.deepEqual(wins[0]!.recorded.next, { count: 0, total: 1 });
+  const { recorded, other } = losses[0]!;
+  assert.deepEqual(recorded.points, [
+    { index: 0, following: 3 }, { index: 2, following: 3 }, { index: 5, following: 0 },
+  ]);
+  assert.deepEqual(recorded.next, { count: 1, total: 2 });
+  assert.deepEqual(recorded.three, { count: 2, total: 6 });
+  assert.deepEqual(other.points, [{ index: 3, following: 2 }]);
+  assert.deepEqual(other.next, { count: 1, total: 1 });
+  assert.deepEqual(other.three, { count: 0, total: 0 });
+});
+
+test('Match responses cross sets, set responses stop, and periods and opponent tags never trigger a response', () => {
+  const match = replayMatch(format, 0, [
+    period('a', 0, true), ...Array.from({ length: 19 }, (_, i) => point(i + 1)),
+  ]);
+  const all = incidentResponse(match, null);
+  assert.deepEqual(all.wins.map(row => row.key), ['great-effort', 'reset']);
+  assert.deepEqual(all.wins[0]!.recorded.three, { count: 0, total: 3 });
+  const first = incidentResponse(match, 0).wins[0]!;
+  assert.deepEqual(first.recorded.points, [{ index: 15, following: 0 }]);
+  assert.equal(first.recorded.next.total, 0);
+  assert.equal(first.other.next.total, 15);
+  assert.equal(first.other.three.total, 39);
+  assert.deepEqual(incidentResponse(match, 1), { losses: [], wins: [] });
+});
+
+test('Server changes preserve the response, score adjustments interrupt it for both groups', () => {
+  const match = replayMatch(format, 0, [
+    tagged('1', 1, ['rushing']),
+    { id: 'change', type: 'server-change', from: 0, reason: 'manual' },
+    tagged('2', 1, []),
+    { id: 'adjust', type: 'correction', reason: 'Other', correction: { games: [0, 0], points: [1, 1], nextServer: 1 } },
+    tagged('3', 0, []), tagged('4', 0, []),
+  ]);
+  const { recorded, other } = incidentResponse(match, null).losses[0]!;
+  assert.deepEqual(recorded.points, [{ index: 0, following: 1 }]);
+  assert.deepEqual(recorded.next, { count: 0, total: 1 });
+  assert.equal(recorded.three.total, 0);
+  assert.equal(other.next.total, 0);
 });

@@ -62,15 +62,21 @@ function eligible(flags: number, trigger: Trigger) {
 
 // Keep each response within one match. A score adjustment may hide intervening
 // points. A change to the service order alone does not break the sequence.
-function following(index: Uint32Array, i: number, sameGame: boolean) {
-  const boundary = f.adjusted | (sameGame ? f.newGame : 0);
+export function followingPoints(index: Uint32Array, i: number, scope: 'match' | 'set' | 'game') {
+  const boundary = f.adjusted | (scope === 'game' ? f.newGame : scope === 'set' ? f.newSet : 0);
   let n = 0;
   while (n < 3 && i + n + 1 < index.length) {
     const next = index[i + n + 1]!;
-    if (next & boundary || (sameGame && ((next ^ index[i]!) & f.serving))) break;
+    if (next & boundary || (scope === 'game' && ((next ^ index[i]!) & f.serving))) break;
     n++;
   }
   return n;
+}
+
+export function tallyResponse(row: { next: Sample; three: Sample }, index: Uint32Array, i: number, length: number) {
+  if (length) tally(row.next, index[i + 1]! & f.won);
+  // Count all three outcomes only when the full window was observed.
+  if (length === 3) for (let j = 1; j <= 3; j++) tally(row.three, index[i + j]! & f.won);
 }
 
 export interface Occurrence { index: number; following: number; response?: number }
@@ -93,12 +99,10 @@ export function analyseSituations(indices: readonly Uint32Array[], selection: Si
         if (!eligible(flags, trigger)) return;
         if (trigger === 'lostTieBreak' && !((index[i + 1] ?? 0) & f.newSet)) return;
         if (sameGame && (flags & f.tieBreak)) return;
-        const length = following(index, i, sameGame);
+        const length = followingPoints(index, i, sameGame ? 'game' : 'match');
         if (selected && includePoints) points.push({ index: i, following: length });
         row.occurrences++;
-        if (length) tally(row.next, index[i + 1]! & f.won);
-        // Count all three outcomes only when the full window was observed.
-        if (length === 3) for (let j = 1; j <= 3; j++) tally(row.three, index[i + j]! & f.won);
+        tallyResponse(row, index, i, length);
       } else {
         // Compare break chances with other return points, and service
         // situations with other service points. Each point enters a group once.
