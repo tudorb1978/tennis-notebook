@@ -1,3 +1,4 @@
+import { returnCoverage, returnExplanation, returnFilters, returnRate, returnReport, returnRows, strokeColumns, strokeExplanation } from './returns.ts';
 import { matchComparison, type MatchComparison } from './matchComparison.ts';
 import { reportInsights, type Insight } from './playerInsights.ts';
 import { limits, reportSample } from './insightEvidence.ts';
@@ -39,6 +40,7 @@ interface ReportWriter {
   summary: (lead: string | readonly ResultPart[], details: readonly string[]) => void;
   eventResults: (results: PlayerPerformanceReport['results']) => void;
   statsTable: (title: string, names: readonly [string, string], stats: ReturnType<typeof summarisePoints>, stage?: string) => void;
+  returns: (names: readonly [string, string], players: readonly [PlayerStats, PlayerStats], stage?: string) => void;
   strokeTable: (names: readonly [string, string], stats: readonly [PlayerStats, PlayerStats], title?: string) => void;
   pointDetails: (name: string, stats: PointDetailStats, section?: 'serve' | 'other', stage?: string) => void;
   pressurePoints: (names: readonly string[], stats: readonly PlayerStats[]) => void;
@@ -304,6 +306,47 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
         serves.rows.map(row => [row.label, ...row.values]), serves.detail);
     }
   }
+  function returns(names: readonly [string, string], players: readonly [PlayerStats, PlayerStats], stage?: string) {
+    if (!players.some(p => p.returnsObserved)) return;
+    const reports = players.map(returnReport);
+    const filters = returnFilters.filter(({ value }) => reports.some(r => r[value].total.attempts));
+    const suffix = stage ? ' · ' + stage : '';
+    const serveLabels = { all: 'All', first: '1st', second: '2nd' };
+    const rows = returnRows(reports.flatMap(r => filters.map(f => r[f.value].total)));
+    groupedTable('Returns' + suffix, 'Receiver', names, filters.map(f => serveLabels[f.value] + (f.value === 'all' ? ' serves' : ' serve')),
+      rows.map(row => [row.label, ...row.values]), {
+        labelWidth: 115, detail: returnExplanation, footnote: returnCoverage(reports, names, 'all'),
+      });
+
+    // Keep each receiver's strokes on one page, with the serve splits directly
+    // below the totals so the reader can compare the same side across serves.
+    for (const [side, report] of reports.entries()) {
+      if (!report.all.total.attempts) continue;
+      const heading = layout([names[side] + ' returning by stroke' + suffix, 'heading', 5]);
+      const widths = [88, 60, 55, 25, 32, 29, 23, 22, 65, 44];
+      widths.push(contentWidth - widths.reduce((a, b) => a + b));
+      const header = tableRow(['Serve · Stroke', 'Attempts', 'In', 'W', 'Miss', 'UFE', 'FE', '?', 'Points won', 'Rallies', 'Rallies won'], widths, 'header', 2);
+      const tints = widths.map(() => side);
+      const body = filters.flatMap(({ value }) => {
+        const group = report[value];
+        const serve = serveLabels[value];
+        return strokeColumns(group).filter(s => s.figures.attempts).map(({ name, figures: f }, i) =>
+          tableRow([serve + ' · ' + name, returnRate(f.attempts, group.total.attempts), returnRate(f.returned, f.attempts),
+            f.winners, f.missed, f.unforced, f.forced, f.unclassified, returnRate(f.won, f.attempts),
+            f.rallies, returnRate(f.ralliesWon, f.rallies)], widths, value === 'all' ? 'total' : i % 2 ? 'stripe' : 'plain', 2));
+      });
+      const key = layout(['W = return winners · UFE = unforced errors · FE = forced errors · ? = unclassified misses', 'caption', 1]);
+      const note = layout([strokeExplanation, 'caption', 0]);
+      ensure(heading.height + header.height + body.reduce((h, r) => h + r.height, 0) + 5 + key.height + note.height);
+      draw(heading);
+      drawTableRow(header, tints);
+      body.forEach(row => drawTableRow(row, tints));
+      y -= 5;
+      draw(key);
+      draw(note);
+      y -= 13;
+    }
+  }
   function strokeTable(names: readonly [string, string], stats: readonly [PlayerStats, PlayerStats], title = 'Shot breakdown') {
     const rows = strokeRows(stats).map(row => [row.label, ...row.values.flatMap(strokeValues)]);
     const labels = strokeMetrics.map(metric => metric.fullLabel.replace(' ', '\n'));
@@ -400,6 +443,9 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
       for (const battle of comparison.battles) {
         comparisonTable(battle.title, 'Metric', comparison.names,
           battle.rows.map(row => [row.label, ...row.values]), battle.verdict + ' ' + battle.note);
+      }
+      if (comparison.returnInsights.length) {
+        group([['Return insights', 'heading', 5], ...comparison.returnInsights.map((text): TextBlock => [text, 'body', 8])]);
       }
       if (comparison.rows.length > 1) {
         comparisonTable('Other differences', 'Metric', comparison.names,
@@ -552,7 +598,7 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
   doc.setCreator('tennis-notebook');
   doc.setProducer('tennis-notebook');
   newPage();
-  render({ group, summary, behaviourAppendix, eventResults, statsTable, strokeTable, pointDetails, pressurePoints, matchNotes, matchInsights, notesSummary, behaviour, momentum, pointTable });
+  render({ group, summary, behaviourAppendix, eventResults, statsTable, returns, strokeTable, pointDetails, pressurePoints, matchNotes, matchInsights, notesSummary, behaviour, momentum, pointTable });
   for (const [index, item] of doc.getPages().entries()) {
     const number = `Page ${index + 1} of ${doc.getPageCount()}`;
     rule(item, 39);
@@ -565,6 +611,7 @@ function overviewStats(writer: ReportWriter, title: string, names: readonly [str
   const { group, statsTable, strokeTable, pointDetails, pressurePoints } = writer;
   statsTable(title, names, stats);
   pointDetails(names[0], stats.details, 'serve');
+  writer.returns(names, stats.players);
   if (stats.coverage.endings > 0) strokeTable(names, stats.players);
   if (stats.coverage.endings) group([['Aces count as serve winners. Double faults count as unforced serve errors.', 'caption', 8]]);
   pressurePoints(names, stats.players);
@@ -624,6 +671,7 @@ export async function createMatchPDF(record: MatchRecord, assets: ReportAssets, 
         const heading = [`${stage.title} stats`, stage.score + stage.setTieBreak, status].filter(Boolean).join(' · ');
         statsTable(heading, names, stage.stats, stage.title);
         pointDetails(names[0], stage.stats.details, 'serve', stage.title);
+        writer.returns(names, stage.stats.players, stage.title);
         if (stage.stats.coverage.endings > 0) {
           strokeTable(names, stage.stats.players, `${stage.title} shot breakdown`);
         }

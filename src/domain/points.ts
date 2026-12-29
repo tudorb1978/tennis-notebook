@@ -1,3 +1,4 @@
+import { emptyReturns, recordReturn, type ReturnStats } from './returns.ts';
 import type { Incident } from './observations.ts';
 import { directionKeys, ownUnforcedError, summarisePointDetails } from './pointDetails.ts';
 import type { ErrorDirection, PointDetailStats } from './pointDetails.ts';
@@ -160,6 +161,7 @@ export interface PlayerStats {
   firstServePointsLost: number;
   secondServePointsWon: number;
   secondServePointsLost: number;
+  returns: ReturnStats;
   returnsObserved: number;
   returnsIn: number;
   byStroke: Record<Stroke, StrokeCounts>;
@@ -182,7 +184,7 @@ export function summarisePoints(points: readonly RecordedPoint[]): {
     const pressurePoint = (): PressurePointCounts => ({ chances: { won: 0, lost: 0 }, faced: { won: 0, lost: 0 } });
     return { pointsWon: 0, servicePoints: 0, servicePointsWon: 0, serveOutcomesObserved: 0, aces: 0, doubleFaults: 0, returnWinners: 0, firstServesObserved: 0, firstServesIn: 0,
       firstServePointsWon: 0, firstServePointsLost: 0, secondServePointsWon: 0, secondServePointsLost: 0,
-      secondServesObserved: 0, secondServesIn: 0, returnsObserved: 0, returnsIn: 0,
+      secondServesObserved: 0, secondServesIn: 0, returnsObserved: 0, returnsIn: 0, returns: emptyReturns(),
       pressurePoints: { break: pressurePoint(), set: pressurePoint(), match: pressurePoint() },
       byStroke: Object.fromEntries(strokes.map(stroke => [stroke, { winners: 0, unforcedErrors: 0, forcedErrors: 0 }])) as Record<Stroke, StrokeCounts> };
   }
@@ -210,10 +212,11 @@ export function summarisePoints(points: readonly RecordedPoint[]): {
     if (serverWon) serve.servicePointsWon++;
     if (obs?.firstServe === 'in') serve[serverWon ? 'firstServePointsWon' : 'firstServePointsLost']++;
     else if (obs?.firstServe === 'fault') serve[serverWon ? 'secondServePointsWon' : 'secondServePointsLost']++;
-    if (obs && obs.returnResult !== 'unknown') {
+    const result = recordReturn(receiver.returns, point);
+    if (result) {
       receiver.returnsObserved++;
-      if (obs.returnResult === 'in' || obs.returnResult === 'winner') receiver.returnsIn++;
-      if (obs.returnResult === 'winner') receiver.returnWinners++;
+      if (result !== 'error') receiver.returnsIn++;
+      if (result === 'winner') receiver.returnWinners++;
     }
     if (point.ending === 'unknown' || point.actor === null || point.stroke === null) continue;
     coverage.endings++;

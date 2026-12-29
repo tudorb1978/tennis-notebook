@@ -64,6 +64,10 @@ export function ReportInsights(props: Props) {
         <SideBySideTable names={comparison.names} label="Metric" rows={battle.rows} />
         <T small muted>{battle.note}</T>
       </Card>)}
+      {comparison.returnInsights.length > 0 && <Card style={{ padding: 12, gap: 8 }}>
+        <T bold>Return insights</T>
+        {comparison.returnInsights.map((text, i) => <T small key={i}>{text}</T>)}
+      </Card>}
       {comparison.rows.length > 1 && <Card style={{ padding: 12, gap: 10 }}>
         <T bold>Other differences</T>
         <SideBySideTable names={comparison.names} label="Comparison" rows={comparison.rows} />

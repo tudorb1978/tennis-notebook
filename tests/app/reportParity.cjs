@@ -17,8 +17,8 @@ function fixture() {
       secondServe: i < 23 ? 'unknown' : i === 23 ? 'fault' : 'in',
       firstFaultDirection: i < 23 ? null : i === 23 ? 'wide' : 'long',
       rallyLength: i === 5 || i === 6 ? '5-10' : null,
-      returnResult: i === 1 ? 'winner' : i === 8 ? 'error' : 'unknown',
-      returnStroke: i === 1 ? 'forehand' : 'unknown',
+      returnResult: i === 1 ? 'winner' : i === 8 ? 'error' : i === 24 || i === 25 ? 'in' : 'unknown',
+      returnStroke: i === 1 ? 'forehand' : i === 24 || i === 25 ? 'backhand' : 'unknown',
       errorDirection: i === 23 ? 'net' : i === 5 ? 'unknown' : null,
       incidents: i === 10 ? [['great-effort'], ['frustration']] : [[], []],
       disputed: i === 11, callBy: i === 11 ? 'official' : null,
@@ -128,6 +128,24 @@ function patternFixture() {
     await expect(page.getByLabel('Serve, Net: 1', { exact: true })).toBeVisible();
     await expect(page.getByLabel('First, Wide: 1', { exact: true })).toBeVisible();
     await expect(page.getByLabel('Second, Net: 1', { exact: true })).toBeVisible();
+    const returns = page.getByTestId('return-stats');
+    await expect(returns.getByLabel('Returns, Jamie, Points won: 2 (50%)')).toBeVisible();
+    await expect(returns.getByLabel('Returns, Jamie, Rallies won: 1 (50%)')).toBeVisible();
+    await button('Show returns by stroke').click();
+    await expect(returns.getByLabel('Jamie returning, Backhand, Attempts: 2 (50%)')).toBeVisible();
+    await expect(returns.getByLabel('Jamie returning, Unknown, Forced errors: 1 (100%)')).toBeVisible();
+    await returns.getByText('Jamie returning', { exact: true }).evaluate(el => el.scrollIntoView({ block: 'start' }));
+    await page.screenshot({ path: path.join(output, 'return-stats.png') });
+    await page.setViewportSize({ width: 320, height: 710 });
+    await expect(returns.getByLabel('Jamie returning, Backhand, Rallies won: 1 (50%)')).toBeVisible();
+    await page.setViewportSize({ width: 360, height: 800 });
+    await button('First serve').click();
+    await expect(returns.getByLabel('Returns, Jamie, Attempts: 2')).toBeVisible();
+    await expect(returns.getByLabel('Returns, Jamie, Rallies won: not recorded')).toBeVisible();
+    await button('Second serve').click();
+    await expect(returns.getByLabel('Jamie returning, Backhand, Attempts: 2 (100%)')).toBeVisible();
+    await button('All serves').click();
+    await button('Hide returns by stroke').click();
     await button('Open momentum chart').click();
     await expect(page.getByTestId('report-point-40')).toBeVisible();
     await page.getByTestId('chart-filter-notable').click();
@@ -251,7 +269,12 @@ function patternFixture() {
     assert.doesNotMatch(detailed, /Individual incidents|Ongoing behaviour/);
     assert.match(detailed, /Jamie · Looks tired \(points 11-13\)/);
     console.log('PASS Behaviour tables and timelines respect privacy, chart choices and report scope');
-    assert.doesNotMatch(detailed, /Match stats /);
+    assert.doesNotMatch(detailed, /Match stats |returning by stroke/);
+    for (const text of [summary, sets, combined]) {
+      assert.match(text, /Jamie returning by stroke/);
+      assert.match(text, /All · Backhand 2 \(50%\) 2 \(100%\) 0 0 0 0 0 1 \(50%\) 2 1 \(50%\)/);
+    }
+    for (const text of [sets, combined]) assert.match(text, /Jamie returning by stroke · Set 1/);
     assert.doesNotMatch(detailed, /Set \d+ stats|Match tie-break stats|shot breakdown|Points by rally length|Unforced errors by type/i);
     assert.match(detailed, /Point description · Set 1/);
     assert.match(detailed, /Aim <deep> & wide/);
@@ -325,6 +348,7 @@ function patternFixture() {
     console.log('PASS Optional personal observations apply per file and event PDFs never include written notes');
     assert.match(eventReport, /EVENT REPORT/);
     assert.match(eventReport, /Match results .*Jamie .*In progress 40/);
+    assert.match(eventReport, /Opponents returning by stroke/);
     assert.match(eventReport, /Event totals Metric Alex Opponents Points won 20 20 Aces 1 Not recorded Double faults 1 Not recorded Return winners Not recorded 1/);
     assert.match(eventReport, /Total 19 3 0 17 0 1/);
     assert.doesNotMatch(eventReport, /Worked on consistency|Aim <deep>/);

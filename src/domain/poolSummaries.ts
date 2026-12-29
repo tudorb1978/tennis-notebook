@@ -1,4 +1,5 @@
 import { countPointNotes, type NoteCounts } from './pointNotes.ts';
+import { addReturnGroup, serveNumbers } from './returns.ts';
 import { rallyBands } from './pointDetails.ts';
 import { strokes, summarisePoints } from './points.ts';
 
@@ -22,8 +23,9 @@ export function poolSummaries(matches: readonly Summary[]): Summary {
     for (const side of [0, 1] as const) {
       const total = stats.players[side];
       const part = match.stats.players[side];
-      const { byStroke, pressurePoints, ...counters } = part;
+      const { byStroke, pressurePoints, returns, ...counters } = part;
       add<keyof typeof counters>(total, counters);
+      for (const serve of serveNumbers) addReturnGroup(total.returns[serve], returns[serve]);
       for (const stroke of strokes) add(total.byStroke[stroke], byStroke[stroke]);
       for (const kind of ['break', 'set', 'match'] as const) {
         add(total.pressurePoints[kind].chances, pressurePoints[kind].chances);

@@ -1,6 +1,8 @@
 import type { MatchProjection } from '../domain/history.ts';
 import { other, type Side } from '../domain/scoring.ts';
 import type { PlayerStats } from '../domain/points.ts';
+import { returnBreakdown } from '../domain/returns.ts';
+import { observedRate } from './metrics.ts';
 import { coachingBattles, enough, signed } from './coachingBattles.ts';
 import { reportSample } from './insightEvidence.ts';
 import { strokeNames } from './report.ts';
@@ -15,6 +17,37 @@ type Difference = Row & {
   weight: number;
   sentence: string;
 };
+
+// Compare the two sides of one receiver. A stroke tells us how the ball
+// was played, but cannot tell us where the server aimed.
+export function returnInsight(player: PlayerStats, name: string) {
+  const { forehand: fh, backhand: bh, total, skipped } = returnBreakdown(player.returns, 'all');
+  if (!enough(fh.attempts + bh.attempts, total.attempts + skipped)
+    || Math.min(fh.attempts, bh.attempts) < reportSample) return null;
+
+  const rate = (n: number, d: number) => observedRate(n, d)!.percent;
+  const fhIn = rate(fh.returned, fh.attempts), bhIn = rate(bh.returned, bh.attempts);
+  const fhWon = rate(fh.won, fh.attempts), bhWon = rate(bh.won, bh.attempts);
+  const sentences: string[] = [];
+  if (Math.abs(fhIn - bhIn) >= 12) {
+    sentences.push(`${name} made ${fhIn}% of forehand returns (${fh.returned}/${fh.attempts}) and ${bhIn}% of backhand returns (${bh.returned}/${bh.attempts}).`);
+    const side = fhIn < bhIn ? 'forehand' : 'backhand';
+    const errors = side === 'forehand' ? fh.unforced : bh.unforced;
+    if (total.unforced >= 4 && errors / total.unforced >= 0.75) {
+      sentences.push(`${errors === total.unforced ? 'All ' + errors : errors + ' of ' + total.unforced} unforced return errors came on the ${side}.`);
+    }
+  } else {
+    const side = fh.attempts > bh.attempts ? 'forehand' : 'backhand';
+    const count = Math.max(fh.attempts, bh.attempts);
+    if (count / total.attempts >= 0.65) {
+      sentences.push(`${name} used the ${side} on ${count} of ${total.attempts} return attempts (${rate(count, total.attempts)}%).`);
+    }
+  }
+  if (Math.abs(fhWon - bhWon) >= 12 && sentences.length < 2) {
+    sentences.push(`${name} won ${fhWon}% of points when returning with a forehand (${fh.won}/${fh.attempts}) and ${bhWon}% with a backhand (${bh.won}/${bh.attempts}).`);
+  }
+  return sentences.join(' ') || null;
+}
 
 // Compare two players within one completed match. The point groups overlap,
 // so rank the contrasts for readability and never add them to explain a score.
@@ -98,7 +131,8 @@ export function matchComparison({ score, points, stats, hasScoreCorrections }: M
 
   findings.sort((a, b) => b.weight - a.weight);
   const first = findings[0];
-  if (!first && !battles.length) return null;
+  const returnInsights = players.map((p, side) => returnInsight(p, names[side]!)).filter((s): s is string => !!s);
+  if (!first && !battles.length && !returnInsights.length) return null;
   const second = first && (findings.find(f => f.leader !== first.leader)
     ?? findings.find(f => f.family !== first.family));
   const last = score.completedStages.at(-1);
@@ -117,6 +151,6 @@ export function matchComparison({ score, points, stats, hasScoreCorrections }: M
     findings.some(f => f.family === 'pressure') && 'A break, set or match point counts once even when several apply.',
     'These comparisons can include the same point more than once across rows.',
   ].filter(Boolean).join(' ');
-  return { names, summary, battles, overview, balanceNote, rows, explanation };
+  return { names, summary, returnInsights, battles, overview, balanceNote, rows, explanation };
 }
 export type MatchComparison = NonNullable<ReturnType<typeof matchComparison>>;

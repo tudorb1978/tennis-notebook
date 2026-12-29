@@ -1,10 +1,13 @@
+import { useState } from 'react';
 import type { PointDetailStats } from '../domain/pointDetails.ts';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { pointDetailTables, coverageLabel, countRows, formattedRates, servePointTable, strokeMetrics, strokeRows } from '../reports/metrics.ts';
 import type { PlayerStats, summarisePoints } from '../domain/points.ts';
 import { pressurePointExplanation, pressurePointRows } from '../reports/report.ts';
 import { SectionTitle } from './ScreenTitle.tsx';
-import { Card, T, useContentWidth, useTheme } from './kit.tsx';
+import type { ReturnFilter } from '../domain/returns.ts';
+import { returnCoverage, returnExplanation, returnFilters, returnReport, returnRows, strokeColumns, strokeExplanation } from '../reports/returns.ts';
+import { Button, Card, Choices, T, useContentWidth, useTheme } from './kit.tsx';
 
 const sides = [0, 1] as const;
 type PlayerNames = readonly [string, string];
@@ -18,10 +21,10 @@ function useStackedStats() {
   return fontScale > 1.15 && width / fontScale < 290;
 }
 
-function PlayerHeading({ side, name }: { side: (typeof sides)[number]; name: string }) {
+function PlayerHeading({ side, name, compact }: { side: (typeof sides)[number]; name: string; compact?: boolean }) {
   const { ink, header } = useTheme().reportPlayers[side];
-  return <View style={[styles.column, styles.player, { backgroundColor: header }]}>
-    <Text accessibilityLabel={name} numberOfLines={2} style={[styles.playerName, { color: ink }]}>{name}</Text>
+  return <View style={[styles.column, styles.player, { backgroundColor: header }, compact && { paddingHorizontal: 1 }]}>
+    <Text accessibilityLabel={name} numberOfLines={2} style={[styles.playerName, { color: ink }, compact && { fontSize: 12 }]}>{name}</Text>
   </View>;
 }
 
@@ -30,26 +33,85 @@ export function SideBySideTable({ names, rows, label, player }: {
   // Both columns describe the same player in a breakdown of their observations.
   player?: 0 | 1;
 }) {
+  return <MetricTable columns={sides.map(side => ({ name: names[side], side: player ?? side }))}
+    rows={rows} label={label} prefix={player === undefined ? '' : label} />;
+}
+
+function MetricTable({ columns, rows, label, prefix }: {
+  columns: { name: string; side: 0 | 1 }[]; rows: readonly MetricRow[]; label: string; prefix: string;
+}) {
   const c = useTheme();
+  const compact = columns.length > 2;
+  const width = useContentWidth();
+  const { fontScale } = useWindowDimensions();
+  if (compact && width / fontScale < 315) {
+    return <View style={[styles.frame, { borderColor: c.line }]}>
+      {rows.map(({ label: metric, values }, i) => <View key={metric} style={{ padding: 10, gap: 4, backgroundColor: i % 2 ? c.bg : c.card }}>
+        <T small bold>{metric}</T>
+        {columns.map(({ name, side }, j) => <Text key={name} style={{ color: c.reportPlayers[side].ink }}
+          accessibilityLabel={`${prefix}, ${name}, ${metric}: ${values[j] === '—' ? 'not recorded' : values[j]}`}>
+          {name} · {values[j]}
+        </Text>)}
+      </View>)}
+    </View>;
+  }
   const metricStyle = [styles.metric, rows.some(row => row.icon) && { flex: 2 }];
   return <View style={[styles.frame, { borderColor: c.line }]}>
     <View style={[styles.row, { backgroundColor: c.court }]}>
       <T small bold style={[metricStyle, { color: c.courtInk }]}>{label}</T>
-      {sides.map(side => <PlayerHeading key={side} side={player ?? side} name={names[side]} />)}
+      {columns.map(({ name, side }, i) => <PlayerHeading key={i} side={side} name={name} compact={compact} />)}
     </View>
     {rows.map(({ label: metric, values, leader, icon }, index) => <View key={metric} style={[styles.row, styles.separator, { borderColor: c.line, backgroundColor: index % 2 ? c.bg : c.card }]}>
       {icon ? <View style={[metricStyle, { flexDirection: 'row', gap: 6, alignItems: 'center' }]}>
         {icon}<T small style={{ flex: 1 }}>{metric}</T>
       </View> : <T small style={metricStyle}>{metric}</T>}
-      {sides.map(side => {
+      {columns.map(({ name, side: player }, side) => {
         const value = values[side];
-        const { tint, ink, header } = c.reportPlayers[player ?? side];
-        return <View key={side} style={[styles.column, styles.value, { backgroundColor: leader === side ? header : tint }]}>
-          <Text accessibilityLabel={`${player === undefined ? '' : label + ', '}${names[side]}, ${metric}: ${value === '—' ? 'not recorded' : value}${leader === side ? ', leads' : ''}`}
-            style={[styles.number, { color: ink }, leader === side && { fontWeight: '800' }]}>{value}</Text>
+        const { tint, ink, header } = c.reportPlayers[player];
+        return <View key={side} style={[styles.column, styles.value, compact && { paddingHorizontal: 1 }, { backgroundColor: leader === side ? header : tint }]}>
+          <Text accessibilityLabel={`${prefix ? prefix + ', ' : ''}${name}, ${metric}: ${value === '—' ? 'not recorded' : value}${leader === side ? ', leads' : ''}`}
+            style={[styles.number, { color: ink }, compact && { fontSize: 12 }, leader === side && { fontWeight: '800' }]}>{value}</Text>
         </View>;
       })}
     </View>)}
+  </View>;
+}
+
+function ReturnStats({ names, players }: { names: PlayerNames; players: readonly [PlayerStats, PlayerStats] }) {
+  const [filter, setFilter] = useState<ReturnFilter>('all');
+  const [expanded, setExpanded] = useState(false);
+  const c = useTheme();
+  if (!players.some(p => p.returnsObserved)) return null;
+  const reports = players.map(returnReport);
+  const groups = reports.map(report => report[filter]);
+  const coverage = returnCoverage(reports, names, filter);
+  const recorded = groups.some(g => g.total.attempts);
+  return <View style={styles.section} testID="return-stats">
+    <T bold>Returns</T>
+    <Choices compact columns={3} options={returnFilters} value={filter} onChange={setFilter} />
+    {recorded ? <>
+      <MetricTable columns={sides.map(side => ({ name: names[side], side }))} label="Receiver" prefix="Returns"
+        rows={returnRows(groups.map(g => g.total))} />
+      <T small muted>{returnExplanation}</T>
+    </> : <T small muted>No returns recorded for this serve.</T>}
+    {!!coverage && <T small muted>{coverage}</T>}
+    {recorded && <Button compact icon="racket" toggle selected={expanded} onPress={() => setExpanded(!expanded)}>
+      {expanded ? 'Hide returns by stroke' : 'Show returns by stroke'}
+    </Button>}
+    {expanded && recorded && <>
+      <T small muted>{strokeExplanation}</T>
+      {sides.map(side => {
+        const group = groups[side]!;
+        if (!group.total.attempts) return null;
+        const strokes = strokeColumns(group);
+        return <View key={side} style={styles.section}>
+          <T bold small style={{ color: c.reportPlayers[side].ink }}>{names[side]} returning</T>
+          <MetricTable label="Stroke" prefix={names[side] + ' returning'}
+            columns={strokes.map(({ name }) => ({ name, side }))}
+            rows={returnRows(strokes.map(s => s.figures), group.total.attempts)} />
+        </View>;
+      })}
+    </>}
   </View>;
 }
 
@@ -180,6 +242,7 @@ export function MatchReportStats({ names, stats, title, pressureLink, showPressu
       <T small muted>{serves.detail}</T>
     </View>}
     <PointDetailTables name={names[0]} details={stats.details} section="serve" />
+    <ReturnStats names={names} players={players} />
     {coverage.endings > 0 && <View style={styles.section}>
       <T bold>Shot breakdown</T>
       <ShotTable names={names} players={players} />

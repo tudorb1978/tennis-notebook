@@ -159,6 +159,15 @@ Cloud backup, device synchronization, coach invitations, and richer longitudinal
 - The preferred balance between input during the rally and after the point.
 - Whether doubles is needed in the first usable version.
 
+## Returns
+
+Open **Returns** in a match, set, event or player summary. **All serves**, **First serve** and **Second serve** filter both receivers. Tap **Show returns by stroke** to compare forehands and backhands. If a return stroke is unknown, its attempt still counts towards the total. A player may run around a backhand, so the stroke alone cannot establish where the serve was aimed.
+
+- Attempts include recorded misses, outright return winners and returns that started a rally. Aces, double faults and skipped return results are excluded. A known first fault identifies a second serve. Attempts without a known serve number appear only under **All serves**.
+- **Returns in** includes return winners. **Points won** includes those winners and any rallies the receiver won. **Rallies won** uses only the rallies that started. For example, two winners, three misses and five rallies with three won give 5/10 points won and 3/5 rallies won.
+- In the stroke tables, the percentage beside attempts is the share of all recorded attempts for that receiver and serve selection. Each other percentage uses attempts for that stroke, except for the rally win rate.
+- Statistics PDFs include the serve splits automatically. **Include match insights** highlights larger differences between strokes when both strokes have at least eight attempts and stroke coverage reaches 70%. Point-by-point PDFs omit the tables.
+
 ## Event stats and player performance
 
 Open **Event stats** beside a tournament. If only one tracked player is visible, the report includes their whole tournament, even when you searched for a single opponent. If multiple tracked players are visible, choose whose results to review. On a phone you can switch between the event’s players without expanding the filters. Tap a result to open its match report. A paused match stays paused. Back returns to the expanded results with the same player and dates. Returning to the library keeps your search. **Report filters** changes the player, event or date range. **Match results** shows the opponents, rounds, scores and recorded points behind the totals. Matches that have started count, including unfinished matches. A match saved before play starts is excluded.
