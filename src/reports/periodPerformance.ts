@@ -1,5 +1,5 @@
 import type { MatchProjection } from '../domain/history.ts';
-import { ongoingKeys } from '../domain/observations.ts';
+import { ongoingKeys, type ObservationPeriod } from '../domain/observations.ts';
 import { indexSituations } from '../domain/situations.ts';
 import { behaviourScope } from './behaviour.ts';
 import { pointRates, recordPointRates } from './pointRates.ts';
@@ -17,7 +17,10 @@ function group() {
 
 export function periodPerformance(projection: MatchProjection, stage: number | null) {
   const { start, end, ranges } = behaviourScope(projection, stage);
-  const index = indexSituations(projection);
+  return periodRows(indexSituations(projection), ranges, start, end);
+}
+
+export function periodRows(index: Uint32Array, ranges: readonly ObservationPeriod[], start = 0, end = index.length) {
 
   function add(target: ReturnType<typeof group>, from: number, to: number, active = false) {
     if (from >= to) return;

@@ -1,3 +1,5 @@
+import { behaviourPatterns } from '../../src/reports/behaviourPatterns.ts';
+import { trendPeriods } from '../../src/reports/trends.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { matchDestination } from '../../src/application/navigation.ts';
@@ -95,4 +97,61 @@ test('Failed PDF export leaves the chooser open and retry respects the observati
   assert.deepEqual(exported, [0, 0, 0, 1]);
   assert.equal(report.noteSummary.length, 1);
   assert.equal(panels.at(-1), null);
+});
+
+test('Behaviour patterns pool eligible matches by point, isolate the player and never follow an incident into another match', () => {
+  function sample(id: string, results: string, tags: number[], length: number) {
+    const events: MatchEvent[] = [...results].map((letter, i) => ({
+      type: 'point', id: String(i), input: {
+        type: 'winner-only', winner: letter === 'W' ? 0 : 1,
+        observations: { ...emptyObservations(), incidents: [tags.includes(i + 1) ? ['frustration'] : [], ['abuse']] },
+      },
+    }));
+    if (length) {
+      events.splice(length, 0, { type: 'observation', id: 'end', active: false, key: 'frustration', side: 0 });
+      events.unshift({ type: 'observation', id: 'start', active: true, key: 'frustration', side: 0 });
+    }
+    return { ...match(id, events), format: presets['single-tiebreak'] };
+  }
+  const first = sample('a', 'LLLLLLL', [1, 7], 1);
+  const second = sample('b', 'LWLWLWLLLL', [1, 3, 5], 6);
+  const untagged = sample('c', 'LWLWLWLLLL', [], 0);
+  const partial = sample('d', 'LW', [1], 1);
+  const another: StartedMatchRecord = { ...first, id: 'e', players: [{ id: 'another', name: 'Other' }, first.players[1]] };
+  const reports = trendPeriods([first, second, untagged, partial, another], 'p', 'all')!;
+  const patterns = behaviourPatterns(reports.recent);
+  assert.equal(patterns.completed, 3);
+  assert.equal(patterns.observed, 2);
+  assert.equal(patterns.wins.size, 0);
+  assert.deepEqual([...patterns.losses.keys()], ['frustration']);
+  const incident = patterns.losses.get('frustration')!;
+  assert.deepEqual(incident.matches.map(m => [m.match.id, m.occurrences]), [['a', 2], ['b', 3]]);
+  assert.deepEqual(incident.recorded.next, { count: 3, total: 4 });
+  assert.deepEqual(incident.recorded.three, { count: 5, total: 12 });
+  assert.deepEqual(incident.other.next, { count: 0, total: 8 });
+  const periods = patterns.periods.get('frustration')!;
+  assert.deepEqual(periods.during.rates.won, { count: 3, total: 7 });
+  assert.deepEqual(periods.outside.rates.won, { count: 0, total: 10 });
+  assert.deepEqual(periods.during.rates.errors, { count: 0, total: 0 });
+  assert.deepEqual(behaviourPatterns(reports.recent), patterns);
+  assert.equal(behaviourPatterns(reports.previous).observed, 0);
+});
+
+test('Player behaviour reflects edits and deletions without keeping stale observations for the same match ID', () => {
+  const original = match('same', [
+    { type: 'observation', id: 'start', active: true, key: 'tired', side: 0 },
+    ...Array.from({ length: 16 }, (_, i): MatchEvent => ({
+      type: 'point', id: 'p' + i, input: { type: 'winner-only', winner: 0, observations: {
+        ...emptyObservations(), incidents: [i === 0 ? ['reset'] : [], []],
+      } },
+    })),
+  ]);
+  const edited: StartedMatchRecord = { ...original, events: [...original.events,
+    { id: 'edit', type: 'edit-point', targetId: 'p0', input: { type: 'winner-only', winner: 0 } },
+    { id: 'remove', type: 'edit-observation', targetId: 'start', range: null },
+  ] };
+  const read = (record: StartedMatchRecord) => behaviourPatterns(trendPeriods([record], 'p', 'all')!.recent);
+  assert.equal(read(original).wins.get('reset')!.matches.length, 1);
+  assert.equal(read(edited).observed, 0);
+  assert.equal(read(original).periods.get('tired')!.during.rates.won.count, 16);
 });

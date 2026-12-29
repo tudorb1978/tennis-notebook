@@ -71,24 +71,28 @@ function Sequence({ occurrence: { index, following }, projection, names, stages 
   </View>;
 }
 
+export function IncidentBreakdown({ row }: { row: Record<'recorded' | 'other', Pick<IncidentRow['recorded'], 'next' | 'three'>> }) {
+  const c = useTheme();
+  return <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
+    <Columns title="Points won" labels={columns} />
+    {(['recorded', 'other'] as const).map(key => <View key={key} testID={'comparison-' + key}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 4, padding: 10, backgroundColor: key === 'recorded' ? c.reportPlayers[0].tint : c.card }}>
+      <T small bold style={{ flex: 2 }}>{key === 'recorded' ? 'With this tag' : 'Without this tag'}</T>
+      <Rate sample={row[key].next} />
+      <Rate sample={row[key].three} />
+    </View>)}
+  </Card>;
+}
+
 function Comparison({ row, ...context }: Context & { row: IncidentRow }) {
   const [group, choose] = useState<'recorded' | 'other'>('recorded');
-  const c = useTheme();
   const { title, tone } = incidents[row.key];
   return <>
     <Row style={{ flexWrap: 'nowrap' }}>
       <Icon name={incidentIcons[row.key]} size={21} color={observationColours[tone].ink} />
       <T bold style={{ flex: 1, fontSize: 19 }}>{title}</T>
     </Row>
-    <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
-      <Columns title="Points won" labels={columns} />
-      {(['recorded', 'other'] as const).map(key => <View key={key} testID={'comparison-' + key}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 4, padding: 10, backgroundColor: key === 'recorded' ? c.reportPlayers[0].tint : c.card }}>
-        <T small bold style={{ flex: 2 }}>{key === 'recorded' ? 'With this tag' : 'Without this tag'}</T>
-        <Rate sample={row[key].next} />
-        <Rate sample={row[key].three} />
-      </View>)}
-    </Card>
+    <IncidentBreakdown row={row} />
     <T small muted>“Without this tag” includes points with other observations and points with none recorded.</T>
     <T bold>Review the points</T>
     <Row style={{ flexWrap: 'nowrap', alignItems: 'stretch' }}>
@@ -104,11 +108,13 @@ function Comparison({ row, ...context }: Context & { row: IncidentRow }) {
   </>;
 }
 
-export function IncidentResponse({ initialStage, onClose, ...context }: Props) {
+export function IncidentResponse({ initialStage, initial, onClose, ...context }: Props & {
+  initial: { kind: 'losses' | 'wins'; key: Incident } | null;
+}) {
   const { width, fontScale } = useWindowDimensions();
   const [stage, select] = useState(initialStage);
-  const [choice, choose] = useState<'losses' | 'wins'>('losses');
-  const [key, open] = useState<Incident | null>(null);
+  const [choice, choose] = useState<'losses' | 'wins'>(initial?.kind ?? 'losses');
+  const [key, open] = useState<Incident | null>(initial?.key ?? null);
   const { projection, stages, names } = context;
   const data = useMemo(() => incidentResponse(projection, stage), [projection, stage]);
   const fallback = choice === 'wins' ? 'losses' : 'wins';

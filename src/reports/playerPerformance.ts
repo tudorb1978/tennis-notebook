@@ -1,3 +1,4 @@
+import type { BehaviourSelection } from './behaviourPatterns.ts';
 import type { InsightSelection } from './playerInsights.ts';
 import type { SituationSelection } from './situations.ts';
 import type { TrendSelection } from './trends.ts';
@@ -19,6 +20,7 @@ export interface PerformanceFilters {
   trend?: TrendSelection;
   insights?: InsightSelection;
   situation?: SituationSelection;
+  behaviour?: BehaviourSelection;
 }
 
 interface EventResult {

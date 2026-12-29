@@ -1,5 +1,5 @@
 import type { Side } from './scoring.ts';
-import type { PointObservations } from './points.ts';
+import type { PointObservations, RecordedPoint } from './points.ts';
 
 type Tone = 'positive' | 'negative' | 'neutral' | 'severe';
 function observation<T extends Tone>(title: string, short: string, definition: string, tone: T) {
@@ -79,6 +79,17 @@ export interface ObservationPeriod {
   // after point 7 includes only points 6 and 7, i.e. points.slice(5, 7).
   start: number;
   end: number | null;
+}
+
+// A sparse index for player reports. Keep only tag positions and ranges from
+// the effective history, never the text of notes or a copy of the point log.
+export function indexBehaviour(points: readonly RecordedPoint[], periods: readonly ObservationPeriod[]) {
+  const tags = new Map<number, readonly Incident[]>();
+  points.forEach((point, i) => {
+    const own = point.observations?.incidents?.[0];
+    if (own?.length) tags.set(i, own);
+  });
+  return { tags, periods: periods.filter(p => p.side === 0 && (p.end ?? points.length) > p.start) };
 }
 
 export function validateObservation(event: ObservationChange) {

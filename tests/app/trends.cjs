@@ -18,6 +18,14 @@ function fixture() {
         observations: { ...emptyDraft().observations, firstServe: 'fault', secondServe: 'in' } },
     })),
   }));
+  // Both time windows include tagged wins. Keep untagged matches in the library
+  // so they count towards coverage without inflating either comparison.
+  for (const i of [0, 2, 10]) {
+    const { events } = matches[i];
+    events[0].input.observations.incidents = [['reset'], ['outburst']];
+    events.splice(3, 0, { type: 'observation', key: 'tired', side: 0, active: false, id: 'stop' });
+    events.unshift({ type: 'observation', key: 'tired', side: 0, active: true, id: 'start' });
+  }
   players.push({ id: 'tara', name: 'Tara', createdAt });
   for (let i = 0; i < 10; i++) {
     matches.push({
@@ -52,6 +60,39 @@ function fixture() {
     await (await pick).setFiles({ name: 'trends.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(fixture())) });
     await button('Import new records').click();
     await button('Player performance').click();
+    await button('Behaviour').click();
+    const id = key => page.getByTestId(key);
+    await expect(id('patterns-recent')).toContainText('2 of 10');
+    await expect(id('pattern-incident-outburst')).toHaveCount(0);
+    await expect(id('pattern-incident-reset')).toContainText('2/2');
+    await id('pattern-incident-reset').click();
+    await expect(id('comparison-recorded')).toContainText('6/6');
+    await id('pattern-detail-previous').click();
+    await expect(id('comparison-recorded')).toContainText('3/3');
+    await id('pattern-match-test-0').click();
+    await expect(id('incident-response')).toContainText('Positive reset');
+    await button('Close incident analysis').click();
+    await id('back-to-matches').click();
+    await expect(id('pattern-detail-previous')).toHaveAttribute('aria-pressed', 'true');
+    await button('Close behaviour patterns').click();
+    await id('patterns-recent').click();
+    await id('pattern-period-tired').click();
+    await expect(id('period-metric-won')).toContainText('6/6');
+    await id('pattern-match-test-10').click();
+    await expect(id('period-performance')).toContainText('Looks tired');
+    await expect(id('period-metric-won')).toContainText('3/3');
+    await button('Close period analysis').click();
+    await id('back-to-matches').click();
+    await button('Close behaviour patterns').click();
+    await button('Behaviour filters').click();
+    await button('Sam').click();
+    await expect(page.getByText(/Complete a match to see/)).toBeVisible();
+    await button('Alex').click();
+    await button('All matches').click();
+    await button('Done').click();
+    await expect(id('patterns-recent')).toContainText('3 of 12');
+    await expect(id('patterns-previous')).toHaveCount(0);
+    console.log('PASS Player behaviour coverage, results, prior periods, player changes and drill-down to the matching observation');
     await button('Trends').click();
     await expect(page.getByTestId('trend-recent')).toContainText('35 of 70');
     await button('Choose statistic').click();

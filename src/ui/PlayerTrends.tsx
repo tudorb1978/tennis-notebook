@@ -9,7 +9,7 @@ import { Icon } from './Icon.tsx';
 import { TrendChart } from './TrendChart.tsx';
 
 const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-function dates({ from, to }: TrendSeries) {
+export function dates({ from, to }: Pick<TrendSeries, 'from' | 'to'>) {
   if (!from || !to) return 'No matches';
   const day = (date: string) => `${Number(date.slice(8))} ${months[Number(date.slice(5, 7)) - 1]}`;
   const acrossYears = from.slice(0, 4) !== to.slice(0, 4);

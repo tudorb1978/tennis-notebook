@@ -1,3 +1,4 @@
+import type { BehaviourFocus } from '../reports/behaviourPatterns.ts';
 import { useMemo, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import type { MatchProjection } from '../domain/history.ts';
@@ -20,12 +21,15 @@ function Marker({ name, tone }: { name: IconName; tone: keyof typeof observation
   </View>;
 }
 
-export function BehaviourReport({ projection, names, stages }: {
+export function BehaviourReport({ projection, names, stages, initial }: {
+  initial: BehaviourFocus | null;
   projection: MatchProjection; names: readonly [string, string]; stages: readonly PointByPointStage[];
 }) {
   const [stage, select] = useState<number | null>(null);
-  const [view, show] = useState<'timeline' | 'incidents' | 'periods' | null>(null);
-  const analysis = { projection, stages, names, initialStage: stage, onClose: () => show(null) };
+  const [focus, setFocus] = useState(initial);
+  const [view, show] = useState<'timeline' | 'incidents' | 'periods' | null>(
+    initial ? initial.kind === 'periods' ? 'periods' : 'incidents' : null);
+  const analysis = { projection, stages, names, initialStage: stage, onClose: () => { setFocus(null); show(null); } };
   const [expanded, expand] = useState(false);
   const summary = useMemo(() => behaviourSummary(projection, stage), [projection, stage]);
   const c = useTheme();
@@ -50,8 +54,8 @@ export function BehaviourReport({ projection, names, stages }: {
       {hasOwnPeriods && <Button compact icon="clock" testID="open-period-performance"
         onPress={() => show('periods')}>During a period · {names[0]}</Button>}
     </Card>
-    {view === 'incidents' && <IncidentResponse {...analysis} />}
-    {view === 'periods' && <PeriodPerformance {...analysis} />}
+    {view === 'incidents' && <IncidentResponse {...analysis} initial={focus?.kind === 'periods' ? null : focus} />}
+    {view === 'periods' && <PeriodPerformance {...analysis} initial={focus?.kind === 'periods' ? focus.key : null} />}
     {view === 'timeline' && <BehaviourTimeline {...analysis}
       initialSide={hasOwnIncidents || hasOwnPeriods || (!incidentCount && !summary.ranges.length) ? 0 : 1} />}
     {!incidentRows.length && !summary.ranges.length && <Card>

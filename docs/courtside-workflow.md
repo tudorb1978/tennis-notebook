@@ -181,6 +181,16 @@ Each percentage uses combined counts across the period. Winning 2 of 3 break poi
 
 Trends stays on screen. Choose **Summary** for a printable player report.
 
+### Behaviour across matches
+
+Open **Player performance → Behaviour**. Choose a player and the last 5 or 10 completed matches, a number of weeks, or all matches. Weekly ranges end on the player’s latest completed match. Tap **Previous** to compare the preceding group when available. The coverage card counts matches with at least one incident or ongoing period recorded for your player.
+
+**After an incident** separates points lost and won. For example, the frustration row after lost points compares the next point after a tagged loss with the next point after other losses in those same matches. The detail shows the next three points too. Sequences stop at score adjustments and match boundaries. An incident on the final point still counts as an observation.
+
+**During a period** compares points played while a particular observation was active with other points in those matches. Tap a row for service, return and shot statistics. A point can belong to more than one behaviour.
+
+Each row pools counts from matches containing that observation. A tag you didn’t record gives no evidence of how the player felt. Check the sample sizes and note-taking coverage before comparing periods. Tap a contributing match to review the individual points. Close the match analysis and tap **Performance** to return to the same comparison. This view is on screen only.
+
 ### Match and event insights
 
 Open **Match report → Overview** or **Event stats**. Tap **Show all** to expand the highlights. A finding needs at least eight relevant observations per rate and at least 70% coverage. When there is too little evidence, the section stays hidden.

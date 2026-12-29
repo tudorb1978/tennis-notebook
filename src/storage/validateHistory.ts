@@ -1,4 +1,4 @@
-import { validateObservation, validatePeriodEdit } from '../domain/observations.ts';
+import { indexBehaviour, validateObservation, validatePeriodEdit } from '../domain/observations.ts';
 import { indexSituations } from '../domain/situations.ts';
 import { ReplayError, replayMatch, validateServerChange } from '../domain/history.ts';
 import type { StartedMatchRecord } from './model.ts';
@@ -87,6 +87,7 @@ interface Summary {
   stats: MatchProjection['stats'];
   noteCounts: NoteCounts;
   situations: Uint32Array;
+  behaviour: ReturnType<typeof indexBehaviour>;
   hasScoreCorrections: boolean;
   serverChanges: number;
 }
@@ -104,6 +105,7 @@ export function validateHistory(match: StartedMatchRecord) {
   summaries.set(match.events, {
     format: match.format, score: result.score, pointCount: result.points.length,
     situations: indexSituations(result),
+    behaviour: indexBehaviour(result.points, result.periods),
     stats: result.stats, noteCounts: countPointNotes(result.points),
     hasScoreCorrections: result.hasScoreCorrections,
     serverChanges: result.adjustments.filter(change => change.type === 'server-change').length,

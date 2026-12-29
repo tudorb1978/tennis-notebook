@@ -32,7 +32,9 @@ function PeriodList({ rows, open }: { rows: PeriodRow[]; open: (key: Ongoing) =>
   </Card>;
 }
 
-function Breakdown({ row: { during, outside } }: { row: PeriodRow }) {
+export function PeriodBreakdown({ row: { during, outside } }: {
+  row: Record<'during' | 'outside', Pick<PeriodRow['during'], 'rates'>>;
+}) {
   const c = useTheme();
   return <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
     <Columns title="Performance" labels={columns} />
@@ -168,10 +170,10 @@ function Review({ row, ...context }: Context & { row: PeriodRow }) {
   </>;
 }
 
-export function PeriodPerformance({ initialStage, onClose, ...context }: AnalysisProps) {
+export function PeriodPerformance({ initialStage, initial, onClose, ...context }: AnalysisProps & { initial: Ongoing | null }) {
   const { width, fontScale } = useWindowDimensions();
   const [stage, select] = useState(initialStage);
-  const [key, open] = useState<Ongoing | null>(null);
+  const [key, open] = useState<Ongoing | null>(initial);
   const { projection, stages, names } = context;
   const rows = useMemo(() => periodPerformance(projection, stage), [projection, stage]);
   const detail = rows.find(row => row.key === key);
@@ -183,7 +185,7 @@ export function PeriodPerformance({ initialStage, onClose, ...context }: Analysi
         <T small muted>{stage === null ? 'Match' : stages[stage]!.title}</T>
       </Row>
       <T bold style={{ fontSize: 19 }}>{ongoing[detail.key].title}</T>
-      <Breakdown row={detail} />
+      <PeriodBreakdown row={detail} />
       {!detail.outside.rates.won.total && <T small muted>This observation covers every point in this selection.</T>}
       <Review row={detail} {...context} />
       <T small bold>How to read the figures</T>

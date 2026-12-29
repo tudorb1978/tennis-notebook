@@ -1,3 +1,4 @@
+import type { BehaviourFocus } from '../reports/behaviourPatterns.ts';
 import { BehaviourReport } from './BehaviourReport.tsx';
 import { matchComparison } from '../reports/matchComparison.ts';
 import { ReportInsights } from './ReportInsights.tsx';
@@ -26,8 +27,9 @@ const sections = [
 ] as const;
 type Section = typeof sections[number]['value'];
 
-export function MatchReport({ record, projection, scoreboard, initialSituation, busy, onExportPDF, onExportCSV, onEditNotes, renderPointActions, scrollToTop }: {
+export function MatchReport({ record, projection, scoreboard, initialBehaviour, initialSituation, busy, onExportPDF, onExportCSV, onEditNotes, renderPointActions, scrollToTop }: {
   record: MatchRecord;
+  initialBehaviour: BehaviourFocus | null;
   initialSituation: SituationSelection | undefined;
   projection: MatchProjection;
   scoreboard: React.ReactNode;
@@ -42,7 +44,8 @@ export function MatchReport({ record, projection, scoreboard, initialSituation, 
   const width = useContentWidth();
   const { fontScale } = useWindowDimensions();
   const columns = width >= 900 && fontScale <= 1.3;
-  const [section, setSection] = useState<Section>(initialSituation ? 'situations' : 'overview');
+  const [focus, setFocus] = useState(initialBehaviour);
+  const [section, setSection] = useState<Section>(initialBehaviour ? 'behaviour' : initialSituation ? 'situations' : 'overview');
   const [filter, setFilter] = useState<PointFilter>('all');
   const [situation, setSituation] = useState(initialSituation);
   const [selected, selectStage] = useState(0);
@@ -74,6 +77,7 @@ export function MatchReport({ record, projection, scoreboard, initialSituation, 
       setFilter(shortcut);
       selectStage(Math.max(0, stages.findIndex(stage => stage.filtered[shortcut].length > 0)));
     }
+    setFocus(null);
     setSection(next);
     scrollToTop();
   };
@@ -99,7 +103,7 @@ export function MatchReport({ record, projection, scoreboard, initialSituation, 
       onSet={index => { selectStage(index); switchSection('sets'); }}
       onSituation={choice => { setSituation(choice); switchSection('situations'); }} />}
     {section === 'overview' && <MomentumChart names={names} stages={stages} />}
-    {section === 'behaviour' ? <BehaviourReport projection={projection} names={names} stages={stages} /> :
+    {section === 'behaviour' ? <BehaviourReport initial={focus} projection={projection} names={names} stages={stages} /> :
     section === 'situations' ? <MatchSituations stages={stages} projection={projection} names={names} initial={situation} /> :
     section !== 'overview' ? <MatchReportPoints stages={stages} names={names} view={section}
       selected={selected} selectStage={selectStage} filter={filter} setFilter={setFilter}
