@@ -1,10 +1,12 @@
+import { BehaviourInsights } from './BehaviourInsights.tsx';
+import { playerBehaviourAnalysis } from '../reports/behaviourAnalysis.ts';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { incidents, ongoing } from '../domain/observations.ts';
-import { behaviourPatterns, initialBehaviour, type BehaviourFocus, type BehaviourPattern,
+import { initialBehaviour, type BehaviourFocus, type BehaviourPattern,
   type BehaviourPatterns, type BehaviourSelection } from '../reports/behaviourPatterns.ts';
-import { trendPeriods, windows } from '../reports/trends.ts';
-import type { MatchRecord, PlayerProfile } from '../storage/model.ts';
+import { windows } from '../reports/trends.ts';
+import type { PlayerProfile } from '../storage/model.ts';
 import { AnalysisRow, AnalysisSheet, Columns, describe, Rate } from './BehaviourAnalysis.tsx';
 import { Icon } from './Icon.tsx';
 import { IncidentBreakdown } from './IncidentResponse.tsx';
@@ -17,7 +19,7 @@ const ranges = [...windows, { value: 'all', label: 'All matches' }] as const;
 const pageSize = 6;
 type Data = Record<'recent' | 'previous', BehaviourPatterns>;
 type Props = {
-  players: readonly PlayerProfile[]; matches: readonly MatchRecord[]; playerId: string; busy: boolean;
+  players: readonly PlayerProfile[]; data: Data | null; playerId: string; busy: boolean;
   selection: BehaviourSelection; onChange: (selection: BehaviourSelection) => void;
   onPlayer: (id: string) => void; onOpen: (id: string) => void;
 };
@@ -148,13 +150,10 @@ function MatchList({ row, selection, onChange, busy, onOpen }: Controls & Pick<P
   </>;
 }
 
-export function PlayerBehaviour({ players, matches, playerId, selection, onChange, onPlayer, busy, onOpen }: Props) {
+export function PlayerBehaviour({ players, data, playerId, selection, onChange, onPlayer, busy, onOpen }: Props) {
   const [filters, show] = useState(false);
   const { window, focus, period } = selection;
-  const data = useMemo(() => {
-    const periods = trendPeriods(matches, playerId, window);
-    return periods && { recent: behaviourPatterns(periods.recent), previous: behaviourPatterns(periods.previous) };
-  }, [matches, playerId, window]);
+  const analysis = useMemo(() => data && playerBehaviourAnalysis(data[period]), [data, period]);
   const name = players.find(p => p.id === playerId)?.name ?? 'Player';
   const detail = data && focus && findRow(data[period], focus);
   const controls = { selection, onChange };
@@ -169,8 +168,10 @@ export function PlayerBehaviour({ players, matches, playerId, selection, onChang
       <T small muted>Weekly ranges end on the latest completed match.</T>
       <Button primary onPress={() => show(false)}>Done</Button>
     </Card>}
-    {!data ? <Notice>Complete a match to see this player’s behaviour patterns.</Notice> : <>
+    {!data || !analysis ? <Notice>Complete a match to see this player’s behaviour patterns.</Notice> : <>
       <Periods data={data} selection={{ ...selection, focus: null }} onChange={onChange} />
+      <BehaviourInsights scope="player" key={playerId + window + period} insights={analysis.insights}
+        onOpen={focus => onChange({ ...selection, focus, page: 0 })} />
       <Overview data={data[period]} {...controls} />
       {focus && <AnalysisSheet id="pattern-detail" title="Behaviour patterns" closeLabel="Close behaviour patterns"
         onClose={() => onChange({ ...selection, focus: null, page: 0 })} back={null} backLabel="">

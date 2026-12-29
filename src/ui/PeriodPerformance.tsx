@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, View, useWindowDimensions } from 'react-native';
 import { ongoing, type Ongoing } from '../domain/observations.ts';
 import { buildMomentumChart, pointAtOffset, type MomentumPoint } from '../reports/momentumChart.ts';
-import { periodPerformance, type PerformanceRange, type PeriodRow } from '../reports/periodPerformance.ts';
+import { periodMetrics, periodPerformance, type PerformanceRange, type PeriodRow } from '../reports/periodPerformance.ts';
 import { AnalysisPoint, type AnalysisProps, AnalysisRow, AnalysisSheet, Columns, describe, Rate } from './BehaviourAnalysis.tsx';
 import { BehaviourScope } from './BehaviourTimeline.tsx';
 import { Icon } from './Icon.tsx';
@@ -11,11 +11,6 @@ import { ReportAdjustment } from './MatchReportPoints.tsx';
 import { observationColours } from './PlayerObservations.tsx';
 
 const columns = ['During', 'Outside'] as const;
-const metrics = [
-  ['won', 'Points won'], ['serving', 'Service points won'], ['returning', 'Return points won'],
-  ['firstIn', 'First serves in'], ['doubleFaults', 'Double faults'],
-  ['winners', 'Winners'], ['errors', 'Unforced errors'],
-] as const;
 type Context = Pick<AnalysisProps, 'projection' | 'names' | 'stages'>;
 
 function PeriodList({ rows, open }: { rows: PeriodRow[]; open: (key: Ongoing) => void }) {
@@ -38,7 +33,7 @@ export function PeriodBreakdown({ row: { during, outside } }: {
   const c = useTheme();
   return <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
     <Columns title="Performance" labels={columns} />
-    {metrics.map(([key, label]) => {
+    {periodMetrics.map(([key, label]) => {
       const first = during.rates[key];
       const second = outside.rates[key];
       if (!first.total && !second.total) return null;

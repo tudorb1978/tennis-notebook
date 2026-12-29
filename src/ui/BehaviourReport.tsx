@@ -1,3 +1,5 @@
+import { BehaviourInsights } from './BehaviourInsights.tsx';
+import { matchBehaviourAnalysis } from '../reports/behaviourAnalysis.ts';
 import type { BehaviourFocus } from '../reports/behaviourPatterns.ts';
 import { useMemo, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
@@ -32,6 +34,7 @@ export function BehaviourReport({ projection, names, stages, initial }: {
   const analysis = { projection, stages, names, initialStage: stage, onClose: () => { setFocus(null); show(null); } };
   const [expanded, expand] = useState(false);
   const summary = useMemo(() => behaviourSummary(projection, stage), [projection, stage]);
+  const findings = useMemo(() => matchBehaviourAnalysis(projection, stage).insights, [projection, stage]);
   const c = useTheme();
   const width = useContentWidth() / useWindowDimensions().fontScale;
   const split = width >= 800;
@@ -54,6 +57,10 @@ export function BehaviourReport({ projection, names, stages, initial }: {
       {hasOwnPeriods && <Button compact icon="clock" testID="open-period-performance"
         onPress={() => show('periods')}>During a period · {names[0]}</Button>}
     </Card>
+    <BehaviourInsights scope="match" key={stage ?? 'match'} insights={findings} onOpen={item => {
+      setFocus(item);
+      show(item.kind === 'periods' ? 'periods' : 'incidents');
+    }} />
     {view === 'incidents' && <IncidentResponse {...analysis} initial={focus?.kind === 'periods' ? null : focus} />}
     {view === 'periods' && <PeriodPerformance {...analysis} initial={focus?.kind === 'periods' ? focus.key : null} />}
     {view === 'timeline' && <BehaviourTimeline {...analysis}

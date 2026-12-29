@@ -8,6 +8,7 @@ import fontkit from '@pdf-lib/fontkit';
 import { pointDetailTables, coverageLabel, countRows, formattedRates, servePointTable, strokeMetrics, strokeRows, strokeValues } from './metrics.ts';
 import type { PlayerStats, summarisePoints } from '../domain/points.ts';
 import { incidents, ongoing, ongoingKeys } from '../domain/observations.ts';
+import { behaviourCaution, behaviourRate, matchBehaviourAnalysis, selectedBehaviour, type BehaviourAnalysis } from './behaviourAnalysis.ts';
 import { behaviourSummary } from './behaviour.ts';
 import { pointNoteSummary } from './pointNotes.ts';
 import type { MomentumPlot } from './pdfChart.ts';
@@ -42,6 +43,7 @@ interface ReportWriter {
   pointDetails: (name: string, stats: PointDetailStats, section?: 'serve' | 'other', stage?: string) => void;
   pressurePoints: (names: readonly string[], stats: readonly PlayerStats[]) => void;
   matchNotes: (notes: string) => void;
+  behaviourAppendix: (name: string, data: BehaviourAnalysis) => void;
   matchInsights: (comparison: MatchComparison | null, cards: Insight[], player: string) => void;
   behaviour: (summary: ReturnType<typeof behaviourSummary>, names: readonly [string, string], stage?: string) => void;
   notesSummary: (summary: ReturnType<typeof pointNoteSummary>) => void;
@@ -352,6 +354,41 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
       y -= 8;
     }
   }
+  function behaviourAppendix(name: string, { coverage, tables, insights }: BehaviourAnalysis) {
+    if (!tables.length && !insights.length) return;
+    const intro: TextBlock[] = [
+      [(tables.length ? 'Behaviour analysis' : 'Behaviour insights') + ' · ' + name, 'lead', 5],
+      [coverage, 'caption', 3], [behaviourCaution, 'caption', 10],
+    ];
+    if (insights.length) {
+      if (tables.length) intro.push(['Behaviour insights', 'heading', 5]);
+      for (const finding of insights) {
+        intro.push([finding.title, 'subheading', 2], [finding.text, 'body', 2], [finding.evidence, 'caption', 9]);
+      }
+      group(intro);
+      intro.length = 0;
+    }
+    // Keep each comparison on one page. Both columns describe the same
+    // player, so reserve the opponent's blue for the match statistics.
+    for (const { title, detail, columns, rows } of tables) {
+      const incidents = !!rows[0]?.three;
+      const labelWidth = incidents ? 161 : 207;
+      const half = (contentWidth - labelWidth) / 2;
+      const widths = incidents ? [labelWidth, half / 2, half / 2, half / 2, half / 2] : [labelWidth, half, half];
+      const header = tableRow([incidents ? 'Incident (count)' : 'Metric', ...columns], [labelWidth, half, half], 'header', 6);
+      const body = rows.map(({ label, samples: [a, b], three }, i) => tableRow([
+        label, ...(three ? [a, three[0], b, three[1]] : [a, b]).map(behaviourRate),
+      ], widths, i % 2 ? 'stripe' : 'plain', 5));
+      if (incidents) body.unshift(tableRow(['', 'Next point', 'Next 3', 'Next point', 'Next 3'], widths, 'labels', 5));
+      const heading = [...intro, [title, 'heading', 3] as const, [detail, 'caption', 6] as const].map(block => layout(block));
+      intro.length = 0;
+      ensure([...heading, header, ...body].reduce((sum, part) => sum + part.height, 0));
+      heading.forEach(block => draw(block));
+      drawTableRow(header, [null, 0, null]);
+      body.forEach(row => drawTableRow(row, incidents ? [null, 0, 0, null, null] : [null, 0, null]));
+      y -= 14;
+    }
+  }
   function matchInsights(comparison: MatchComparison | null, cards: Insight[], player: string) {
     if (!comparison && !cards.length) return;
     // A comparison starts a dedicated closing page. A short list alone can
@@ -515,7 +552,7 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
   doc.setCreator('tennis-notebook');
   doc.setProducer('tennis-notebook');
   newPage();
-  render({ group, summary, eventResults, statsTable, strokeTable, pointDetails, pressurePoints, matchNotes, matchInsights, notesSummary, behaviour, momentum, pointTable });
+  render({ group, summary, behaviourAppendix, eventResults, statsTable, strokeTable, pointDetails, pressurePoints, matchNotes, matchInsights, notesSummary, behaviour, momentum, pointTable });
   for (const [index, item] of doc.getPages().entries()) {
     const number = `Page ${index + 1} of ${doc.getPageCount()}`;
     rule(item, 39);
@@ -535,7 +572,7 @@ function overviewStats(writer: ReportWriter, title: string, names: readonly [str
 }
 
 export async function createMatchPDF(record: MatchRecord, assets: ReportAssets, variant: MatchPDFVariant = 'combined',
-  { includeObservations = false, includeInsights = false, includeMomentum = true }: Partial<MatchPDFExtras> = {},
+  { includeObservations = false, includeInsights = false, includeMomentum = true, ...options }: Partial<MatchPDFExtras> = {},
 ): Promise<Uint8Array> {
   const option = availableMatchPDFs(record.format).find(item => item.variant === variant);
   if (!option) throw new Error('This PDF is unavailable for the selected match format.');
@@ -594,6 +631,10 @@ export async function createMatchPDF(record: MatchRecord, assets: ReportAssets, 
         if (includeObservations) writer.behaviour(behaviourSummary(projection, index), names, stage.title);
       }
     }
+    if (options.includeBehaviourAnalysis || options.includeBehaviourInsights) {
+      const { behaviour } = selectedBehaviour(matchBehaviourAnalysis(projection), options);
+      if (behaviour) writer.behaviourAppendix(names[0], behaviour);
+    }
     if (includeInsights) {
       writer.matchInsights(matchComparison(projection, names), reportInsights({ kind: 'match', match: record, stages: [] }), names[0]);
     }
@@ -613,5 +654,6 @@ export function createPlayerPerformancePDF(report: PlayerPerformanceReport, asse
     if (notice) group([[notice, 'caption', 10]]);
     overviewStats(writer, report.eventName ? 'Event totals' : 'Player totals', report.names, report.stats);
     notesSummary(report.noteSummary);
+    if (report.behaviour) writer.behaviourAppendix(report.name, report.behaviour);
   });
 }

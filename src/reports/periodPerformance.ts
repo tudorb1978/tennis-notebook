@@ -48,3 +48,9 @@ export function periodRows(index: Uint32Array, ranges: readonly ObservationPerio
 }
 
 export type PeriodRow = ReturnType<typeof periodPerformance>[number];
+
+export const periodMetrics = [
+  ['won', 'Points won'], ['serving', 'Service points won'], ['returning', 'Return points won'],
+  ['firstIn', 'First serves in'], ['doubleFaults', 'Double faults'],
+  ['winners', 'Winners'], ['errors', 'Unforced errors'],
+] as const;

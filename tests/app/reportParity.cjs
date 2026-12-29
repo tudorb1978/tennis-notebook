@@ -47,6 +47,25 @@ function fixture() {
   return { schemaVersion: 1, application: 'tennis-tracker', exportedAt: player.createdAt, players: [player], matches: [match] };
 }
 
+// Every game starts with two lost points. Only the second loss is tagged.
+// Use a separate player to verify the selected period and avoid mixing reports.
+function patternFixture() {
+  const { players, matches: [base], ...metadata } = fixture();
+  const player = { ...players[0], id: 'patterns', name: 'Robin' };
+  const matches = Array.from({ length: 20 }, (_, index) => ({
+    ...base, players: [player, base.players[1]], id: 'patterns-' + index, group: 'Winter cup',
+    date: '2026-12-' + String(index + 1).padStart(2, '0'), format: presets['fast4-match-tiebreak'],
+    events: Array.from({ length: 48 }, (_, i) => ({
+      type: 'point', id: 'p' + i, input: {
+        type: 'winner-only', winner: i % 6 < 2 ? 1 : 0,
+        observations: { ...emptyDraft().observations, notes: 'Private note',
+          incidents: [i % 6 === 1 ? [index < 10 ? 'reset' : 'calming'] : [], ['outburst']] },
+      },
+    })),
+  }));
+  return { ...metadata, players: [player], matches };
+}
+
 (async () => {
   const output = process.env.TEST_OUTPUT || 'output/report-parity';
   mkdirSync(output, { recursive: true });
@@ -165,14 +184,21 @@ function fixture() {
     await button('PDF report').click();
     await expect(observations).not.toBeChecked();
     await expect(page.getByRole('dialog').getByRole('checkbox')).toHaveText([
-      /Include momentum chart/, /Include match insights/, /Include personal observations/,
+      /Include momentum chart/, /Include match insights/, /Include behaviour analysis/, /Include personal observations/,
     ]);
     await expect.poll(() => page.getByTestId('match-pdf-match-and-sets').locator('img')
       .evaluateAll(images => images.filter(image => image.complete && image.naturalWidth > 0).length)).toBe(2);
     await page.screenshot({ path: path.join(output, 'export.png') });
     const shared = await pdf('without-observations', button(/^Full combined report\./));
     assert.doesNotMatch(shared, /Match notes|Worked on consistency|Aim <deep>|Great fighting spirit|frustration|Call was disputed|player observations/);
-    const privateBehaviour = /Behaviour timeline|Ongoing behaviour|Individual incidents|Looks tired|Great fighting spirit/;
+    await button('PDF report').click();
+    const analysis = page.getByTestId('pdf-behaviour-analysis');
+    await expect(analysis).not.toBeChecked();
+    await analysis.click();
+    const analysisOnly = await pdf('only-analysis', button(/^Match stats summary\./));
+    assert.match(analysisOnly, /Behaviour analysis · Alex.*Great fighting spirit/);
+    assert.doesNotMatch(analysisOnly, /Worked on consistency|Aim <deep>|Looks tired|Call was disputed|Behaviour insights/);
+    const privateBehaviour = /Behaviour analysis|Behaviour insights|Behaviour timeline|Ongoing behaviour|Individual incidents|Looks tired|Great fighting spirit/;
     assert.doesNotMatch(shared, privateBehaviour);
     assert.match(shared, /Normal rally/);
     assert.match(shared, /Dispute \/ referee decision/);
@@ -322,5 +348,53 @@ function fixture() {
     assert.match(detailed, /Unforced error · Unknown/);
     console.log('PASS Rally outcomes and error locations are included in match, set and event reports');
     console.log('PASS Match, set and event PDFs agree with on-screen statistics for 23/40');
+    await page.reload();
+    await button('Settings').click();
+    const patternPick = page.waitForEvent('filechooser');
+    await button('Restore backup').click();
+    await (await patternPick).setFiles({ name: 'patterns.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(patternFixture())) });
+    await button('Import new records').click();
+    await button('Robin').click();
+    await button('Player performance').click();
+    await button('Behaviour').click();
+    const id = key => page.getByTestId(key);
+    await expect(id('behaviour-insight-losses-calming')).toContainText('100% (80/80)');
+    await id('patterns-previous').click();
+    await expect(id('behaviour-insight-losses-reset')).toContainText('0% (0/80)');
+    await page.screenshot({ path: path.join(output, 'behaviour-insights.png') });
+    await id('behaviour-insight-losses-reset').click();
+    await expect(id('comparison-recorded')).toContainText('80/80');
+    await button('Close behaviour patterns').click();
+    const findings = id('pdf-behaviour-insights');
+    await id('behaviour-pdf-export').click();
+    await expect(findings).not.toBeChecked();
+    await findings.click();
+    const insightsOnly = await pdf('behaviour-insights', button('Download PDF'));
+    assert.match(insightsOnly, /Previous completed matches.*Behaviour insights · Robin.*Positive reset.*80\/80/);
+    const excluded = /Angry outburst|Private note|Worked on consistency|Uses calming technique/;
+    assert.doesNotMatch(insightsOnly, excluded);
+    assert.doesNotMatch(insightsOnly, /Behaviour analysis|With tag/);
+    await id('behaviour-pdf-export').click();
+    await expect(findings).not.toBeChecked();
+    const plain = await pdf('behaviour-private', button('Download PDF'));
+    assert.doesNotMatch(plain, /Behaviour analysis|Behaviour insights|Positive reset|Angry outburst/);
+    await id('behaviour-pdf-export').click();
+    await analysis.click();
+    await findings.click();
+    const both = await pdf('behaviour-both', button('Download PDF'));
+    assert.match(both, /Behaviour analysis · Robin.*Behaviour insights.*With tag.*Without tag.*Positive reset.*80\/80/);
+    assert.doesNotMatch(both, excluded);
+    await id('behaviour-insight-losses-reset').click();
+    await id('pattern-match-patterns-9').click();
+    await button('Close incident analysis').click();
+    await expect(id('behaviour-insight-losses-reset')).toContainText('100% (8/8)');
+    await button('PDF report').click();
+    await expect(findings).not.toBeChecked();
+    await expect(analysis).not.toBeChecked();
+    await findings.click();
+    const matchInsight = await pdf('behaviour-match', button(/^Match stats summary\./));
+    assert.match(matchInsight, /Behaviour insights · Robin.*Positive reset.*100% \(8\/8\)/);
+    assert.doesNotMatch(matchInsight, excluded);
+    console.log('PASS Selected behaviour window, insight drill-down and independent PDF privacy controls');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

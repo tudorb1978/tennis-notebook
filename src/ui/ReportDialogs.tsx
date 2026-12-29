@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { matchBehaviourAnalysis } from '../reports/behaviourAnalysis.ts';
+import { useMemo, useState } from 'react';
 import { ActivityIndicator, Platform, View } from 'react-native';
 import { availableMatchPDFs, type MatchPDFVariant } from '../reports/matchPDFOptions.ts';
 import { Button, Checkbox, Heading, Row, Stack, T, useTheme } from './kit.tsx';
@@ -31,6 +32,12 @@ function PDFOptions({ state }: { state: DialogState }) {
   const [includeInsights, setIncludeInsights] = useState(false);
   const [include, setInclude] = useState(false);
   const performance = panel?.kind === 'export-performance-pdf' ? panel.report : null;
+  const { projection } = state;
+  const behaviour = useMemo(() => performance ? performance.behaviour
+    : projection ? matchBehaviourAnalysis(projection) : undefined, [performance, projection]);
+  const [includeBehaviourAnalysis, setAnalysis] = useState(false);
+  const [includeBehaviourInsights, setInsights] = useState(false);
+  const options = { includeBehaviourAnalysis, includeBehaviourInsights };
   const web = Platform.OS === 'web';
   return <Stack>
     <View style={{ gap: 4 }}>
@@ -53,6 +60,16 @@ function PDFOptions({ state }: { state: DialogState }) {
         <T small muted>{panel.hasInsights ? 'Add the insights and supporting figures at the end of the PDF.'
           : 'No insights are available for this match yet.'}</T>
       </Checkbox>}
+    {!!behaviour?.tables.length && <Checkbox testID="pdf-behaviour-analysis" label="Include behaviour analysis"
+      checked={includeBehaviourAnalysis} disabled={busy} onPress={() => setAnalysis(value => !value)}>
+      <T small bold>Include behaviour analysis</T>
+      <T small muted>Show how {performance?.name ?? record?.players[0].name} played after incidents and during marked periods.{performance ? ' Completed matches only.' : ''}</T>
+    </Checkbox>}
+    {!!behaviour?.insights.length && <Checkbox testID="pdf-behaviour-insights" label="Include behaviour insights"
+      checked={includeBehaviourInsights} disabled={busy} onPress={() => setInsights(value => !value)}>
+      <T small bold>Include behaviour insights</T>
+      <T small muted>Add {behaviour.insights.length === 1 ? 'one finding' : behaviour.insights.length + ' findings'} with supporting figures. This does not include written notes.</T>
+    </Checkbox>}
     {(!performance || performance.noteSummary.length > 0) &&
       <Checkbox testID="pdf-observations" label="Include personal observations" checked={include}
         disabled={busy} onPress={() => setInclude(value => !value)}>
@@ -62,13 +79,13 @@ function PDFOptions({ state }: { state: DialogState }) {
       </Checkbox>}
     {performance ? <>
       <Button primary icon={web ? 'download' : 'report'} disabled={busy} testID="prepare-performance-pdf"
-        onPress={() => void exportPlayerPDF(performance, include)}>{web ? 'Download PDF' : 'Prepare PDF'}</Button>
-      {sharePlayerPDF && <Button icon="upload" disabled={busy} onPress={() => void sharePlayerPDF(performance, include)}>Share PDF</Button>}
+        onPress={() => void exportPlayerPDF(performance, include, options)}>{web ? 'Download PDF' : 'Prepare PDF'}</Button>
+      {sharePlayerPDF && <Button icon="upload" disabled={busy} onPress={() => void sharePlayerPDF(performance, include, options)}>Share PDF</Button>}
     </> : record &&
       <View style={{ gap: 8 }}>
         {availableMatchPDFs(record.format).map(({ variant, title, description }) => <Button
           key={variant} testID={`match-pdf-${variant}`} label={`${title}. ${description}`} disabled={busy}
-          onPress={() => void exportMatchPDF(variant, title, { includeObservations: include, includeInsights, includeMomentum: hasPoints && includeMomentum })}>
+          onPress={() => void exportMatchPDF(variant, title, { ...options, includeObservations: include, includeInsights, includeMomentum: hasPoints && includeMomentum })}>
           <Row style={{ flexWrap: 'nowrap', gap: 12 }}>
             <View style={{ padding: 9, borderRadius: 9, backgroundColor: c.soft }}><Icon name={reportIcons[variant]} color={c.accent} /></View>
             <View style={{ flex: 1, minWidth: 0 }}><T bold>{title}</T><T small muted>{description}</T></View>

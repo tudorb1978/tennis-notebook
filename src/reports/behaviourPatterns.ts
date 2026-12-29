@@ -30,8 +30,11 @@ function incident(key: Incident) {
   return { key, matches: [] as Contribution[], recorded: { next: empty(), three: empty() },
     other: { next: empty(), three: empty() } };
 }
+type Rates = ReturnType<typeof pointRates>;
+type PeriodContribution = Contribution & { during: Rates; outside: Rates };
+
 function period(key: Ongoing) {
-  return { key, matches: [] as Contribution[], during: { rates: pointRates() }, outside: { rates: pointRates() } };
+  return { key, matches: [] as PeriodContribution[], during: { rates: pointRates() }, outside: { rates: pointRates() } };
 }
 
 function pool<K extends string>(target: Record<K, Sample>, samples: Record<NoInfer<K>, Sample>) {
@@ -71,7 +74,8 @@ export function behaviourPatterns({ entries, from, to }: TrendPeriod) {
         const group = groups.periods.get(key) ?? period(key);
         pool(group.during.rates, during.rates);
         pool(group.outside.rates, outside.rates);
-        group.matches.push({ match, occurrences: during.ranges.length, selected: during.rates.won, reference: outside.rates.won });
+        group.matches.push({ match, occurrences: during.ranges.length, selected: during.rates.won, reference: outside.rates.won,
+          during: during.rates, outside: outside.rates });
         groups.periods.set(key, group);
       }
     }
@@ -80,4 +84,6 @@ export function behaviourPatterns({ entries, from, to }: TrendPeriod) {
 }
 
 export type BehaviourPatterns = ReturnType<typeof behaviourPatterns>;
-export type BehaviourPattern = ReturnType<typeof incident> | ReturnType<typeof period>;
+export type IncidentPattern = ReturnType<typeof incident>;
+export type PeriodPattern = ReturnType<typeof period>;
+export type BehaviourPattern = IncidentPattern | PeriodPattern;

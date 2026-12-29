@@ -4,6 +4,14 @@ A courtside tennis recording app for parents and coaches, targeting iPhones, iPa
 
 The app should eventually be usable by other families. Player and match records are private by default; making the app public does not publish its users' data.
 
+## Proposed feature freeze after Phase 7
+
+Phase 7 is the last planned feature phase before a pause for real-world testing. Agree its scope before implementation. Keep further ideas in a backlog during the pause.
+
+- Test with families and coaches at real matches. Check whether a new user can set up a match, record points, recover from mistakes and share an appropriate report without guidance.
+- Prioritise faults affecting saved data, scoring, offline use, privacy and usability. Verify backup and restore across upgrades.
+- Use pilot feedback to decide publishing readiness, supported devices and pricing before adding more features.
+
 ## App identity
 
 - Android display name **Tennis Notebook**

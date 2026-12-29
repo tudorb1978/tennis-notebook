@@ -1,6 +1,7 @@
 import type { MatchFormat } from '../domain/scoring.ts';
+import type { BehaviourOptions } from './behaviourAnalysis.ts';
 
-export interface MatchPDFExtras {
+export interface MatchPDFExtras extends BehaviourOptions {
   includeObservations: boolean;
   includeInsights: boolean;
   includeMomentum: boolean;

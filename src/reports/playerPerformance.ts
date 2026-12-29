@@ -1,3 +1,4 @@
+import type { BehaviourAnalysis } from './behaviourAnalysis.ts';
 import type { BehaviourSelection } from './behaviourPatterns.ts';
 import type { InsightSelection } from './playerInsights.ts';
 import type { SituationSelection } from './situations.ts';
@@ -71,7 +72,7 @@ export function playerPerformance(matches: readonly MatchRecord[], name: string,
   };
 }
 
-export type PlayerPerformanceReport = ReturnType<typeof playerPerformance>;
+export type PlayerPerformanceReport = ReturnType<typeof playerPerformance> & { behaviour?: BehaviourAnalysis };
 
 export function performanceCountLabels(report: PlayerPerformanceReport): [string, string] {
   return [

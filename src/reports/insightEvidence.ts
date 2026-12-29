@@ -46,7 +46,7 @@ export function sufficient(data: Evidence): data is Measured {
   return data.total >= limits.sample && data.matches.filter(m => m.total >= 3).length >= limits.matches;
 }
 
-function without(data: Measured, match: Sample) {
+function without(data: Sample, match: Sample) {
   return 100 * (data.count - match.count) / (data.total - match.total);
 }
 
@@ -64,7 +64,12 @@ export function recurring(data: Measured, test: (rate: number) => boolean) {
 
 // Compare two groups of points within the same matches. Removing a
 // match removes both sides of that comparison together.
-export function pairedGap(a: Measured, b: Measured, minimum: number) {
+type PairedSeries = Sample & {
+  report?: 'match' | 'event';
+  rate: number;
+  matches: (Sample & { rate: number | null })[];
+};
+export function pairedGap(a: PairedSeries, b: PairedSeries, minimum: number) {
   const sign = Math.sign(a.rate - b.rate);
   if (Math.abs(a.rate - b.rate) < minimum) return false;
   if (a.report && b.report) return true;

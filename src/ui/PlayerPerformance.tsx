@@ -1,4 +1,6 @@
-import { initialBehaviour } from '../reports/behaviourPatterns.ts';
+import { playerBehaviourAnalysis } from '../reports/behaviourAnalysis.ts';
+import { trendPeriods } from '../reports/trends.ts';
+import { behaviourPatterns, initialBehaviour } from '../reports/behaviourPatterns.ts';
 import { PlayerBehaviour } from './PlayerBehaviour.tsx';
 import { PlayerInsights } from './PlayerInsights.tsx';
 import { ReportInsights } from './ReportInsights.tsx';
@@ -6,7 +8,7 @@ import { initialInsights, reportInsights } from '../reports/playerInsights.ts';
 import { PlayerSituations } from './Situations.tsx';
 import { initialSituation } from '../reports/situations.ts';
 import type { TrendSelection } from '../reports/trends.ts';
-import { PlayerTrends } from './PlayerTrends.tsx';
+import { dates, PlayerTrends } from './PlayerTrends.tsx';
 import { MatchReportStats } from './MatchReportStats.tsx';
 import { useMemo, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
@@ -67,11 +69,33 @@ export function PlayerPerformance({ players, matches, playerId, event, hasEvents
       (!from || match.date >= from) && (!to || match.date <= to));
     if (event) included.reverse();
     return {
+      included,
       report: playerPerformance(included, name, scope, event?.name),
       findings: event ? reportInsights({ kind: 'event', matches: included }) : [],
     };
   }, [matches, playerId, event, section, from, to, valid, name, scope]);
+  // The Behaviour tab uses completed matches in its own window. Keep the
+  // exact entries so a date cutoff cannot add matches played on the same day.
+  const windows = useMemo(() => {
+    if (event || section !== 'behaviour') return null;
+    const periods = trendPeriods(matches, playerId, behaviour.window);
+    return periods && {
+      recent: { ...behaviourPatterns(periods.recent), entries: periods.recent.entries },
+      previous: { ...behaviourPatterns(periods.previous), entries: periods.previous.entries },
+    };
+  }, [matches, playerId, event, section, behaviour.window]);
+  const selected = windows?.[behaviour.period];
   const report = summary?.report;
+  const exportReport = () => {
+    if (selected) {
+      const label = behaviour.window === 'all' ? 'All' : behaviour.period === 'recent' ? 'Recent' : 'Previous';
+      const stats = playerPerformance(selected.entries.map(e => e.match), name, label + ' completed matches · ' + dates(selected));
+      onExport({ ...stats, behaviour: playerBehaviourAnalysis(selected) });
+    } else if (summary) {
+      const completed = trendPeriods(summary.included, playerId, 'all')?.recent;
+      onExport(completed ? { ...summary.report, behaviour: playerBehaviourAnalysis(behaviourPatterns(completed)) } : summary.report);
+    }
+  };
   const notice = report && performanceNotice(report);
   const expanded = columns || filtersOpen;
 
@@ -101,9 +125,10 @@ export function PlayerPerformance({ players, matches, playerId, event, hasEvents
   return <Stack>
     <Row style={{ justifyContent: 'space-between' }}>
       <Heading>{event ? 'Event stats' : 'Player performance'}</Heading>
-      {report && report.matchCount > 0 && <Button primary compact icon="download"
-        testID="performance-pdf-export" disabled={busy} onPress={() => onExport(report)} style={{ paddingHorizontal: 10 }}>
-        PDF report
+      {!!(report?.matchCount || selected?.observed) && <Button primary compact icon="download"
+        testID={selected ? 'behaviour-pdf-export' : 'performance-pdf-export'} disabled={busy}
+        label="PDF report" onPress={exportReport} style={{ paddingHorizontal: 8 }}>
+        {width / fontScale < 350 ? 'PDF' : 'PDF report'}
       </Button>}
     </Row>
     {!event && <Row style={{ backgroundColor: c.soft, borderRadius: 16, padding: 4, gap: 4 }}>
@@ -112,7 +137,7 @@ export function PlayerPerformance({ players, matches, playerId, event, hasEvents
           {...(width / fontScale >= 610 ? { icon: (['report', 'chart', 'record', 'players', 'bolt'] as const)[i]! } : {})}
           style={{ flexGrow: 1, flexBasis: width / fontScale < 265 ? '45%' : width / fontScale < 440 ? '30%' : 0, minWidth: 0, paddingHorizontal: 3 }} onPress={() => setSection(title.toLowerCase())}>{title}</Button>)}
     </Row>}
-    {!event && section === 'behaviour' ? <PlayerBehaviour players={players} matches={matches} playerId={playerId} busy={busy}
+    {!event && section === 'behaviour' ? <PlayerBehaviour players={players} data={windows} playerId={playerId} busy={busy}
       onPlayer={selectPlayer} selection={behaviour} onChange={setBehaviour}
       onOpen={id => onResult(id, { period, customFrom, customTo, filtersOpen, behaviour })} /> :
     !event && section === 'insights' ? <PlayerInsights players={players} matches={matches} playerId={playerId} busy={busy}

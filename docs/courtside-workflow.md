@@ -189,7 +189,19 @@ Open **Player performance → Behaviour**. Choose a player and the last 5 or 10 
 
 **During a period** compares points played while a particular observation was active with other points in those matches. Tap a row for service, return and shot statistics. A point can belong to more than one behaviour.
 
-Each row pools counts from matches containing that observation. A tag you didn’t record gives no evidence of how the player felt. Check the sample sizes and note-taking coverage before comparing periods. Tap a contributing match to review the individual points. Close the match analysis and tap **Performance** to return to the same comparison. This view is on screen only.
+Each row pools counts from matches containing that observation. A tag you didn’t record gives no evidence of how the player felt. Check the sample sizes and note-taking coverage before comparing periods. Tap a contributing match to review the individual points. Close the match analysis and tap **Performance** to return to the same comparison.
+
+### Behaviour insights
+
+Open **Behaviour** in a match or in **Player performance**. Tap a finding to review its evidence. Select the whole match, a set or the deciding tie-break to see findings for that selection. Player performance follows the selected group of completed matches. These insights concern your player alone.
+
+The app highlights up to three of the largest differences, one per behaviour. After an incident it compares next points following the same result. During an ongoing observation it compares points won, serve and return results, first serves in, double faults, winners and unforced errors with the rest of play. Known endings provide the denominator for winners and unforced errors.
+
+- Each difference must reach 10 percentage points, with at least 8 results on each side for an individual match or set and 30 on each side across matches.
+- Across matches, at least three matches and 60% of contributing matches must support the direction. A supporting match needs at least three results per side. Removing any one match must leave at least five percentage points in the same direction.
+- Serve and shot details must be recorded on at least 70% of the relevant points on both sides, with coverage differing by no more than 15 percentage points.
+
+These thresholds guide which comparisons appear. They do not establish cause. A missing tag means there was no recorded observation. Small samples remain visible in the tables.
 
 ### Match and event insights
 
@@ -269,6 +281,10 @@ Choose **PDF report** from a match, event or player report. On Android, prepare 
 
 **Include match insights** adds the same highlights shown in Overview and any player comparison to the end of all four match PDF formats. It starts off for each export and is unavailable when there are no findings. You can share the figures while keeping your notes private.
 
+**Include behaviour analysis** adds your player's comparison tables for incidents and ongoing observations. **Include behaviour insights** adds the findings and their supporting figures. Both switches start off, appear only when data is available and work independently of personal observations. Neither switch includes written notes, calls or the opponent's behaviour.
+
+Match exports use the whole match in all four formats. From **Player performance → Behaviour**, **PDF report** uses exactly the selected recent, previous or all matches group. Check the dates in the export dialog. From **Summary** or **Event stats**, the behaviour section uses completed matches within the report filters. Other totals can include unfinished matches.
+
 **Include personal observations** starts off for each export. Names, match details, measurements, scores and server changes still appear where relevant. Custom score adjustment reasons appear as **Other** unless included. The setting affects PDFs only. CSV files and backups can contain personal notes.
 
 In match PDFs, **Include personal observations** adds incident counts and the number of periods and points covered by each ongoing behaviour wherever statistics appear. The set tables count only the points in that set. A period spanning two sets counts once in the match total.
@@ -279,5 +295,5 @@ For player and event reports, opting in adds observation and call totals. Writte
 
 - **Match stats summary** includes statistics for both players.
 - **Match & set stats summaries** adds statistics for each set played and any deciding match tie-break. It is available from the first set of a multi-set format.
-- **Point by point** shows scores, shots and adjustments in order, without statistics tables. Opt in to include point notes, behaviour, calls and custom adjustment reasons.
+- **Point by point** shows scores, shots and adjustments in order, without the match and set statistics tables. Opt in to include point notes, behaviour, calls and custom adjustment reasons.
 - **Full combined report** includes the match summary and the point log with set statistics. For a single-set format, the match and set statistics are identical and appear once.
