@@ -4,6 +4,7 @@ import { replayMatch, type MatchEvent } from '../../src/domain/history.ts';
 import { emptyObservations } from '../../src/domain/points.ts';
 import { presets } from '../../src/domain/presets.ts';
 import type { Incident } from '../../src/domain/observations.ts';
+import { periodPerformance } from '../../src/reports/periodPerformance.ts';
 import { incidentResponse } from '../../src/reports/incidentResponse.ts';
 import { behaviourSummary } from '../../src/reports/behaviour.ts';
 import { behaviourTimeline, observationsAt, nearestBandPoint } from '../../src/reports/behaviourTimeline.ts';
@@ -146,4 +147,57 @@ test('Server changes preserve the response, score adjustments interrupt it for b
   assert.deepEqual(recorded.next, { count: 0, total: 1 });
   assert.equal(recorded.three.total, 0);
   assert.equal(other.next.total, 0);
+});
+
+test('Period performance pools points, separates overlaps and ignores incidents and opponent periods', () => {
+  const projection = replayMatch(format, 0, [
+    period('opponent', 1, true), tagged('1', 0, ['frustration']),
+    period('first', 0, true), tagged('2', 0, []), period('stop', 0, false),
+    tagged('3', 1, []), period('second', 0, true),
+    { id: 'overlap', type: 'observation', key: 'tired', side: 0, active: true },
+    tagged('4', 1, []), tagged('5', 1, []), tagged('6', 1, []), period('end', 0, false),
+    tagged('7', 0, []),
+  ]);
+  const rows = periodPerformance(projection, null);
+  const { during, outside } = rows.find(r => r.key === 'frustration')!;
+  assert.deepEqual(during.rates.won, { count: 1, total: 4 });
+  assert.deepEqual(outside.rates.won, { count: 2, total: 3 });
+  assert.deepEqual(during.ranges.map(r => [r.start, r.end, r.won]), [[1, 2, 1], [3, 6, 0]]);
+  assert.deepEqual(outside.ranges.map(r => [r.start, r.end, r.won]), [[0, 1, 1], [2, 3, 0], [6, 7, 1]]);
+  assert.deepEqual(rows.find(r => r.key === 'tired')!.during.ranges, [{ start: 3, end: 7, won: 1, active: true }]);
+  assert.deepEqual(periodPerformance(replayMatch(format, 0, [period('opp', 1, true),
+    tagged('1', 0, ['frustration']), period('pending', 0, true)]), null), []);
+});
+
+test('Period performance clips at set boundaries, keeps match point numbers and handles full coverage', () => {
+  const projection = replayMatch(format, 0, [
+    ...Array.from({ length: 14 }, (_, i) => point(i + 1)),
+    period('span', 0, true), point(15), point(16), point(17), point(18),
+  ]);
+  assert.deepEqual(periodPerformance(projection, null)[0]!.during.rates.won, { count: 2, total: 4 });
+  const first = periodPerformance(projection, 0)[0]!;
+  assert.deepEqual(first.during.ranges, [{ start: 14, end: 16, active: false, won: 2 }]);
+  assert.equal(first.outside.rates.won.total, 14);
+  const second = periodPerformance(projection, 1)[0]!;
+  assert.deepEqual(second.during.ranges, [{ start: 16, end: 18, active: true, won: 0 }]);
+  assert.deepEqual(second.outside.ranges, []);
+  assert.equal(second.outside.rates.won.total, 0);
+  assert.deepEqual(periodPerformance(projection, 2), []);
+});
+
+test('Period rates use known outcomes and actual servers, and a score adjustment adds no points', () => {
+  const projection = replayMatch(format, 0, [
+    period('span', 0, true),
+    { id: '1', type: 'point', input: { type: 'ace', actor: 0, observations: { ...emptyObservations(), firstServe: 'in' } } },
+    { id: '2', type: 'point', input: { type: 'double-fault', actor: 0 } },
+    { id: 'adjust', type: 'correction', reason: 'Other', correction: { games: [0, 0], points: [2, 1], nextServer: 1 } },
+    tagged('3', 0, []),
+  ]);
+  const rates = periodPerformance(projection, null)[0]!.during.rates;
+  assert.deepEqual(rates.won, { count: 2, total: 3 });
+  assert.deepEqual(rates.serving, { count: 1, total: 2 });
+  assert.deepEqual(rates.returning, { count: 1, total: 1 });
+  for (const sample of [rates.firstIn, rates.doubleFaults, rates.winners, rates.errors]) {
+    assert.deepEqual(sample, { count: 1, total: 2 });
+  }
 });

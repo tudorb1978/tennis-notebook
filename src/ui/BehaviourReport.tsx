@@ -9,6 +9,7 @@ import { Icon, type IconName } from './Icon.tsx';
 import { SideBySideTable } from './MatchReportStats.tsx';
 import { incidentIcons, observationColours, PeriodHistory } from './PlayerObservations.tsx';
 import { BehaviourScope, BehaviourTimeline } from './BehaviourTimeline.tsx';
+import { PeriodPerformance } from './PeriodPerformance.tsx';
 import { IncidentResponse } from './IncidentResponse.tsx';
 import { SectionTitle } from './ScreenTitle.tsx';
 
@@ -23,15 +24,15 @@ export function BehaviourReport({ projection, names, stages }: {
   projection: MatchProjection; names: readonly [string, string]; stages: readonly PointByPointStage[];
 }) {
   const [stage, select] = useState<number | null>(null);
-  const [response, showResponse] = useState(false);
-  const [timeline, showTimeline] = useState(false);
+  const [view, show] = useState<'timeline' | 'incidents' | 'periods' | null>(null);
+  const analysis = { projection, stages, names, initialStage: stage, onClose: () => show(null) };
   const [expanded, expand] = useState(false);
   const summary = useMemo(() => behaviourSummary(projection, stage), [projection, stage]);
   const c = useTheme();
   const width = useContentWidth() / useWindowDimensions().fontScale;
   const split = width >= 800;
   const hasOwnIncidents = summary.incidents.some(row => row.values[0]);
-  const hasOwnObservations = hasOwnIncidents || summary.players[0]!.rows.length > 0;
+  const hasOwnPeriods = summary.players[0]!.rows.length > 0;
   const incidentCount = summary.incidents.reduce((total, row) => total + row.values[0] + row.values[1], 0);
   const incidentRows = summary.incidents.map(({ key, values }) => ({
     label: incidents[key].title, values,
@@ -43,14 +44,16 @@ export function BehaviourReport({ projection, names, stages }: {
       <BehaviourScope stages={stages} stage={stage} width={width} prefix="behaviour" onSelect={select} />
       <T small muted>{summary.pointCount} {summary.pointCount === 1 ? 'point' : 'points'} · {incidentCount} {incidentCount === 1 ? 'incident' : 'incidents'} · {summary.ranges.length} {summary.ranges.length === 1 ? 'period' : 'periods'}</T>
       <Button compact icon="chart" testID="open-behaviour-timeline" style={{ backgroundColor: c.soft, borderColor: c.line }}
-        onPress={() => showTimeline(true)}>Explore behaviour timeline</Button>
+        onPress={() => show('timeline')}>Explore behaviour timeline</Button>
       {hasOwnIncidents && <Button compact icon="rush" testID="open-incident-response"
-        onPress={() => showResponse(true)}>After an incident · {names[0]}</Button>}
+        onPress={() => show('incidents')}>After an incident · {names[0]}</Button>}
+      {hasOwnPeriods && <Button compact icon="clock" testID="open-period-performance"
+        onPress={() => show('periods')}>During a period · {names[0]}</Button>}
     </Card>
-    {response && <IncidentResponse projection={projection} stages={stages} names={names} initialStage={stage}
-      onClose={() => showResponse(false)} />}
-    {timeline && <BehaviourTimeline projection={projection} stages={stages} names={names} initialStage={stage}
-      initialSide={hasOwnObservations || (!incidentCount && !summary.ranges.length) ? 0 : 1} onClose={() => showTimeline(false)} />}
+    {view === 'incidents' && <IncidentResponse {...analysis} />}
+    {view === 'periods' && <PeriodPerformance {...analysis} />}
+    {view === 'timeline' && <BehaviourTimeline {...analysis}
+      initialSide={hasOwnIncidents || hasOwnPeriods || (!incidentCount && !summary.ranges.length) ? 0 : 1} />}
     {!incidentRows.length && !summary.ranges.length && <Card>
       <T muted>No player observations recorded for {stage === null ? 'this match' : 'this part of the match'}.</T>
     </Card>}
