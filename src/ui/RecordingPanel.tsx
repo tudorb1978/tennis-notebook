@@ -139,7 +139,7 @@ function PreviousPoint({ state }: { state: Pick<NotebookController, 'record' | '
   const c = useTheme();
   const { projection, record, busy, openPointPanel } = state;
   const { width, fontScale } = useWindowDimensions();
-  const compactNotes = width / fontScale < 335;
+  const compactDetails = width / fontScale < 335;
   const last = projection?.pointEntries.at(-1);
   if (!record || !last) return null;
   const noted = hasPointNotes(last.point.observations);
@@ -154,13 +154,22 @@ function PreviousPoint({ state }: { state: Pick<NotebookController, 'record' | '
         <T small bold>Previous point · {names[last.point.winner]} won</T>
         <T small muted>{pointEndingLabel(last.point, names)}</T>
       </View>
+      <Button quiet compact icon="sliders" label="Point details" disabled={busy}
+        onPress={() => openPointPanel('point-extras', last.id)}>{compactDetails ? '' : 'Details'}</Button>
     </View>
+    {noted && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4, paddingBottom: 3 }}>
+      <Icon name="note" size={14} color={c.sub} />
+      <Text testID="previous-note-preview" numberOfLines={1} ellipsizeMode="tail"
+        style={{ flex: 1, color: c.sub, fontSize: 13, lineHeight: 18 }}>
+        {last.point.observations?.notes.trim().replace(/\s+/g, ' ')}
+      </Text>
+    </View>}
     <View style={{ flexDirection: 'row', alignItems: 'stretch', gap: 6 }}>
       <Button compact icon="undo" testID="previous-point" style={{ flex: 1, paddingHorizontal: 4 }}
         disabled={busy} onPress={() => void state.backToPreviousPoint()}>Back to previous point</Button>
-      <Button compact icon="note" label={noted ? 'Edit notes' : 'Add notes'}
-        style={{ minWidth: compactNotes ? 48 : 84, paddingHorizontal: compactNotes ? 3 : 9 }} disabled={busy}
-        onPress={() => openPointPanel('point-notes', last.id)}>{compactNotes ? '' : noted ? 'Edit notes' : 'Notes'}</Button>
+      <Button primary compact icon="note" label={noted ? 'Edit notes' : 'Add notes'}
+        style={{ minWidth: 86, paddingHorizontal: 9 }} disabled={busy}
+        onPress={() => openPointPanel('point-notes', last.id)}>Notes</Button>
     </View>
     <QuickObservations state={state} />
   </Card>;

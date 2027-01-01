@@ -376,7 +376,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
       range, recordedAt: dependencies.now() }, () => setPanel(null));
   };
   const openPointPanel = (kind: PointPanel, id: string) => {
-    if (!canRecord && kind !== 'point-notes') return;
+    if (!canRecord && kind === 'edit-point') return;
     setSavedPoint(null);
     setError(''); setPanel({ kind, id });
   };
@@ -391,7 +391,12 @@ export function useNotebook(dependencies: NotebookDependencies) {
   const editPreMatch = (match: UnstartedMatchRecord, kind: PreMatchSetting) => openMatchEditor(match, kind);
   const savePreMatch = (change: PreMatchChange) => mutate(m => changePreMatchSettings(m, change), finishMatchEditor);
   const saveSelectedPoint = (input: PointInput, confirmed = false): EditImpact | null => {
-    if (!record || record.firstServer === null || !projection || !selectedEntry || (!canRecord && panel?.kind !== 'point-notes')) return null;
+    if (!record || record.firstServer === null || !projection || !selectedEntry || (!canRecord && panel?.kind !== 'point-notes' && panel?.kind !== 'point-extras')) return null;
+    // Opening a note and saving it unchanged should leave Undo on the last real action.
+    if (panel?.kind === 'point-notes' && (selectedEntry.input.observations?.notes ?? '') === input.observations?.notes) {
+      setPanel(null);
+      return null;
+    }
     const event: MatchEvent = { id: dependencies.createId(), type: 'edit-point', targetId: selectedEntry.id, input };
     if (!confirmed && pointWinner(input) !== selectedEntry.point.winner) {
       const impact = previewEdit(projection, record.firstServer, record.events, event);
@@ -399,7 +404,8 @@ export function useNotebook(dependencies: NotebookDependencies) {
     }
     void addEvent(event, () => {
       setPanel(null);
-      setNotice(panel?.kind === 'point-notes' ? 'Point notes saved.' : 'Point updated.');
+      setNotice(panel?.kind === 'point-notes' ? 'Point notes saved.'
+        : panel?.kind === 'point-extras' ? 'Point details saved.' : 'Point updated.');
     });
     return null;
   };

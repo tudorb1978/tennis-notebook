@@ -1,7 +1,7 @@
 import { serveFaultKeys, endsOnServeOrReturn, errorTypes, ownUnforcedError } from '../domain/pointDetails.ts';
 import { PointDetailChoices } from './PointDetails.tsx';
 import React, { useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { emptyObservations } from '../domain/points.ts';
 import type { PointInput, PointObservations } from '../domain/points.ts';
@@ -48,23 +48,13 @@ function CallToggle({ side, label, checked, onChange, disabled, style }: {
 
 function PointNotesField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const c = useTheme();
-  const [expanded, setExpanded] = useState(false);
-  const textStyle = { fontSize: 16, lineHeight: 22, padding: 12, borderWidth: 1, includeFontPadding: false };
-  return <View style={{ gap: 6 }}>
-    <T small bold>Notes</T>
-    <View>
-      {/* Match the input's wrapping to size it without remounting or moving its caret. */}
-      <Text aria-hidden importantForAccessibility="no-hide-descendants"
-        style={{ ...textStyle, opacity: 0, minHeight: expanded ? 86 : 48, maxHeight: 180 }}>{value + '\u200b'}</Text>
-      <TextInput accessibilityLabel="Notes" value={value} onChangeText={onChange} multiline maxLength={2000}
-        placeholder="What stood out?" placeholderTextColor={c.sub}
-        onFocus={() => setExpanded(true)}
-        style={[StyleSheet.absoluteFill, textStyle, {
-          width: '100%', height: '100%', textAlignVertical: 'top',
-          backgroundColor: c.card, borderColor: c.line, color: c.ink, borderRadius: 10,
-        }]} />
-    </View>
-  </View>;
+  return <>
+    <Heading>Point notes</Heading>
+    <TextInput accessibilityLabel="Notes" value={value} onChangeText={onChange} multiline autoFocus maxLength={2000}
+      placeholder="What stood out?" placeholderTextColor={c.sub}
+      style={{ height: 132, textAlignVertical: 'top', fontSize: 16, lineHeight: 22, padding: 12,
+        backgroundColor: c.card, borderColor: c.accent, borderWidth: 1, color: c.ink, borderRadius: 12 }} />
+  </>;
 }
 
 const faultOptions = serveFaultKeys.map(value => ({ value, label: errorTypes[value] }));
@@ -91,23 +81,49 @@ export function ServeObservations({ value, ownServe, onChange }: {
   </Stack>;
 }
 
-export function PointNotesEditor({ input, names, busy, errorBlock, onSave }: {
+export function PointAnnotationEditor({ input, kind, names, busy, errorBlock, onSave }: {
   input: PointInput;
+  kind: 'point-notes' | 'point-extras';
   names: readonly [string, string];
   busy: boolean;
   errorBlock: React.ReactNode;
   onSave: (input: PointInput) => void;
 }) {
-  const c = useTheme();
   const layout = useLayout();
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  useKeyboardReveal(scroll);
+  const writing = kind === 'point-notes';
+  useKeyboardReveal(scroll, writing);
+  const [observations, setObservations] = useState(() => input.observations ?? emptyObservations());
+
+  return <>
+    <ScrollView ref={scroll} testID={kind + '-scroll'} style={{ flexShrink: 1, minHeight: 0 }}
+      keyboardShouldPersistTaps="handled" contentContainerStyle={layout.dialogContent}
+      onLayout={() => revealFocusedInput(scroll)}><Content><Stack>
+      {errorBlock}
+      {writing
+        ? <PointNotesField value={observations.notes} onChange={notes => setObservations(old => ({ ...old, notes }))} />
+        : <PointExtraFields input={input} names={names} busy={busy} observations={observations} setObservations={setObservations} />}
+    </Stack></Content></ScrollView>
+    <View style={layout.footer}>
+      <View style={layout.footerContent}>
+        <Button primary icon="check" style={{ flex: 1 }} testID={'save-' + kind} disabled={busy}
+          onPress={() => onSave({ ...input, observations })}>{writing ? 'Save notes' : 'Save details'}</Button>
+      </View>
+    </View>
+  </>;
+}
+
+function PointExtraFields({ input, names, busy, observations, setObservations }: {
+  input: PointInput;
+  names: readonly [string, string];
+  busy: boolean;
+  observations: PointObservations;
+  setObservations: React.Dispatch<React.SetStateAction<PointObservations>>;
+}) {
+  const c = useTheme();
   const [side, setSide] = useState<Side>(0);
   const [help, setHelp] = useState(false);
   const [incidentsExpanded, setIncidentsExpanded] = useState(false);
-  const [observations, setObservations] = useState(() => input.observations ?? emptyObservations());
-  const set = <K extends keyof PointObservations>(key: K, value: PointObservations[K]) =>
-    setObservations(previous => ({ ...previous, [key]: value }));
   const legacyCalls = observations.callIncorrect === undefined ? questionableCallSources(observations) : [];
   const source = observations.callIncorrect !== undefined || observations.disputed
     ? observations.callBy : legacyCalls.length === 1 ? legacyCalls[0] : null;
@@ -124,14 +140,10 @@ export function PointNotesEditor({ input, names, busy, errorBlock, onSave }: {
   const incidentSummary = marked ? `${marked} ${marked === 1 ? 'observation' : 'observations'} marked` : 'Optional incidents for this point';
 
   return <>
-    <ScrollView ref={scroll} testID="point-notes-scroll" style={{ flexShrink: 1, minHeight: 0 }} keyboardShouldPersistTaps="handled" contentContainerStyle={layout.dialogContent}
-      onLayout={() => revealFocusedInput(scroll)}><Content><Stack>
-    {errorBlock}
     <View style={{ gap: 4 }}>
-      <Heading>Point notes</Heading>
+      <Heading>Point details</Heading>
       <T small muted>Choose any that apply. Tap again to clear.</T>
     </View>
-    <PointNotesField value={observations.notes} onChange={notes => set('notes', notes)} />
     {automaticRally &&
       <T small muted>Rally length counted automatically as Serve &amp; return (1–2).</T>}
     <PointDetailChoices input={input} questions={{ rallyLength: !automaticRally, errorDirection: ownUnforcedError(input) }}
@@ -176,12 +188,5 @@ export function PointNotesEditor({ input, names, busy, errorBlock, onSave }: {
           onToggle={key => setObservations(old => toggleIncident(old, side, key))} />
       </>}
     </Card>
-    </Stack></Content></ScrollView>
-    <View style={layout.footer}>
-      <View style={layout.footerContent}>
-        <Button primary icon="check" style={{ flex: 1 }} testID="save-point-notes" disabled={busy}
-          onPress={() => onSave({ ...input, observations })}>Save notes</Button>
-      </View>
-    </View>
   </>;
 }

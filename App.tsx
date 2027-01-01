@@ -23,7 +23,7 @@ import { RecordingPanel } from './src/ui/RecordingPanel.tsx';
 import { PointActions, PointHistory } from './src/ui/PointHistory.tsx';
 
 const undoLabels: Record<UndoTarget, string> = {
-  'edit-observation': 'Undo tag', observation: 'Undo tag', point: 'Undo point', notes: 'Undo notes', 'edit-point': 'Undo edit', 'delete-point': 'Restore point',
+  'edit-observation': 'Undo tag', observation: 'Undo tag', point: 'Undo point', notes: 'Undo notes', details: 'Undo details', 'edit-point': 'Undo edit', 'delete-point': 'Restore point',
   'server-change': 'Undo switch', correction: 'Undo score', suspend: 'Undo pause',
   resume: 'Undo resume', retire: 'Undo retirement', abandon: 'Undo abandonment',
 };

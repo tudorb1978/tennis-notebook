@@ -81,7 +81,7 @@ export function validateServerChange(event: Extract<MatchEvent, { type: 'server-
   }
 }
 
-export type UndoTarget = Exclude<MatchEvent['type'], 'undo' | 'lifecycle'> | LifecycleAction['type'] | 'notes';
+export type UndoTarget = Exclude<MatchEvent['type'], 'undo' | 'lifecycle'> | LifecycleAction['type'] | 'notes' | 'details';
 
 export interface MatchProjection {
   readonly score: MatchScore;
@@ -137,7 +137,9 @@ export function replayMatch(format: MatchFormat, firstServer: Side, events: read
       }
       // Point notes and scoring edits share one event type. Compare against
       // the version immediately before the edit, including after an Undo.
-      if (event === last && sameDecision(target.input, event.input)) undoTarget = 'notes';
+      if (event === last && sameDecision(target.input, event.input)) {
+        undoTarget = (target.input.observations?.notes ?? '') !== (event.input.observations?.notes ?? '') ? 'notes' : 'details';
+      }
       target.input = event.input;
       // Old points sometimes relied on the schedule. Keep their original server
       // with this edit so Undo can still restore the exact original history.

@@ -39,7 +39,9 @@ test('Unified call notes distinguish disputed and incorrect calls and keep attri
   const questionable = recordPoint(score, { type: 'winner-only', winner: 0,
     observations: { ...emptyObservations(), callIncorrect: false, callBy: 0 } }).point;
   assert.deepEqual(pointNoteLabels(both.observations, names), ['Call was disputed and incorrect · Call by Official']);
-  assert.equal(hasPointNotes(incorrect.observations), true);
+  assert.equal(hasPointNotes(incorrect.observations), false);
+  assert.equal(hasPointNotes({ ...emptyObservations(), rallyLength: '11-15', errorDirection: 'wide', notes: '  ' }), false);
+  assert.equal(hasPointNotes({ ...emptyObservations(), notes: 'Early contact' }), true);
   assert.deepEqual(pointNoteSummary([both, incorrect, questionable], names), [
     { title: 'Questionable calls', lines: ['Alex · 1', 'Jamie · 0'] },
     { title: 'Disputed calls', lines: ['Alex · 0', 'Jamie · 0', 'Official · 1'] },

@@ -162,17 +162,21 @@ fs.mkdirSync(output, { recursive: true });
     const pointNotes = 'Tablet point note: kept while editing in a short resized window.';
     await button('Add notes').click();
     await textbox('Notes').fill(pointNotes);
-    const mindset = page.getByRole('button', { name: 'Player observations', exact: true });
-    await mindset.click();
+    await expect(textbox('Notes')).toBeFocused();
+    await expect(button('Player observations')).toHaveCount(0);
     for (const size of [...sizes, { width: 480, height: 360 }]) {
       await resize(size, { dialog: true });
       await expect(textbox('Notes')).toHaveValue(pointNotes);
-      await expect(mindset).toHaveAttribute('aria-expanded', 'true');
       await expect(page.getByTestId('save-point-notes')).toBeInViewport({ ratio: 1 });
     }
     await screenshot('tablet-point-notes-short.png');
     await page.getByTestId('save-point-notes').click();
     await expect(page.getByTestId('save-point-notes')).toHaveCount(0);
+    await button('Point details').click();
+    await expect(textbox('Notes')).toHaveCount(0);
+    await button('Player observations').click();
+    await expect(page.getByTestId('save-point-extras')).toBeInViewport({ ratio: 1 });
+    await button('Cancel').click();
     await score('15', '0');
     console.log('PASS Unsaved match and point notes survive resize; short dialogs remain bounded and save actions stay reachable');
 

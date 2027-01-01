@@ -19,6 +19,7 @@ export function PointActions({ state, id, observations }: {
   return <Row style={{ gap: 6 }}>
     {canRecord && <Button compact icon="edit" disabled={busy} onPress={() => openPointPanel('edit-point', id)}>Edit point</Button>}
     <Button compact icon="note" disabled={busy} onPress={() => openPointPanel('point-notes', id)}>{hasPointNotes(observations) ? 'Edit notes' : 'Add notes'}</Button>
+    <Button compact quiet icon="sliders" label="Point details" disabled={busy} onPress={() => openPointPanel('point-extras', id)}>Details</Button>
   </Row>;
 }
 

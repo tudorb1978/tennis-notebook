@@ -3,7 +3,7 @@ import React, { useRef } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Content, Row, useLayout, useTheme } from './kit.tsx';
-import { PointNotesEditor } from './ObservationForm.tsx';
+import { PointAnnotationEditor } from './ObservationForm.tsx';
 import { OutcomeGuide } from './OutcomeGuide.tsx';
 import { MoreShotOptions } from './LastShotCard.tsx';
 import { revealFocusedInput, useKeyboardReveal } from './keyboard.ts';
@@ -21,7 +21,8 @@ export function NotebookDialogs({ state, errorBlock }: { state: NotebookControll
     saveSelectedPoint, endingDraft, allowServeStroke, stroke
   } = state;
   const modalScroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  useKeyboardReveal(modalScroll, (panel !== null || guideOpen || strokeMenuOpen) && panel?.kind !== 'point-notes');
+  const annotation = panel?.kind === 'point-notes' || panel?.kind === 'point-extras' ? panel.kind : null;
+  useKeyboardReveal(modalScroll, (panel !== null || guideOpen || strokeMenuOpen) && !annotation);
   const closeLabel = strokeMenuOpen ? 'Close' : panel?.kind === 'backup-parts' || panel?.kind === 'point-details' ? 'Back'
     : panel?.kind === 'observations' || panel?.kind === 'settings' || panel?.kind === 'pdf-ready' ? 'Done' : 'Cancel';
   const close = () => {
@@ -43,8 +44,8 @@ export function NotebookDialogs({ state, errorBlock }: { state: NotebookControll
             borderColor: c.line, backgroundColor: c.card }}>
             <Button quiet compact icon={closeLabel === 'Back' ? 'chevron-left' : 'close'} disabled={busy} onPress={closePanel}>{closeLabel}</Button>
           </Row>}
-          {panel?.kind === 'point-notes' && selectedEntry && record && !guideOpen ? <PointNotesEditor
-            key={selectedEntry.id} input={selectedEntry.input} names={[record.players[0].name, record.players[1].name]}
+          {annotation && selectedEntry && record && !guideOpen ? <PointAnnotationEditor
+            key={formKey} kind={annotation} input={selectedEntry.input} names={[record.players[0].name, record.players[1].name]}
             busy={busy} errorBlock={errorBlock} onSave={saveSelectedPoint}
           /> : <ScrollView ref={modalScroll} key={formKey} keyboardShouldPersistTaps="handled"
             style={{ flexShrink: 1, minHeight: 0, ...(guideOpen ? { display: 'none' } : {}) }}

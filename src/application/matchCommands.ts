@@ -110,9 +110,11 @@ export function undoMatch(match: MatchRecord, id: string): MatchRecord {
   const previous = preserveLegacyServerOrder(match);
   const last = projection.adjustments.at(-1);
   const undoSwitch = last?.type === 'server-change' && last.id === projection.lastActionId;
+  const preserveDraft = projection.undoTarget === 'observation' || projection.undoTarget === 'edit-observation'
+    || projection.undoTarget === 'notes' || projection.undoTarget === 'details';
   return { ...previous, ...(undoSwitch ? { serverOrderSwitched: !previous.serverOrderSwitched } : {}),
     events: undoLast(match.format, match.firstServer, match.events, id),
-    draft: projection.undoTarget === 'observation' || projection.undoTarget === 'edit-observation' || projection.undoTarget === 'notes' ? match.draft : emptyDraft() };
+    draft: preserveDraft ? match.draft : emptyDraft() };
 }
 
 // Back can leave answers in the draft even when the cursor is on the first serve.

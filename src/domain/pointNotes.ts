@@ -31,8 +31,7 @@ export function questionableCallSources(observations?: PointObservations): reado
 }
 
 export function hasPointNotes(observations?: PointObservations) {
-  return Boolean(observations && (observations.notes.trim() || observations.errorDirection || observations.disputed || observations.callIncorrect || rallyLengthOf(observations)
-    || questionableCallSources(observations).length || observations.incidents?.some(notes => notes.length > 0)));
+  return Boolean(observations?.notes.trim());
 }
 
 function uniqueAllowed(values: unknown, allowed: readonly unknown[]): boolean {
