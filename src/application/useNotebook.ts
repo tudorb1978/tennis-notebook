@@ -2,9 +2,8 @@ import { defaultFavourites, toggleIncident, type Incident, type Ongoing, type Pe
 import { activeExtras, questionsForPoint, updateExtras } from '../domain/pointDetails.ts';
 import type { ServeFaultType, RecordingExtras } from '../domain/pointDetails.ts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { previewEdit } from '../domain/history.ts';
-import type { EditImpact, MatchEvent } from '../domain/history.ts';
-import { canChooseServe, decidePoint, finalHitter } from '../domain/pointDecision.ts';
+import type { MatchEvent } from '../domain/history.ts';
+import { canChooseServe, decidePoint, finalHitter, sameDecision } from '../domain/pointDecision.ts';
 import { clearReturn, emptyObservations, pointWinner } from '../domain/points.ts';
 import type { PointInput, PointObservations, Stroke } from '../domain/points.ts';
 import { activeProjection, matchSummary } from '../storage/validateHistory.ts';
@@ -376,7 +375,6 @@ export function useNotebook(dependencies: NotebookDependencies) {
       range, recordedAt: dependencies.now() }, () => setPanel(null));
   };
   const openPointPanel = (kind: PointPanel, id: string) => {
-    if (!canRecord && kind === 'edit-point') return;
     setSavedPoint(null);
     setError(''); setPanel({ kind, id });
   };
@@ -390,24 +388,22 @@ export function useNotebook(dependencies: NotebookDependencies) {
   const openMatchNotes = (match: MatchRecord) => openMatchEditor(match, 'match-notes');
   const editPreMatch = (match: UnstartedMatchRecord, kind: PreMatchSetting) => openMatchEditor(match, kind);
   const savePreMatch = (change: PreMatchChange) => mutate(m => changePreMatchSettings(m, change), finishMatchEditor);
-  const saveSelectedPoint = (input: PointInput, confirmed = false): EditImpact | null => {
-    if (!record || record.firstServer === null || !projection || !selectedEntry || (!canRecord && panel?.kind !== 'point-notes' && panel?.kind !== 'point-extras')) return null;
-    // Opening a note and saving it unchanged should leave Undo on the last real action.
-    if (panel?.kind === 'point-notes' && (selectedEntry.input.observations?.notes ?? '') === input.observations?.notes) {
+  const savePointAnnotations = (observations: PointObservations) => {
+    if (!selectedEntry || (panel?.kind !== 'point-notes' && panel?.kind !== 'point-extras')) return;
+    // Saving an unchanged note should leave Undo on the last real action.
+    if (panel.kind === 'point-notes' && (selectedEntry.input.observations?.notes ?? '') === observations.notes) {
       setPanel(null);
-      return null;
+      return;
     }
-    const event: MatchEvent = { id: dependencies.createId(), type: 'edit-point', targetId: selectedEntry.id, input };
-    if (!confirmed && pointWinner(input) !== selectedEntry.point.winner) {
-      const impact = previewEdit(projection, record.firstServer, record.events, event);
-      if (impact) return impact;
+    const input = { ...selectedEntry.input, observations };
+    if (!sameDecision(selectedEntry.input, input)) {
+      setError('Notes and details cannot change how the point was played.');
+      return;
     }
-    void addEvent(event, () => {
+    void addEvent({ id: dependencies.createId(), type: 'edit-point', targetId: selectedEntry.id, input }, () => {
       setPanel(null);
-      setNotice(panel?.kind === 'point-notes' ? 'Point notes saved.'
-        : panel?.kind === 'point-extras' ? 'Point details saved.' : 'Point updated.');
+      setNotice(panel.kind === 'point-notes' ? 'Point notes saved.' : 'Point details saved.');
     });
-    return null;
   };
   const selectPointDetail = (pending: MatchDraft['pending']) => mutate(m => changePointDetail(m, pending), notifyEntrySaved);
   const stroke = (value: Stroke) => {
@@ -505,7 +501,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
     dismissSavedPoint, home, openMatch, closePanel, handleBack, togglePointServer,
     showSetup, showPlayerReport, saveSetup, editPreMatch, savePreMatch, startMatch, recheckLibrary, renamePlayer, deletePlayer,
     favourites, saveFavourites, markIncident, changeObservation, editPeriod,
-    openPointPanel, openMatchNotes, saveSelectedPoint, saveWithoutReturn, selectPointDetail, stroke, saveServiceEnding,
+    openPointPanel, openMatchNotes, savePointAnnotations, saveWithoutReturn, selectPointDetail, stroke, saveServiceEnding,
     saveDraft, recordReturnEnding, skipServiceDetail, skipToLastShot, revisitService, stepBack, showUndo, undo,
     pauseMatch: () => addLifecycle({ type: 'suspend' }), resumeMatch: () => addLifecycle({ type: 'resume' }),
     reloadSavedRecords, retrySave, showMatchDetails, saveMatchDetails, deleteMatch, saveMatchNotes,

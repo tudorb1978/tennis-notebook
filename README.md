@@ -11,8 +11,8 @@ Phase 7 is on hold. Work through these areas with the parent before adding new a
 1. **Complete** — Before play, you can add match notes and review or change the format and recording depth.
 2. Previous point and its most frequent actions.
 3. Behaviour on the recording screen. Review access to quick incidents and ongoing observations alongside the previous point, without slowing down scoring.
-4. Editing a saved point.
-5. Undo and recovery from recording mistakes.
+4. **Complete** — Use Back to previous point to change the last result. History and match reports offer Notes and Details only for each point.
+5. **Complete** — Back to previous point handles recording mistakes. Undo still reverses the latest saved action.
 6. Match statistics and reports.
 
 After the sixth review, remind the parent to revisit Phase 7. The focus is progress over time on serve, forehand and backhand, including returns with their respective strokes, and helping parents understand the four battles.
@@ -59,7 +59,7 @@ The first native trial device is an Android phone. Phone and tablet layouts shar
 
 ## Current stage
 
-The Android application implements Quick endings with stroke selection, six match presets, player profiles, offline match history and recovery, serve and return observations, stroke statistics, point details and edits, undo, active-stage score adjustments, suspension, retirement, and abandonment. It includes JSON backup/restore and PDF/CSV report exports.
+The Android application implements Quick endings with stroke selection, six match presets, player profiles, offline match history and recovery, serve and return observations, stroke statistics, point notes and details, previous-point corrections, undo, active-stage score adjustments, suspension, retirement, and abandonment. It includes JSON backup/restore and PDF/CSV report exports.
 
 SQLite saves each recording action before the app advances the score. Pending stroke selections and serve observations are also persisted. The existing JavaScript and Flutter projects remain reference material.
 

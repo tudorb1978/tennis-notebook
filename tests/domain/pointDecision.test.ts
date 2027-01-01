@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { appendEvent, editImpact, replayMatch, undoLast } from '../../src/domain/history.ts';
+import { appendEvent, replayMatch, undoLast } from '../../src/domain/history.ts';
 import type { MatchEvent } from '../../src/domain/history.ts';
 import { canChooseServe, decidePoint, finalHitter } from '../../src/domain/pointDecision.ts';
 import { clearReturn, emptyObservations, pointWinner } from '../../src/domain/points.ts';
@@ -79,7 +79,7 @@ test('A missed return must agree with the winner and final shot until explicitly
   }
 });
 
-test('An edit across sets previews point 17 and preserves later service through reload and undo', () => {
+test('An edit across sets preserves later service through reload and undo', () => {
   for (const actualServer of [undefined, 0, 1] as const) {
     const events: MatchEvent[] = Array.from({ length: 16 }, (_, i) => ({
       id: String(i + 1), type: 'point', input: { type: 'winner-only', winner: 0 },
@@ -88,38 +88,33 @@ test('An edit across sets previews point 17 and preserves later service through 
     const before = replayMatch(format, 0, events);
     const edited = appendEvent(format, 0, events, { id: 'edit', type: 'edit-point', targetId: '16', input: { type: 'winner-only', winner: 1 } });
     const after = replayMatch(format, 0, JSON.parse(JSON.stringify(edited)));
-    const impact = editImpact(before, after, '16')!;
-    assert.deepEqual([impact.first, impact.last, impact.count], [17, 17, 1]);
-    assert.equal(impact.before.current!.index, 1);
-    assert.equal(impact.after.current!.index, 0);
-    assert.deepEqual(impact.after.current!.games, [3, 0]);
-    assert.deepEqual(impact.after.current!.points, [3, 2]);
+    assert.equal(before.score.current!.index, 1);
+    assert.equal(after.score.current!.index, 0);
+    assert.deepEqual(after.score.current!.games, [3, 0]);
+    assert.deepEqual(after.score.current!.points, [3, 2]);
     assert.equal(before.points[16]!.server, after.points[16]!.server);
     assert.deepEqual(replayMatch(format, 0, undoLast(format, 0, edited, 'undo')).points, before.points);
   }
 });
 
-test('In-game edits stay quiet, while entering or leaving a tie-break shows the affected range', () => {
+test('Replay of saved corrections reconstructs the start of a tie-break', () => {
   const events: MatchEvent[] = [{ type: 'correction', id: 's', reason: 'Catch up',
     correction: { games: [3, 2], points: [0, 3], nextServer: 1 } }];
   for (const id of ['a', 'b', 'c']) events.push({ type: 'point', id, input: { type: 'winner-only', winner: 1 } });
   const before = replayMatch(format, 0, events);
   const change = (targetId: string) => replayMatch(format, 0, appendEvent(format, 0, events,
     { id: 'e', type: 'edit-point', targetId, input: { type: 'winner-only', winner: 0 } }));
-  assert.equal(editImpact(before, change('b'), 'b'), null);
-  const impact = editImpact(before, change('a'), 'a')!;
-  assert.deepEqual([impact.first, impact.last], [2, 3]);
+  assert.equal(before.points[1]?.context.phase, 'set-tie-break');
+  assert.equal(change('b').points[1]?.context.phase, 'set-tie-break');
+  assert.equal(change('a').points[1]?.context.phase, 'game');
 });
 
-test('Correcting the last point to finish a match requires review even without later points', () => {
+test('Changing the previous point can finish a match', () => {
   const single = presets['fast4-single'];
   const events: MatchEvent[] = [
     { id: 's', type: 'correction', reason: 'Catch up', correction: { games: [3, 0], points: [3, 0], nextServer: 0 } },
     { id: 'p', type: 'point', input: { type: 'winner-only', winner: 1 } },
   ];
-  const before = replayMatch(single, 0, events);
   const edited = appendEvent(single, 0, events, { id: 'e', type: 'edit-point', targetId: 'p', input: { type: 'winner-only', winner: 0 } });
-  const impact = editImpact(before, replayMatch(single, 0, edited), 'p')!;
-  assert.equal(impact.count, 0);
-  assert.equal(impact.after.status, 'completed');
+  assert.equal(replayMatch(single, 0, edited).score.status, 'completed');
 });

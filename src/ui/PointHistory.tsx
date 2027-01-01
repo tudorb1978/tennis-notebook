@@ -8,22 +8,21 @@ import { pointEntry } from '../reports/pointByPoint.ts';
 import { Button, Card, Eyebrow, Heading, Notice, Row, Stack, T, useTheme } from './kit.tsx';
 import type { NotebookController } from '../application/useNotebook.ts';
 
-type PointControls = Pick<NotebookController, 'canRecord' | 'busy' | 'openPointPanel'>;
+type PointControls = Pick<NotebookController, 'busy' | 'openPointPanel'>;
 
 export function PointActions({ state, id, observations }: {
   state: PointControls;
   id: string;
   observations?: PointObservations | undefined;
 }) {
-  const { canRecord, busy, openPointPanel } = state;
+  const { busy, openPointPanel } = state;
   return <Row style={{ gap: 6 }}>
-    {canRecord && <Button compact icon="edit" disabled={busy} onPress={() => openPointPanel('edit-point', id)}>Edit point</Button>}
     <Button compact icon="note" disabled={busy} onPress={() => openPointPanel('point-notes', id)}>{hasPointNotes(observations) ? 'Edit notes' : 'Add notes'}</Button>
     <Button compact quiet icon="sliders" label="Point details" disabled={busy} onPress={() => openPointPanel('point-extras', id)}>Details</Button>
   </Row>;
 }
 
-export function PointHistory({ state }: { state: PointControls & Pick<NotebookController, 'projection' | 'record' | 'setPanel'> }) {
+export function PointHistory({ state }: { state: PointControls & Pick<NotebookController, 'canRecord' | 'projection' | 'record' | 'setPanel'> }) {
   const c = useTheme();
   const { projection, record } = state;
   if (!projection || !record) return null;

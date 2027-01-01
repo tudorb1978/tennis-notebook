@@ -1,5 +1,5 @@
 import { observationTimeline, type ObservationChange, type PeriodEdit, type ObservationPeriod } from './observations.ts';
-import { changeLifecycle, correctCurrentStage, createScore, other } from './scoring.ts';
+import { changeLifecycle, correctCurrentStage, createScore } from './scoring.ts';
 import type { CurrentStage, LifecycleAction, MatchFormat, MatchScore, ScoreCorrection, Side } from './scoring.ts';
 import { normaliseRally } from './pointDetails.ts';
 import { decidePoint, sameDecision } from './pointDecision.ts';
@@ -259,48 +259,6 @@ export function prepareAppend(format: MatchFormat, firstServer: Side, events: re
   // JSON snapshots also isolate event inputs from later changes in UI drafts.
   const snapshot = JSON.parse(JSON.stringify(prepareEvent(format, firstServer, events, event))) as MatchEvent;
   return [...events, snapshot];
-}
-
-export interface EditImpact {
-  first: number;
-  last: number;
-  count: number;
-  before: MatchScore;
-  after: MatchScore;
-  from: RecordedPoint;
-  to: RecordedPoint;
-}
-
-export function previewEdit(before: MatchProjection, firstServer: Side, events: readonly MatchEvent[],
-  event: Extract<MatchEvent, { type: 'edit-point' }>): EditImpact | null {
-  const next = prepareEdit(before, event);
-  const after = replayMatch(before.score.format, firstServer, [...events, next]);
-  return editImpact(before, after, event.targetId);
-}
-
-export function expectedServer(point: RecordedPoint): Side {
-  return point.servedOutOfTurn ? other(point.server) : point.server;
-}
-
-/** Compare the point positions, not ordinary changes to the running score within a game. */
-export function editImpact(before: MatchProjection, after: MatchProjection, targetId: string): EditImpact | null {
-  const original = new Map(before.pointEntries.map(entry => [entry.id, entry.point]));
-  const affected: number[] = [];
-  const start = after.pointEntries.findIndex(entry => entry.id === targetId);
-  if (start < 0) throw new Error('The point being edited is no longer available.');
-  for (let i = start + 1; i < after.pointEntries.length; i++) {
-    const { id, point } = after.pointEntries[i]!;
-    const previous = original.get(id)!;
-    const a = previous.context, b = point.context;
-    if (a.stage !== b.stage || a.phase !== b.phase || a.games[0] !== b.games[0] ||
-        a.games[1] !== b.games[1] || expectedServer(previous) !== expectedServer(point)) affected.push(i + 1);
-  }
-  // Completing a match also locks scoring, even when the last point itself was edited.
-  if (!affected.length && after.score.status !== 'completed') return null;
-  const first = affected[0] ?? start + 1;
-  const entry = after.pointEntries[first - 1]!;
-  return { first, last: affected.at(-1) ?? first, count: affected.length,
-    before: before.score, after: after.score, from: original.get(entry.id)!, to: entry.point };
 }
 
 export function undoLast(format: MatchFormat, firstServer: Side, events: readonly MatchEvent[], undoId: string): readonly MatchEvent[] {

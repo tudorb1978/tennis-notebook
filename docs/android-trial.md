@@ -18,7 +18,7 @@ In **Point winner & last shot** mode, choose who won the point. Check the name a
 
 1. Record several forehand and backhand winners and errors. Check both players' breakdowns in Report.
 2. Close and reopen the app during a game. Try the same while the More shot types menu is open.
-3. Under Previous point or in History, use Edit point to correct a stroke and Add notes for observations, questionable calls, and disputes. Undo reverses the latest saved change.
+3. Use **Back to previous point** to correct the last stroke. In History or the match report, add a note or use **Details** to record a disputed call. Check that the score stays the same. Undo reverses the latest saved change during play.
 4. Switch to **Serve information, point winner & last shot**. Follow the single active question from serve to return, then finish the point. Try Not sure on a serve to enter the return, then try **Skip to winner** on another point to skip both questions. Use Back to revisit a choice, and reopen the app during an unfinished return to check recovery.
 5. If the players have the service order wrong, tap Switch server once. The switched order stays in place across points, games, sets and tie-breaks, including after reopening the app. Tap it again to switch back. Tap Adjust score to match the score in use on court and choose who serves next. Only recorded points contribute to statistics.
 6. Use Pause and Resume recording for a break in play. The clock starts at Start match, and the finished match report shows playing time with pauses deducted. Use Finish early for retirement or abandonment.

@@ -18,7 +18,7 @@ export function NotebookDialogs({ state, errorBlock }: { state: NotebookControll
   const c = useTheme();
   const {
     record, busy, panel, guideOpen, setGuideOpen, strokeMenuOpen, closePanel, selectedEntry,
-    saveSelectedPoint, endingDraft, allowServeStroke, stroke
+    savePointAnnotations, endingDraft, allowServeStroke, stroke
   } = state;
   const modalScroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const annotation = panel?.kind === 'point-notes' || panel?.kind === 'point-extras' ? panel.kind : null;
@@ -46,7 +46,7 @@ export function NotebookDialogs({ state, errorBlock }: { state: NotebookControll
           </Row>}
           {annotation && selectedEntry && record && !guideOpen ? <PointAnnotationEditor
             key={formKey} kind={annotation} input={selectedEntry.input} names={[record.players[0].name, record.players[1].name]}
-            busy={busy} errorBlock={errorBlock} onSave={saveSelectedPoint}
+            busy={busy} errorBlock={errorBlock} onSave={savePointAnnotations}
           /> : <ScrollView ref={modalScroll} key={formKey} keyboardShouldPersistTaps="handled"
             style={{ flexShrink: 1, minHeight: 0, ...(guideOpen ? { display: 'none' } : {}) }}
             contentContainerStyle={layout.dialogContent} onKeyboardDidShow={reveal} onLayout={reveal}>

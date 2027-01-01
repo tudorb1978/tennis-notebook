@@ -24,7 +24,7 @@ The dependency direction matters more than whether a component imports a domain 
 
 ## Recording and library calculations
 
-`useNotebook` stays mounted above recording, history and dialogs. The views receive the parts of the controller they need. Tab changes clear the previous confirmation. Point edits and help dialogs preserve the original point identity.
+`useNotebook` stays mounted above recording, history and dialogs. The views receive the parts of the controller they need. Tab changes clear the previous confirmation. Revisiting the previous point and adding notes or details preserve the original point identity.
 
 `activeProjection` checks one scoring history and shares its result with the save, confirmation and view. Its inputs are the event array, rules snapshot, first server and timing start. Active events and rules are frozen recursively. Create new snapshots for edits, corrections and undo. Each tap still writes its draft to SQLite with a revision check. The controller takes a shared lock before starting asynchronous work. It releases the lock even when a platform operation fails. A failed write can retry the original change without creating a second event.
 

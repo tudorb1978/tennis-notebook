@@ -9,7 +9,7 @@ import type { NotebookRepository, PreparedPDF } from './ports.ts';
 
 export type Screen = 'loading' | 'home' | 'setup' | 'match' | 'player-report';
 export type Tab = 'record' | 'history' | 'report';
-export type PointPanel = 'edit-point' | 'point-notes' | 'point-extras';
+export type PointPanel = 'point-notes' | 'point-extras';
 export type PreMatchSetting = 'edit-format' | 'edit-depth';
 type PreMatchReview =
   | { kind: 'open-unstarted-match'; match: UnstartedMatchRecord }

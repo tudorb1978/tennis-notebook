@@ -1,4 +1,4 @@
-import { serveFaultKeys, endsOnServeOrReturn, errorTypes, ownUnforcedError } from '../domain/pointDetails.ts';
+import { endsOnServeOrReturn, ownUnforcedError } from '../domain/pointDetails.ts';
 import { PointDetailChoices } from './PointDetails.tsx';
 import React, { useRef, useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
@@ -9,7 +9,7 @@ import type { Side } from '../domain/scoring.ts';
 import { questionableCallSources } from '../domain/pointNotes.ts';
 import { toggleIncident } from '../domain/observations.ts';
 import { IncidentChoices, ObservationPlayers } from './PlayerObservations.tsx';
-import { Button, Card, Choices, Content, Divider, Heading, InfoButton, playerBadgeColors, Row, Stack, T, Toggle, useLayout, useTheme } from './kit.tsx';
+import { Button, Card, Content, Divider, Heading, InfoButton, playerBadgeColors, Row, Stack, T, Toggle, useLayout, useTheme } from './kit.tsx';
 import { revealFocusedInput, useKeyboardReveal } from './keyboard.ts';
 import { Icon } from './Icon.tsx';
 
@@ -57,37 +57,13 @@ function PointNotesField({ value, onChange }: { value: string; onChange: (value:
   </>;
 }
 
-const faultOptions = serveFaultKeys.map(value => ({ value, label: errorTypes[value] }));
-
-export function ServeObservations({ value, ownServe, onChange }: {
-  value: PointObservations; ownServe: boolean; onChange: (value: PointObservations) => void;
-}) {
-  return <Stack>
-    <Choices label="First serve" value={value.firstServe} options={[{ value: 'in', label: 'In' }, { value: 'fault', label: 'Fault' }, { value: 'unknown', label: 'Not sure' }]}
-      onChange={firstServe => onChange({ ...value, firstServe, ...(firstServe !== 'fault' && {
-        firstFaultDirection: null, secondServe: 'unknown', ...(value.secondServe === 'fault' && { errorDirection: null }),
-      }) })} />
-    {value.firstServe === 'fault' && <>
-      {ownServe && <Choices compact label="First serve fault type" value={value.firstFaultDirection ?? 'unknown'} options={faultOptions}
-        onChange={firstFaultDirection => onChange({ ...value, firstFaultDirection })} />}
-      <Choices label="Second serve" value={value.secondServe} options={[{ value: 'in', label: 'In' }, { value: 'fault', label: 'Fault' }, { value: 'unknown', label: 'Not sure' }]}
-        onChange={secondServe => onChange({ ...value, secondServe,
-          ...((value.secondServe === 'fault') !== (secondServe === 'fault') && { errorDirection: null }) })} />
-      {ownServe && value.secondServe === 'fault' && <Choices compact label="Second serve fault type" value={value.errorDirection ?? 'unknown'} options={faultOptions}
-        onChange={errorDirection => onChange({ ...value, firstFaultDirection: value.firstFaultDirection ?? 'unknown', errorDirection })} />}
-    </>}
-    <Choices label="Return result" value={value.returnResult} options={[{ value: 'in', label: 'In' }, { value: 'winner', label: 'Return winner' }, { value: 'error', label: 'Missed' }, { value: 'unknown', label: 'Not sure' }]} onChange={returnResult => onChange({ ...value, returnResult })} />
-    <Choices label="Return stroke" value={value.returnStroke} options={[{ value: 'forehand', label: 'Forehand' }, { value: 'backhand', label: 'Backhand' }, { value: 'unknown', label: 'Not sure' }]} onChange={returnStroke => onChange({ ...value, returnStroke })} />
-  </Stack>;
-}
-
 export function PointAnnotationEditor({ input, kind, names, busy, errorBlock, onSave }: {
   input: PointInput;
   kind: 'point-notes' | 'point-extras';
   names: readonly [string, string];
   busy: boolean;
   errorBlock: React.ReactNode;
-  onSave: (input: PointInput) => void;
+  onSave: (observations: PointObservations) => void;
 }) {
   const layout = useLayout();
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -107,7 +83,7 @@ export function PointAnnotationEditor({ input, kind, names, busy, errorBlock, on
     <View style={layout.footer}>
       <View style={layout.footerContent}>
         <Button primary icon="check" style={{ flex: 1 }} testID={'save-' + kind} disabled={busy}
-          onPress={() => onSave({ ...input, observations })}>{writing ? 'Save notes' : 'Save details'}</Button>
+          onPress={() => onSave(observations)}>{writing ? 'Save notes' : 'Save details'}</Button>
       </View>
     </View>
   </>;
