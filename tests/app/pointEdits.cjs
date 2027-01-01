@@ -198,7 +198,7 @@ const { expect } = require(pw + '/test');
     console.log('PASS Edited serve errors use the same stroke options and double fault outcome as live entry');
 
     for (const step of ['first-in', 'return-in-forehand', 'recording-mode']) await tap(id(step));
-    await tap(button('Score'));
+    await tap(button('Point winner'));
     await expect(page.getByRole('checkbox')).toHaveCount(0);
     await tap(id('save-recording'));
     await tap(id('point-winner-1'));
@@ -274,7 +274,7 @@ const { expect } = require(pw + '/test');
 
     await tap(id('tab-record'));
     await tap(id('recording-mode'));
-    await tap(button('Score & last shot'));
+    await tap(button('Point winner & last shot'));
     await tap(id('extra-rallyLength'));
     await tap(id('extra-errorDirection'));
     await capture('recording-options');

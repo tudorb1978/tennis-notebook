@@ -18,7 +18,20 @@ import { Button, Card, Checkbox, Choices, Divider, Field, Heading, Notice, playe
 import { ScreenTitle, SectionTitle } from './ScreenTitle.tsx';
 import { Icon } from './Icon.tsx';
 
-export const modeOptions: { value: RecordingMode; label: string }[] = [{ value: 'score', label: 'Score' }, { value: 'endings', label: 'Score & last shot' }, { value: 'detailed', label: 'Score, serve & last shot' }];
+export const modeOptions: { value: RecordingMode; label: string; detail: string }[] = [
+  {
+    value: 'score', label: 'Point winner',
+    detail: 'Track the score, points won by each player and match momentum.',
+  },
+  {
+    value: 'endings', label: 'Point winner & last shot',
+    detail: 'Adds a breakdown of winners, unforced errors and forced errors by stroke.',
+  },
+  {
+    value: 'detailed', label: 'Serve information, point winner & last shot',
+    detail: 'Adds serve percentages, points won on first and second serves, and return stats by stroke.',
+  },
+];
 const surfaces = ['Clay', 'Artificial clay', 'Grass', 'Artificial grass (astro turf)', 'Acrylic', 'Tarmac', 'Carpet', 'Other'];
 
 function MatchContextFields({ values, update, dateRef }: { dateRef?: React.Ref<React.ComponentRef<typeof TextInput>>; values: MatchDetails; update: (details: Partial<MatchDetails>) => void }) {
@@ -103,12 +116,6 @@ const setupFormats: { id: PresetId; title: string; detail: string }[] = [
   { id: 'normal-best-of-three', title: 'Best of 3 normal sets', detail: 'First to two sets · full deciding set' },
   { id: 'single-tiebreak', title: 'Single tie-break', detail: 'Play to 7, 10 or a custom target' },
 ];
-
-const modeDetails: Record<RecordingMode, string> = {
-  score: 'Record who won each point.',
-  endings: 'Record the winning shot or error on each point.',
-  detailed: 'Record serves, returns and how each point ended.',
-};
 
 function SetupOption({ testID, title, detail, selected, disabled, onPress }: {
   testID: string; title: string; detail: string; selected: boolean; disabled: boolean; onPress: () => void;
@@ -204,7 +211,7 @@ function RecordingOptions({ mode, extras = noExtras, busy, onMode, onExtras }: {
     ['rallyLength', 'Rally length', 'Estimate the number of shots.'],
   ] as const;
   return <View style={{ gap: 7 }}>
-    {modeOptions.map(({ value, label }) => <SetupOption key={value} testID={`recording-depth-${value}`} title={label} detail={modeDetails[value]}
+    {modeOptions.map(({ value, label, detail }) => <SetupOption key={value} testID={`recording-depth-${value}`} title={label} detail={detail}
       selected={mode === value} disabled={busy} onPress={() => onMode(value)} />)}
     {mode !== 'score' && <View style={{ gap: 4, marginTop: 6 }}>
       {mode === 'detailed' && <>

@@ -18,11 +18,11 @@ Remember useful defaults and offer a rematch shortcut that copies relevant setup
 
 ### Recording depth
 
-| Mode | Information requested | Intended use |
+| Mode | What you record | Stats available |
 | --- | --- | --- |
-| Score | Point winner | Busy periods or simple scorekeeping |
-| Score & last shot | Point winner, final-shot outcome, and stroke | The basic paper chart workflow |
-| Score, serve & last shot | Serve attempts, optional return details, and point ending with stroke | More detailed performance analysis |
+| Point winner | Who won each point | Score, points won by each player and match momentum |
+| Point winner & last shot | How the point ended and which stroke was played | Adds winners, unforced errors and forced errors by stroke |
+| Serve information, point winner & last shot | Serve attempts, returns and the last shot | Adds serve percentages, points won on first and second serves, and returns by stroke |
 
 In either last-shot mode, **Ask after the point** offers two optional checkboxes. Both start off for a new event. Adding another match to an event carries forward the last match’s choices. During play, open **Recording** to change them and tap **Save settings**.
 
@@ -43,7 +43,7 @@ Allow the observer to change depth during a match. Previously unrecorded informa
 
 Keep the score, current server, and player names visible. Distinguish the official point outcome from the observer's description of the rally.
 
-In Score mode, tap the player who won. After a point saves, the app ignores a repeat tap on the same scoring choice for 300 milliseconds. You can still choose a different outcome or undo the last point immediately during play. In Score & last shot mode, find the player who hit the last shot. Tap Forehand or Backhand on the Unforced error, Winner or Forced error row. This saves the point and awards it to the hitter for a winner or to the other player for an error.
+In **Point winner** mode, tap the player who won. After a point saves, the app ignores a repeat tap on the same scoring choice for 300 milliseconds. You can still choose a different outcome or undo the last point immediately during play. In **Point winner & last shot** mode, find the player who hit the last shot. Tap Forehand or Backhand on the Unforced error, Winner or Forced error row. This saves the point and awards it to the hitter for a winner or to the other player for an error.
 
 The cards follow scoreboard order. Lime and blue identify players. Both players share the same row order and colours. Unforced errors use a red cross, winners a green bolt and forced errors an amber shield.
 
@@ -51,7 +51,7 @@ Each row has a three-dot menu for Volley, Overhead, Other and I'm not sure. The 
 
 If only the point winner is known, tap the player's name under **Not sure how it ended?** to record the point with the ending and stroke unknown.
 
-In Score, serve & last shot mode, show both serves on one card. Tap **In** or **Ace** in the appropriate row, or **Double fault**. Any second-serve choice also records a first fault. When recording live, optionally tap **Fault** in the first row to save the first fault and focus on the second serve. **Back** restores both rows. An ace or double fault finishes the point immediately.
+In **Serve information, point winner & last shot** mode, both serves appear on one card. Tap **In** or **Ace** in the appropriate row, or **Double fault**. Any second-serve choice also records a first fault. When recording live, optionally tap **Fault** in the first row to save the first fault and focus on the second serve. **Back** restores both rows. An ace or double fault finishes the point immediately.
 
 Enable **Serve fault type** in match setup or **Recording** to see **Long**, **Wide**, **Net** and **Not sure** for your player’s faults. The first row records the miss and leaves the second serve to play. The double fault row awards the opponent the point and records one unforced serve error using the same direction. **Not sure** records a fault with unknown direction. **Serve unknown** skips the serve result. Going straight to any second-serve option records the first fault with an unknown direction.
 
@@ -107,8 +107,8 @@ The old stack of serve, return and winner cards could push the last shot choices
 
 | Situation | Taps | What to try |
 | --- | ---: | --- |
-| Score | 1 | Tap the winning player. |
-| Score & last shot | 1 | Tap Forehand or Backhand on the correct row for the hitter. |
+| Point winner | 1 | Tap the winning player. |
+| Point winner & last shot | 1 | Tap Forehand or Backhand on the correct row for the hitter. |
 | Detailed, ace | 1 | Tap Ace in the first or second serve row. |
 | Detailed, double fault | 1 | Tap Double fault. |
 | Detailed, either serve in and missed return | 2 | Tap In, then the stroke in the appropriate missed return row. |

@@ -8,7 +8,7 @@ The app should eventually be usable by other families. Player and match records 
 
 Phase 7 is on hold. Work through these areas with the parent before adding new analysis.
 
-1. Before play, including match notes during setup and warm-up.
+1. **Complete** — Before play, you can add match notes and review or change the format and recording depth.
 2. Previous point and its most frequent actions.
 3. Behaviour on the recording screen. Review access to quick incidents and ongoing observations alongside the previous point, without slowing down scoring.
 4. Editing a saved point.

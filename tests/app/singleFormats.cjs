@@ -22,6 +22,9 @@ const output = process.env.TEST_OUTPUT || '/tmp';
   try {
     await page.goto(process.env.APP_URL || 'http://localhost:8093');
     await tap('new-match');
+    await expect(id('recording-depth-score')).toContainText('points won by each player and match momentum');
+    await expect(id('recording-depth-endings')).toContainText('winners, unforced errors and forced errors by stroke');
+    await expect(id('recording-depth-detailed')).toContainText('points won on first and second serves, and return stats by stroke');
     await id('new-player-name').fill('Alex');
     await id('opponent-name').fill('Jamie');
     await page.getByLabel('Tournament or group').fill('Winter Singles');
@@ -35,7 +38,7 @@ const output = process.env.TEST_OUTPUT || '/tmp';
     await tap('fast4-single');
     await tap('save-match');
     await expect(id('edit-format')).toContainText('One FAST4 set');
-    await expect(id('edit-depth')).toContainText('Score & last shot');
+    await expect(id('edit-depth')).toContainText('Point winner & last shot');
     await capture('saved');
     await tap('edit-format');
     await tap('single-tiebreak');

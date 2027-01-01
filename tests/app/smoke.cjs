@@ -336,18 +336,18 @@ const output=process.env.TEST_OUTPUT||'/tmp';
     console.log('PASS Common shots save in one tap; rare, unknown and serve outcomes retain their distinct statistics');
 
     const recordingMode=page.getByTestId('recording-mode');
-    await expect(button('Score, serve & last shot')).toHaveCount(0);
-    await expect(recordingMode).toHaveText('Recording · Score & last shot');
-    await recordingMode.click();await button('Score').click();await button('Save settings').click();
+    await expect(button('Serve information, point winner & last shot')).toHaveCount(0);
+    await expect(recordingMode).toHaveText('Recording · Point winner & last shot');
+    await recordingMode.click();await button('Point winner').click();await button('Save settings').click();
     await pickWinner(0);await points('40','15');await pointSaved('40–15','Set 1 · Games 0–0',0);
     await page.getByTestId('undo').click();await points('30','15');await noPointSaved();
-    await recordingMode.click();await button('Score & last shot').click();await button('Save settings').click();await idle();
-    await expect(recordingMode).toHaveText('Recording · Score & last shot');
+    await recordingMode.click();await button('Point winner & last shot').click();await button('Save settings').click();await idle();
+    await expect(recordingMode).toHaveText('Recording · Point winner & last shot');
     await recordingMode.scrollIntoViewIfNeeded();await expect(matchClock).toBeInViewport();
-    await recordingMode.click();await expect(button('Score & last shot')).toBeVisible();
-    await button('Cancel').click();await expect(button('Score, serve & last shot')).toHaveCount(0);
-    await recordingMode.click();await button('Score, serve & last shot').click();await button('Save settings').click();await idle();
-    await expect(recordingMode).toHaveText('Recording · Score, serve & last shot');
+    await recordingMode.click();await expect(button('Point winner & last shot')).toBeVisible();
+    await button('Cancel').click();await expect(button('Serve information, point winner & last shot')).toHaveCount(0);
+    await recordingMode.click();await button('Serve information, point winner & last shot').click();await button('Save settings').click();await idle();
+    await expect(recordingMode).toHaveText('Recording · Serve information, point winner & last shot');
     await serviceQuestion('first-serve');await expect(page.getByTestId('service-let')).toHaveCount(0);
     for (const label of ['First serve in','First serve ace','First serve fault','Second serve in','Second serve ace','Double fault'])
       await expect(button(label)).toBeVisible();
