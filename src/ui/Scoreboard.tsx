@@ -68,7 +68,8 @@ export function Scoreboard({ compact, tight, hideEvent, record, score, timing, a
     if (score.current.phase === 'match-tie-break') columns.push({ label: tieLabel, values: pointLabels(score), large: true });
     else { columns.push({ label: `Set ${score.current.index + 1}`, values: score.current.games.map(String) as [string, string], large: false }); columns.push({ label: 'Points', values: pointLabels(score), large: true }); }
   }
-  const overridden = persistentServerOrder(record, score.current?.server);
+  const overridden = record.draft.revisingPointId && !reportView
+    ? record.draft.actualServer !== score.current?.server : persistentServerOrder(record, score.current?.server);
   const serving = score.status === 'in-progress' && !reportView && !awaitingServer
     ? currentServer(record, score.current!.server) : null;
   const stakes = showPointStakes ? pointStakes(score, serving ?? undefined).map(pressureLabels) : null;

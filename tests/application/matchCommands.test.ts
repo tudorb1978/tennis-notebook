@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   appendMatchEvent, backDraftService, canRecordMatch, changeDraftObservations, changePreMatchSettings, createMatch, pendingServerCheck, scoreAdjustment,
-  preparePointInput, selectPointDetail, selectStrokeInput, serviceEndingInput, skipDraftService, selectServer, undoMatch,
+  finishPointEntry, hasPointProgress, preparePointInput, revisitPreviousPoint, selectPointDetail, selectStrokeInput, serviceEndingInput, skipDraftService, selectServer, undoMatch,
 } from '../../src/application/matchCommands.ts';
 import type { CommandRuntime, SetupValues } from '../../src/application/matchCommands.ts';
 import { replayMatch } from '../../src/domain/history.ts';
@@ -434,4 +434,54 @@ test('A custom tie-break is saved, inherited and independently adjustable for th
   for (const pointsToWin of [0, -2, 3.5, NaN]) {
     assert.throws(() => createMatch({ ...setup, tieBreak: { pointsToWin, winBy: 1 } }, [player], null, runtime()), /target/);
   }
+});
+
+test('Revisiting preserves the original server, tags and point ID even after a service switch', () => {
+  const observations = { ...emptyObservations(), notes: 'Attacked the net', incidents: [['reset'], []],
+    firstServe: 'in', returnResult: 'in', returnStroke: 'backhand', rallyLength: '11-15' } as const;
+  const original = savePoint(fixture(), {
+    type: 'ending', actor: 0, ending: 'winner', stroke: 'forehand', observations,
+  }, 'original');
+  const switched = selectServer(original, 1, 'switch');
+  const reopened = revisitPreviousPoint(switched);
+  validateMatch(structuredClone(reopened));
+  assert.equal(reopened.events, switched.events);
+  assert.equal(reopened.draft.actualServer, 0);
+  assert.deepEqual(reopened.draft.pending, { winner: 0 });
+  const input = preparePointInput(reopened, {
+    type: 'ending', actor: 0, ending: 'winner', stroke: 'volley', observations: reopened.draft.observations,
+  });
+  const saved = finishPointEntry(reopened, 'change', { input, recordedAt: now });
+  validateMatch(saved);
+  const projection = activeProjection(saved as StartedMatchRecord);
+  assert.equal(projection.points.length, 1);
+  assert.equal(projection.pointEntries[0]?.id, 'original');
+  assert.equal(projection.points[0]?.stroke, 'volley');
+  assert.equal(projection.points[0]?.server, 0);
+  assert.deepEqual(projection.points[0]?.observations, observations);
+  assert.equal(saved.serverOrderSwitched, true);
+  assert.deepEqual(saved.draft, emptyDraft());
+  const next = preparePointInput(saved, { type: 'ace', actor: 1 });
+  assert.equal(next.actualServer, 1);
+});
+
+test('Previous point warning includes skipped steps and answers left after going back', () => {
+  const match = fixture();
+  assert.equal(hasPointProgress(match.draft), false);
+  assert.equal(hasPointProgress(skipDraftService(match).draft), true);
+  assert.equal(hasPointProgress(selectPointDetail(match, { winner: 0 }).draft), true);
+  const served = changeDraftObservations(match, { ...emptyObservations(), firstServe: 'in' });
+  assert.equal(hasPointProgress(backDraftService(served).draft), true);
+});
+
+test('Double faults can be reopened without persisting a second fault in an unfinished draft', () => {
+  const observations = { ...emptyObservations(), firstServe: 'fault', secondServe: 'fault',
+    firstFaultDirection: 'net', errorDirection: 'wide', notes: 'Wind gust' } as const;
+  const reopened = revisitPreviousPoint(savePoint(fixture(), { type: 'double-fault', actor: 0, observations }, 'df'));
+  validateMatch(reopened);
+  assert.equal(reopened.draft.observations.firstFaultDirection, 'net');
+  assert.equal(reopened.draft.observations.notes, 'Wind gust');
+  assert.equal(reopened.draft.observations.secondServe, 'unknown');
+  assert.equal(reopened.draft.observations.errorDirection, null);
+  assert.throws(() => validateMatch({ ...reopened, draft: { ...reopened.draft, revisingPointId: 'wrong' } }), /previous point/);
 });

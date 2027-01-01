@@ -131,6 +131,8 @@ At the start of each new set, set tie-break or match tie-break, and after a scor
 
 **Switch server** reverses the service order until you switch it again. Normal game and tie-break rotation continues within that order across set boundaries and app restarts. A switch affects future points only. Confirming the expected server leaves the order unchanged.
 
+Choose **Back to previous point** to revisit the last saved point. If you’ve started entering the current point, you’ll be asked before its details are discarded. The scoreboard shows the score before the previous point, with its original server. In **Point winner** mode, choose the winner again. In either last-shot mode, the winner is already selected. Use the progress bar to change the winner, serve or return. Choose **Cancel changes** to keep the original point. Saving replaces the point and keeps its notes and observations. If a score adjustment follows the point, undo that adjustment before changing the winner.
+
 Between points, Undo reverses the latest saved action. On Return, Winner and Last shot, use the progress bar to correct earlier choices. The only on-screen Back button during point entry is on the second serve after a first fault. Undo is also hidden in History and Report while a question is in progress to avoid deleting both a draft and a saved action. Earlier points can also be edited through a point history. Preview score and service-order consequences when changing an earlier winner, particularly across game and set boundaries.
 
 Treat a point with a known winner but unknown details differently from a score jump over an unknown number of points. Neither should invent serve or shot statistics.

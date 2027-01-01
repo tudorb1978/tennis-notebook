@@ -85,6 +85,7 @@ export type UndoTarget = Exclude<MatchEvent['type'], 'undo' | 'lifecycle'> | Lif
 
 export interface MatchProjection {
   readonly score: MatchScore;
+  readonly scoreBeforeLastPoint: MatchScore | null;
   readonly points: readonly RecordedPoint[];
   readonly pointEntries: readonly { id: string; input: PointInput; point: RecordedPoint }[];
   readonly stats: ReturnType<typeof summarisePoints>;
@@ -100,6 +101,7 @@ export interface MatchProjection {
 
 export function replayMatch(format: MatchFormat, firstServer: Side, events: readonly MatchEvent[], startedAt?: string): MatchProjection {
   let score = createScore(format, firstServer);
+  let scoreBeforeLastPoint: MatchScore | null = null;
   const points: RecordedPoint[] = [];
   const pointEntries: { id: string; input: PointInput; point: RecordedPoint }[] = [];
   const timeline = observationTimeline();
@@ -161,6 +163,7 @@ export function replayMatch(format: MatchFormat, firstServer: Side, events: read
       if (!entry) return;
       const input = normaliseRally(entry.input);
       if (score.status === 'completed') throw new Error(`The match would end before point ${points.length + 1}. Check the later points first.`);
+      scoreBeforeLastPoint = score;
       const recorded = recordPoint(score, input);
       serverCheck = checkAfterPoint(event.id, score.current!, recorded.score.current);
       score = recorded.score;
@@ -204,7 +207,7 @@ export function replayMatch(format: MatchFormat, firstServer: Side, events: read
     runningSinceMs: timingComplete && score.status === 'in-progress' ? lastChangeMs : null,
   };
   const periods = timeline.finish(points.length, score.status !== 'in-progress' && score.status !== 'suspended');
-  return { score, periods, points, pointEntries, stats: summarisePoints(points), adjustments, serverCheck,
+  return { score, scoreBeforeLastPoint, periods, points, pointEntries, stats: summarisePoints(points), adjustments, serverCheck,
     hasScoreCorrections: adjustments.some(entry => entry.type === 'correction'),
     canDeleteLastPoint: (livePoints.at(-1)?.index ?? -1) > lastCorrectionIndex, lastActionId: last?.id ?? null, undoTarget, timing };
 }

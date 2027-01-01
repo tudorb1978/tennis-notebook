@@ -135,11 +135,11 @@ function ConfirmServer({ check, setNumber, names, busy, onSelect }: {
   </View>;
 }
 
-function PreviousPoint({ state }: { state: Pick<NotebookController, 'record' | 'projection' | 'busy' | 'openPointPanel' | 'markIncident' | 'favourites' | 'openPanel'> }) {
+function PreviousPoint({ state }: { state: Pick<NotebookController, 'record' | 'projection' | 'busy' | 'backToPreviousPoint' | 'openPointPanel' | 'markIncident' | 'favourites' | 'openPanel'> }) {
   const c = useTheme();
   const { projection, record, busy, openPointPanel } = state;
   const { width, fontScale } = useWindowDimensions();
-  const compactNotes = width / fontScale < 400 && state.favourites.length > 0;
+  const compactNotes = width / fontScale < 335;
   const last = projection?.pointEntries.at(-1);
   if (!record || !last) return null;
   const noted = hasPointNotes(last.point.observations);
@@ -154,26 +154,20 @@ function PreviousPoint({ state }: { state: Pick<NotebookController, 'record' | '
         <T small bold>Previous point · {names[last.point.winner]} won</T>
         <T small muted>{pointEndingLabel(last.point, names)}</T>
       </View>
+    </View>
+    <View style={{ flexDirection: 'row', alignItems: 'stretch', gap: 6 }}>
+      <Button compact icon="undo" testID="previous-point" style={{ flex: 1, paddingHorizontal: 4 }}
+        disabled={busy} onPress={() => void state.backToPreviousPoint()}>Back to previous point</Button>
       <Button compact icon="note" label={noted ? 'Edit notes' : 'Add notes'}
-        style={{ minWidth: compactNotes ? 48 : 76, paddingHorizontal: compactNotes ? 3 : 9 }} disabled={busy}
+        style={{ minWidth: compactNotes ? 48 : 84, paddingHorizontal: compactNotes ? 3 : 9 }} disabled={busy}
         onPress={() => openPointPanel('point-notes', last.id)}>{compactNotes ? '' : noted ? 'Edit notes' : 'Notes'}</Button>
     </View>
     <QuickObservations state={state} />
-    <View style={{ flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderColor: c.line }}>
-      {state.favourites.length > 0 && <Button quiet compact icon="more" testID="more-observations"
-        style={{ flex: 1 }} label="All player observations" onPress={() => state.openPanel('observations')} disabled={busy}>More</Button>}
-      <Button quiet compact icon="edit" label="Edit point" style={{ flex: 1 }} disabled={busy}
-        onPress={() => openPointPanel('edit-point', last.id)}>Edit point</Button>
-      <View style={{ height: 17, width: 1, backgroundColor: c.line }} />
-      <Button quiet compact icon="trash" label="Delete last point" style={{ flex: 1 }} disabled={busy || !projection?.canDeleteLastPoint}
-        onPress={() => openPointPanel('delete-point', last.id)}>Delete</Button>
-    </View>
-    {!projection?.canDeleteLastPoint && <T small muted>Undo the later score adjustment to delete this point.</T>}
   </Card>;
 }
 
 type RecordingState = Pick<NotebookController,
-  'record' | 'projection' | 'busy' | 'canRecord' | 'changeObservation' | 'markIncident' | 'favourites' | 'serverCheck' | 'confirmServer' | 'pointServer' | 'openPointPanel' | 'resumeMatch' |
+  'record' | 'projection' | 'busy' | 'canRecord' | 'changeObservation' | 'markIncident' | 'favourites' | 'serverCheck' | 'confirmServer' | 'pointServer' | 'openPointPanel' | 'resumeMatch' | 'backToPreviousPoint' | 'revisiting' |
   'selectPointDetail' | 'recordShot' | 'recordReturnEnding' | 'setGuideOpen' | 'stepBack' | 'skipToLastShot' | 'revisitService' |
   'saveDraft' | 'saveServiceEnding' | 'skipServiceDetail' | 'choosePointWinner' | 'selectedWinner' | 'skipLastShot' |
   'openPanel'>;
@@ -186,7 +180,7 @@ export function RecordingPanel({ state, compact, tight }: { state: RecordingStat
     skipServiceDetail, choosePointWinner, openPanel
   } = state;
   if (!record || !projection || !canRecord) return null;
-  const score = projection.score; const paused = score.status === 'suspended';
+  const score = projection.score; const paused = !state.revisiting && score.status === 'suspended';
   const obs = record.draft.observations;
   const serviceStep = serveEntryStep(record.draft);
   if (paused) return <Stack>
@@ -219,7 +213,7 @@ export function RecordingPanel({ state, compact, tight }: { state: RecordingStat
   const changeWinner = () => void selectPointDetail(null);
   const gap = tight ? 4 : compact ? 6 : !lastShot ? 11 : detailed ? 5 : 7;
   return <View style={{ gap }}>
-    <PointProgress condensed={compact} number={projection.points.length + 1} mode={record.mode} step={serviceStep}
+    <PointProgress condensed={compact} number={projection.points.length + (state.revisiting ? 0 : 1)} mode={record.mode} step={serviceStep}
       busy={busy} lastShot={lastShot} onChangeWinner={changeWinner} onRevisit={revisitService} />
     {lastShot && <>
       <Button testID="selected-winner" label={`${names[winner]} won the point. Change winner`}
@@ -260,13 +254,15 @@ export function RecordingPanel({ state, compact, tight }: { state: RecordingStat
     />)}
     {!serviceQuestion && !lastShot && <WinnerButtons names={names} busy={busy} onWinner={choosePointWinner} />}
     {serviceReference}
-    <ActiveObservations state={state} />
-    <PreviousPoint state={state} />
-    <View style={{ marginTop: 5, borderTopWidth: 1, borderColor: c.line, paddingTop: 6 }}>
-      <Button quiet compact icon="sliders" testID="recording-mode" disabled={busy} onPress={() => openPanel('recording-mode')}>
-        {`Recording · ${modeOptions.find(option => option.value === record.mode)?.label}`}
-      </Button>
-      <Button quiet compact icon="flag" disabled={busy} onPress={() => openPanel('finish')}>Finish early</Button>
-    </View>
+    {!state.revisiting && <>
+      <ActiveObservations state={state} />
+      <PreviousPoint state={state} />
+      <View style={{ marginTop: 5, borderTopWidth: 1, borderColor: c.line, paddingTop: 6 }}>
+        <Button quiet compact icon="sliders" testID="recording-mode" disabled={busy} onPress={() => openPanel('recording-mode')}>
+          {`Recording · ${modeOptions.find(option => option.value === record.mode)?.label}`}
+        </Button>
+        <Button quiet compact icon="flag" disabled={busy} onPress={() => openPanel('finish')}>Finish early</Button>
+      </View>
+    </>}
   </View>;
 }

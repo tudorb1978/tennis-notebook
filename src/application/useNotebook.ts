@@ -22,12 +22,13 @@ import type { SaveResult } from './matchSave.ts';
 import { MatchConflictError } from '../storage/repository.ts';
 import { groupMatches, matchEventKey } from '../storage/matchGroups.ts';
 import type { MatchGroup } from '../storage/matchGroups.ts';
+import { emptyDraft } from '../storage/model.ts';
 import type { MatchDraft, MatchRecord, PlayerProfile, RecordingMode, UnstartedMatchRecord } from '../storage/model.ts';
 import type { PerformanceFilters } from '../reports/playerPerformance.ts';
 import { pointSavedSummary } from '../reports/pointSaved.ts';
 import type { PointSavedSummary } from '../reports/pointSaved.ts';
 import type { NotebookDependencies, NotebookRepository } from './ports.ts';
-import { appendMatchEvent, backDraftService, canRecordMatch, changeDraftObservations, pendingServerCheck, changePreMatchSettings, createMatch, currentServer, preparePointInput, selectPointDetail as changePointDetail, selectStrokeInput, serviceEndingInput, revisitDraftService, skipDraftService, skipDraftToLastShot, selectServer, undoMatch } from './matchCommands.ts';
+import { appendMatchEvent, backDraftService, canRecordMatch, finishPointEntry, hasPointProgress, revisitPreviousPoint, changeDraftObservations, pendingServerCheck, changePreMatchSettings, createMatch, currentServer, preparePointInput, selectPointDetail as changePointDetail, selectStrokeInput, serviceEndingInput, revisitDraftService, skipDraftService, skipDraftToLastShot, selectServer, undoMatch } from './matchCommands.ts';
 import type { MatchDetailsValues, PreMatchChange, SetupValues } from './matchCommands.ts';
 
 export function useNotebook(dependencies: NotebookDependencies) {
@@ -146,7 +147,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
       else setError(decision.issue);
       return;
     }
-    const finishing = { input: preparePointInput(record, decision.input, projection.score), recordedAt: dependencies.now() };
+    const finishing = { input: preparePointInput(record, decision.input, recordingScore), recordedAt: dependencies.now() };
     const questions = questionsForPoint(finishing.input, activeExtras(record));
     if (record.mode !== 'score' && (questions.rallyLength || questions.errorDirection)) {
       // Preserve the outcome across a restart, but advance the score only once the recorder finishes.
@@ -162,17 +163,13 @@ export function useNotebook(dependencies: NotebookDependencies) {
     return mutate(m => ({ ...m, draft: { ...m.draft, finishing } }));
   };
   const commitPoint = (finishing: NonNullable<MatchDraft['finishing']>, target?: string) => {
-    const event: MatchEvent = { id: dependencies.createId(), type: 'point', input: finishing.input, recordedAt: finishing.recordedAt };
-    // Apply the opt-outs with the point. Going back cancels both the answers and the opt-outs.
-    return mutate(m => {
-      const saved = appendMatchEvent(m, event, true);
-      return finishing.skippedExtras ? { ...saved, skippedExtras: finishing.skippedExtras } : saved;
-    }, saved => {
+    const id = dependencies.createId();
+    return mutate(m => finishPointEntry(m, id, finishing), saved => {
       setPanel(null);
       lastTap.current = target ? { target, saved, time: performance.now() } : null;
       if (saved.firstServer !== null) {
         const next = activeProjection(saved);
-        setSavedPoint({ id: event.id, matchId: saved.id,
+        setSavedPoint({ id, matchId: saved.id,
           summary: pointSavedSummary(next, [saved.players[0].name, saved.players[1].name]) });
       }
       setNotice('');
@@ -251,6 +248,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
     if (guideOpen) { setGuideOpen(false); return true; }
     if (panel || strokeMenuOpen) { closePanel(); return true; }
     if (canStepBack) { stepBack(); return true; }
+    if (revisiting) { void cancelPreviousPoint(); return true; }
     if (screen === 'match' || screen === 'setup' || screen === 'player-report') { void home(); return true; }
     return false;
   };
@@ -260,19 +258,21 @@ export function useNotebook(dependencies: NotebookDependencies) {
     [record?.format, record?.firstServer, record?.events, record?.timingStartedAt]);
   const canRecord = canRecordMatch(projection?.score.status);
   const tab = selectedTab === 'record' && !canRecord ? 'report' : selectedTab;
+  const revisiting = !!record?.draft.revisingPointId && screen === 'match' && tab === 'record';
+  const recordingScore = (revisiting && projection?.scoreBeforeLastPoint) || projection?.score;
   // Undo acts on saved history and would also clear the current draft.
   // Keep it hidden while the recorder can still correct a step.
   const enteringPoint = Boolean(record?.draft.pending || (record?.mode === 'detailed'
     && serveEntryStep(record.draft) !== 'first-serve'));
   const serverCheck = record && projection ? pendingServerCheck(record, projection) : null;
-  const canStepBack = !serverCheck && enteringPoint && screen === 'match' && tab === 'record' && projection?.score.status === 'in-progress';
-  const showUndo = canRecord && !enteringPoint;
+  const canStepBack = !serverCheck && enteringPoint && screen === 'match' && tab === 'record' && recordingScore?.status === 'in-progress';
+  const showUndo = canRecord && !enteringPoint && !revisiting;
   const stepBack = () => {
     if (!canStepBack) return;
     if (record?.draft.pending) void selectPointDetail(null);
     else void backServiceDetail();
   };
-  const scheduledServer = projection?.score.current?.server;
+  const scheduledServer = recordingScore?.current?.server;
   const pointServer = !serverCheck && record && scheduledServer !== undefined
     ? currentServer(record, scheduledServer) : undefined;
   const pending = record?.draft.pending;
@@ -282,7 +282,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
   const selectedWinner = endingDraft
     ? pointWinner({ type: 'ending', ...endingDraft, stroke: 'unknown' })
     : pending && 'winner' in pending ? pending.winner : undefined;
-  const strokeMenuOpen = screen === 'match' && tab === 'record' && projection?.score.status === 'in-progress'
+  const strokeMenuOpen = screen === 'match' && tab === 'record' && recordingScore?.status === 'in-progress'
     && !serverCheck && endingDraft !== null && panel === null && !guideOpen;
   const allowServeStroke = !!record && !!endingDraft && pointServer !== undefined &&
     canChooseServe(endingDraft.actor, endingDraft.ending, pointServer, record.draft.observations);
@@ -459,10 +459,16 @@ export function useNotebook(dependencies: NotebookDependencies) {
     action,
     () => { setPanel(null); setTab('report'); }, true,
   );
-  const deleteSelectedPoint = () => {
-    if (!selectedEntry) return;
-    return addEvent({ id: dependencies.createId(), type: 'delete-point', targetId: selectedEntry.id },
-      () => { setPanel(null); setNotice('Point deleted. Tap Undo to restore it.'); }, true);
+  const backToPreviousPoint = () => {
+    if (!record || !canRecord || revisiting || !projection?.points.length) return;
+    if (panel?.kind !== 'discard-current-point' && hasPointProgress(record.draft)) {
+      setPanel({ kind: 'discard-current-point' });
+      return;
+    }
+    return mutate(revisitPreviousPoint, () => { setPanel(null); notifyEntrySaved(); });
+  };
+  const cancelPreviousPoint = () => {
+    if (revisiting) return mutate(m => ({ ...m, draft: emptyDraft() }), notifyEntrySaved);
   };
   const recordShot = (actor: Side, ending: 'winner' | 'unforced-error' | 'forced-error', stroke: Stroke) => {
     if (!record || selectedWinner === undefined || actor !== finalHitter(selectedWinner, ending)) return;
@@ -471,8 +477,12 @@ export function useNotebook(dependencies: NotebookDependencies) {
   const saveWinnerOnly = (winner: Side) => {
     if (record) return savePoint({ type: 'winner-only', winner, observations: record.draft.observations }, `winner:${winner}`);
   };
-  const choosePointWinner = (winner: Side) => record?.mode === 'score'
-    ? saveWinnerOnly(winner) : selectPointDetail({ winner });
+  const choosePointWinner = (winner: Side) => {
+    if (record?.mode !== 'score') return selectPointDetail({ winner });
+    // If recording depth changed, reaffirming the winner must keep any saved stroke.
+    if (revisiting && projection?.points.at(-1)?.winner === winner) return cancelPreviousPoint();
+    return saveWinnerOnly(winner);
+  };
   const skipLastShot = () => {
     if (selectedWinner !== undefined) return saveWinnerOnly(selectedWinner);
   };
@@ -493,7 +503,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
     saveDraft, recordReturnEnding, skipServiceDetail, skipToLastShot, revisitService, stepBack, showUndo, undo,
     pauseMatch: () => addLifecycle({ type: 'suspend' }), resumeMatch: () => addLifecycle({ type: 'resume' }),
     reloadSavedRecords, retrySave, showMatchDetails, saveMatchDetails, deleteMatch, saveMatchNotes,
-    changeRecordingMode, finishDetails, correctScore, finishMatch, deleteSelectedPoint,
+    changeRecordingMode, finishDetails, correctScore, finishMatch, revisiting, recordingScore, backToPreviousPoint, cancelPreviousPoint,
     choosePointWinner, selectedWinner, skipLastShot, recordShot,
     ...reportActions(dependencies.files, record, run, setPanel),
     ...backupActions({ dependencies, repo: () => repository.current!, panel, issues, run, setPanel, setIssues, setNotice,

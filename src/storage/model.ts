@@ -17,6 +17,7 @@ export type RecordingMode = 'score' | 'endings' | 'detailed';
 export const matchNotesMaxLength = 4000;
 export interface PendingEnding { actor: Side; ending: 'winner' | 'unforced-error' | 'forced-error' }
 export interface MatchDraft {
+  revisingPointId?: string;
   observations: PointObservations;
   pending: PendingEnding | { winner: Side } | null;
   actualServer?: Side | null;
@@ -96,6 +97,10 @@ export function validateMatch(value: unknown, purpose: 'read' | 'active' = 'read
   if (!Array.isArray(value.events) || value.events.length > 20000) throw new Error('Invalid match history.');
   if (value.confirmedServerFor !== undefined) text(value.confirmedServerFor, 200, true);
   object(value.draft); object(value.draft.observations);
+  if (value.draft.revisingPointId !== undefined) {
+    text(value.draft.revisingPointId, 200, true);
+    if (value.firstServer === null) throw new Error('No previous point to revisit.');
+  }
   if (value.draft.serveStep !== undefined && !serveEntrySteps.includes(value.draft.serveStep as StoredServeEntryStep)) {
     throw new Error('Invalid serve entry step.');
   }
@@ -129,8 +134,13 @@ export function validateMatch(value: unknown, purpose: 'read' | 'active' = 'read
     validateFormat(match.format);
   } else {
     if (match.timingStartedAt !== undefined) timestamp(match.timingStartedAt);
-    if (purpose === 'active') activeProjection(match);
-    else validateHistory(match);
+    const projection = purpose === 'active' ? activeProjection(match) : validateHistory(match);
+    if (match.draft.revisingPointId !== undefined) {
+      const last = projection.pointEntries.at(-1);
+      if (!last || last.id !== match.draft.revisingPointId || last.point.server !== match.draft.actualServer) {
+        throw new Error('The previous point no longer matches the saved draft.');
+      }
+    }
   }
 }
 

@@ -3,7 +3,7 @@ import { activeProjection } from '../storage/validateHistory.ts';
 import { prepareAppend, undoLast } from '../domain/history.ts';
 import type { MatchEvent, MatchProjection } from '../domain/history.ts';
 import { decidePoint } from '../domain/pointDecision.ts';
-import { clearReturn, doubleFaultObservations } from '../domain/points.ts';
+import { clearReturn, doubleFaultObservations, emptyObservations } from '../domain/points.ts';
 import type { PointInput, PointObservations, Stroke } from '../domain/points.ts';
 import { presets, singleTieBreak } from '../domain/presets.ts';
 import type { PresetId, TieBreakOptions } from '../domain/presets.ts';
@@ -115,6 +115,45 @@ export function undoMatch(match: MatchRecord, id: string): MatchRecord {
     draft: projection.undoTarget === 'observation' || projection.undoTarget === 'edit-observation' || projection.undoTarget === 'notes' ? match.draft : emptyDraft() };
 }
 
+// Back can leave answers in the draft even when the cursor is on the first serve.
+export function hasPointProgress(draft: MatchDraft) {
+  const obs = draft.observations;
+  return !!draft.pending || !!draft.finishing || draft.actualServer != null
+    || (draft.serveStep !== undefined && draft.serveStep !== 'first-serve')
+    || obs.firstServe !== 'unknown' || obs.returnResult !== 'unknown' || obs.returnStroke !== 'unknown';
+}
+
+export function revisitPreviousPoint(match: MatchRecord): MatchRecord {
+  if (match.firstServer === null || match.draft.revisingPointId) throw new Error('No previous point to revisit.');
+  const projection = activeProjection(match);
+  const last = projection.pointEntries.at(-1);
+  if (!last || !canRecordMatch(projection.score.status)) throw new Error('No previous point to revisit.');
+
+  // Leave the original in history until the replacement is saved. The original
+  // server belongs to this point only, even after a change of game or set.
+  const observations = last.point.observations ?? emptyObservations();
+  const draft: MatchDraft = {
+    revisingPointId: last.id, actualServer: last.point.server,
+    pending: match.mode === 'score' ? null : { winner: last.point.winner },
+    serveStep: 'point-ending',
+    // A second fault is an ending, never an in-progress serve. Keep the first fault.
+    observations: observations.secondServe === 'fault'
+      ? { ...observations, secondServe: 'unknown', errorDirection: null }
+      : observations,
+  };
+  return { ...match, serverOrderSwitched: persistentServerOrder(match), draft };
+}
+
+export function finishPointEntry(match: MatchRecord, id: string, finishing: NonNullable<MatchDraft['finishing']>): MatchRecord {
+  const targetId = match.draft.revisingPointId;
+  const { input, recordedAt, skippedExtras } = finishing;
+  const event: MatchEvent = targetId
+    ? { type: 'edit-point', id, targetId, input }
+    : { type: 'point', id, input, recordedAt };
+  const saved = appendMatchEvent(match, event, true);
+  return skippedExtras ? { ...saved, skippedExtras } : saved;
+}
+
 export function changeDraftObservations(match: MatchRecord, observations: PointObservations): MatchRecord {
   return { ...match, draft: { ...match.draft, ...answerServeEntry(match.draft, observations), pending: null } };
 }
@@ -143,7 +182,7 @@ export function selectPointDetail(match: MatchRecord, pending: MatchDraft['pendi
 
 export function pendingServerCheck(match: MatchRecord, projection: MatchProjection) {
   const { score, serverCheck } = projection;
-  if (score.status !== 'in-progress' || !score.current || !serverCheck || serverCheck.id === match.confirmedServerFor) return null;
+  if (match.draft.revisingPointId || score.status !== 'in-progress' || !score.current || !serverCheck || serverCheck.id === match.confirmedServerFor) return null;
   return { ...serverCheck, expectedServer: currentServer(match, score.current.server) };
 }
 
@@ -213,7 +252,7 @@ export function serviceEndingInput(match: MatchRecord, ending: ServiceEnding, po
   const type = ending === 'double-fault' ? 'double-fault' : 'ace';
   // Going Back leaves previous answers visible. An explicit serve ending
   // replaces those answers, including a return entered on the abandoned path.
-  const observations: PointObservations = type === 'double-fault' ? doubleFaultObservations(obs)
+  const observations: PointObservations = type === 'double-fault' ? doubleFaultObservations(obs.errorDirection ? { ...obs, errorDirection: null } : obs)
     : match.mode === 'detailed'
       ? serveInObservations(obs, ending === 'second-ace' ? 'second' : 'first')
       : clearReturn(obs);

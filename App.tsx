@@ -18,6 +18,7 @@ import { notebookDependencies } from './src/platform/notebookDependencies.ts';
 
 import { NotebookDialogs } from './src/ui/NotebookDialogs.tsx';
 import { ObservationButton } from './src/ui/PlayerObservations.tsx';
+import { pointEndingLabel } from './src/reports/report.ts';
 import { RecordingPanel } from './src/ui/RecordingPanel.tsx';
 import { PointActions, PointHistory } from './src/ui/PointHistory.tsx';
 
@@ -86,11 +87,12 @@ function Main() {
   const tight = compact && availableHeight < 825;
   const pinScore = live && availableHeight >= 670 && fontScale <= 1.3;
   const undoLabel = projection?.undoTarget ? undoLabels[projection.undoTarget] : 'Undo';
-  const showRecordingNotes = tab === 'record' && canRecord;
+  const previous = state.revisiting ? projection?.points.at(-1) : undefined;
+  const showRecordingNotes = tab === 'record' && canRecord && !previous;
   const narrowHeader = showRecordingNotes && width / fontScale < 460;
   const scoreboard = record && projection && <Scoreboard compact={compact} tight={tight} hideEvent={tight && availableHeight < 780}
-    record={record} score={projection.score} timing={projection.timing} awaitingServer={!!state.serverCheck} showPointStakes={tab === 'record' && !state.serverCheck} reportView={tab === 'report'} busy={busy}
-    onPause={tab === 'record' && projection.score.status === 'in-progress' ? () => void state.pauseMatch() : undefined}
+    record={record} score={state.recordingScore ?? projection.score} timing={projection.timing} awaitingServer={!!state.serverCheck} showPointStakes={tab === 'record' && !state.serverCheck} reportView={tab === 'report'} busy={busy}
+    onPause={!previous && tab === 'record' && projection.score.status === 'in-progress' ? () => void state.pauseMatch() : undefined}
     toggleServer={tab === 'record' && !state.serverCheck ? togglePointServer : undefined}
     correctScore={tab === 'record' && !record.draft.pending ? () => openPanel('correct') : undefined}
     savedPoint={savedPoint?.matchId === record.id ? savedPoint : null}
@@ -168,21 +170,30 @@ function Main() {
       </ScrollView>}
     </KeyboardAvoidingView>
     {screen === 'match' && <View testID="match-navigation" style={layout.footer}><View style={[layout.footerContent, tight && { paddingVertical: 1 }]}>
-      {state.showUndo && <Button testID="undo" label={undoLabel} quiet compact style={{ flex: 1.2, paddingHorizontal: 1 }} disabled={busy || !projection?.lastActionId} onPress={() => void undo()}>
-        <View style={{ alignItems: 'center', gap: 3 }}><Icon name="undo" color={c.sub} size={20} /><T small muted style={{ fontSize: 12, lineHeight: 16 }}>{undoLabel}</T></View>
-      </Button>}
-      {matchTabs.filter(({ value }) => canRecord || value !== 'record').map(({ value, label, icon }) => {
-        const selected = tab === value;
-        const color = selected ? c.on : c.sub;
-        return <Button key={value} testID={`tab-${value}`} label={label} toggle compact quiet selected={selected} disabled={busy}
-          style={{ flex: 1, paddingHorizontal: 6, backgroundColor: selected ? c.accent : 'transparent', borderColor: 'transparent' }}
-          onPress={() => selectTab(value)}>
-          <View style={{ alignItems: 'center', gap: 3 }}>
-            <Icon name={icon} color={color} size={20} />
-            <T small bold style={{ color, fontSize: 12, lineHeight: 16 }}>{label}</T>
-          </View>
-        </Button>;
-      })}
+      {previous && record && projection ? <>
+        <View accessibilityLiveRegion="polite" style={{ flex: 1, gap: 3, paddingHorizontal: 6 }}>
+          <T small bold style={{ color: c.accent }}>Revisiting point {projection.points.length} · {record.players[previous.winner].name} won</T>
+          <T small muted>{pointEndingLabel(previous, [record.players[0].name, record.players[1].name])}</T>
+        </View>
+        <Button compact icon="close" testID="cancel-previous-point" disabled={busy}
+          onPress={() => void state.cancelPreviousPoint()}>Cancel changes</Button>
+      </> : <>
+        {state.showUndo && <Button testID="undo" label={undoLabel} quiet compact style={{ flex: 1.2, paddingHorizontal: 1 }} disabled={busy || !projection?.lastActionId} onPress={() => void undo()}>
+          <View style={{ alignItems: 'center', gap: 3 }}><Icon name="undo" color={c.sub} size={20} /><T small muted style={{ fontSize: 12, lineHeight: 16 }}>{undoLabel}</T></View>
+        </Button>}
+        {matchTabs.filter(({ value }) => canRecord || value !== 'record').map(({ value, label, icon }) => {
+          const selected = tab === value;
+          const color = selected ? c.on : c.sub;
+          return <Button key={value} testID={`tab-${value}`} label={label} toggle compact quiet selected={selected} disabled={busy}
+            style={{ flex: 1, paddingHorizontal: 6, backgroundColor: selected ? c.accent : 'transparent', borderColor: 'transparent' }}
+            onPress={() => selectTab(value)}>
+            <View style={{ alignItems: 'center', gap: 3 }}>
+              <Icon name={icon} color={color} size={20} />
+              <T small bold style={{ color, fontSize: 12, lineHeight: 16 }}>{label}</T>
+            </View>
+          </Button>;
+        })}
+      </>}
     </View></View>}
 
     <NotebookDialogs state={state} errorBlock={errorBlock} />

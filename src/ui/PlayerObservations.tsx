@@ -22,7 +22,7 @@ export const observationColours = {
   neutral: { ink: '#245884', tint: '#eff6fe' },
 };
 type Live = Pick<NotebookController, 'record' | 'projection' | 'busy' | 'markIncident' | 'changeObservation'>;
-type Quick = Pick<Live, 'record' | 'projection' | 'busy' | 'markIncident'> & Pick<NotebookController, 'favourites'>;
+type Quick = Pick<Live, 'record' | 'projection' | 'busy' | 'markIncident'> & Pick<NotebookController, 'favourites' | 'openPanel'>;
 
 export function ObservationButton({ state }: { state: Pick<NotebookController, 'projection' | 'busy' | 'openPanel' | 'record'> }) {
   const c = useTheme();
@@ -118,8 +118,10 @@ export function QuickObservations({ state }: { state: Quick }) {
   const name = state.record.players[0].name;
   return <View style={{ gap: 4 }} testID="quick-observations">
     <Row style={{ gap: 6, flexWrap: 'nowrap' }}>
-      <PlayerBadge side={0} numberOfLines={1}>{name}</PlayerBadge>
-      <T small muted>· Point {state.projection?.points.length}</T>
+      <PlayerBadge side={0} numberOfLines={1} style={{ alignSelf: 'center', maxWidth: '45%' }}>{name}</PlayerBadge>
+      <T small muted style={{ flex: 1 }}>· Point {state.projection?.points.length}</T>
+      <Button quiet compact icon="more" testID="more-observations" label="All player observations"
+        onPress={() => state.openPanel('observations')} disabled={state.busy}>More</Button>
     </Row>
     <IncidentButtons keys={state.favourites} selected={last.input.observations?.incidents?.[0] ?? []} busy={state.busy}
       prefix={'Quick · ' + name} onToggle={key => void state.markIncident(0, key)} />

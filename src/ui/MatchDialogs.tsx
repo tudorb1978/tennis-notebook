@@ -8,13 +8,13 @@ import type { NotebookController } from '../application/useNotebook.ts';
 type DialogState = Pick<NotebookController,
   'record' | 'panel' | 'projection' | 'busy' | 'saveMatchDetails' | 'savePreMatch' | 'deleteMatch' | 'saveMatchNotes' |
   'finishDetails' | 'changeRecordingMode' | 'correctScore' | 'finishMatch' | 'saveWithoutReturn' | 'closePanel' |
-  'selectedEntry' | 'saveSelectedPoint' | 'setGuideOpen' | 'deleteSelectedPoint'>;
+  'selectedEntry' | 'saveSelectedPoint' | 'setGuideOpen' | 'backToPreviousPoint'>;
 
 export function MatchDialogs({ state }: { state: DialogState }) {
   const {
     record, panel, projection, busy, saveMatchDetails, deleteMatch, saveMatchNotes, changeRecordingMode,
     correctScore, finishMatch, saveWithoutReturn, closePanel, selectedEntry, saveSelectedPoint,
-    setGuideOpen, deleteSelectedPoint
+    setGuideOpen, backToPreviousPoint
   } = state;
   return <>
     {panel?.kind === 'match-details' && record && <MatchDetailsForm
@@ -45,12 +45,12 @@ export function MatchDialogs({ state }: { state: DialogState }) {
       record={record} input={selectedEntry.input} server={selectedEntry.point.server} busy={busy} onSave={saveSelectedPoint}
       onOutcomeHelp={() => setGuideOpen(true)}
     />}
-    {panel?.kind === 'delete-point' && selectedEntry && record && <Stack>
-      <Heading>Delete the last point?</Heading>
-      <T>{record.players[selectedEntry.point.winner].name} won this point. Deleting it removes its notes and recalculates the score and report.</T>
-      {(record.draft.observations.firstServe !== 'unknown' || record.draft.actualServer != null) &&
-        <T small muted>Any serve details entered for the next point will also be cleared.</T>}
-      <Button destructive icon="trash" disabled={busy} onPress={() => void deleteSelectedPoint()}>Delete point</Button>
+    {panel?.kind === 'discard-current-point' && <Stack>
+      <Heading>Go back to the previous point?</Heading>
+      <T>You’ll lose the details you’ve entered for the current point. The previous point stays saved until you change it.</T>
+      <Button primary icon="undo" testID="confirm-previous-point" disabled={busy} onPress={() => void backToPreviousPoint()}>
+        Discard and go back
+      </Button>
     </Stack>}
   </>;
 }

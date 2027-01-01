@@ -11,6 +11,7 @@ interface EntryDraft {
   observations: PointObservations;
   serveStep?: StoredServeEntryStep;
   pending?: unknown;
+  revisingPointId?: string;
 }
 interface EntryUpdate { observations: PointObservations; serveStep: ServeEntryStep }
 
@@ -20,6 +21,9 @@ export function serveEntryStep(draft: EntryDraft): ServeEntryStep {
   const obs = draft.observations;
   // Honour Back before interpreting any observations left by an earlier answer.
   if (draft.serveStep === 'first-serve' || draft.serveStep === 'second-serve' || draft.serveStep === 'return-result') return draft.serveStep;
+  // When changing a saved winner, allow the Winner question even for a
+  // return ending. The decision check handles any conflicting return.
+  if (draft.revisingPointId && draft.serveStep === 'point-ending') return 'point-ending';
   // A point-ending return cannot lead to another shot, even in a restored draft.
   if (obs.returnResult === 'error' || obs.returnResult === 'winner') return 'return-result';
   if (draft.serveStep === 'point-ending' || draft.serveStep === 'return-stroke') return 'point-ending';
