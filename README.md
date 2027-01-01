@@ -9,11 +9,11 @@ The app should eventually be usable by other families. Player and match records 
 Phase 7 is on hold. Work through these areas with the parent before adding new analysis.
 
 1. **Complete** — Before play, you can add match notes and review or change the format and recording depth.
-2. Previous point and its most frequent actions.
-3. **In review** — The Behaviour card and header button separate actions during and immediately after the previous point from observations that continue across points.
+2. **Complete** — Previous point previews the saved note and provides separate Notes and Details actions.
+3. **Complete** — The Behaviour card and header button separate actions during and immediately after the previous point from observations that continue across points.
 4. **Complete** — Use Back to previous point to change the last result. History and match reports offer Notes and Details only for each point.
 5. **Complete** — Back to previous point handles recording mistakes. Undo still reverses the latest saved action.
-6. Match statistics and reports.
+6. **Next** — Review match statistics and reports after the next tournament.
 
 After the sixth review, remind the parent to revisit Phase 7. The focus is progress over time on serve, forehand and backhand, including returns with their respective strokes, and helping parents understand the four battles.
 
