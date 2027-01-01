@@ -1,5 +1,5 @@
 import { incidents } from '../domain/observations.ts';
-import { errorDirections } from '../domain/pointDetails.ts';
+import { errorTypes } from '../domain/pointDetails.ts';
 import { playerNoteGroups, countPointNotes, questionableCallSources, rallyLengthLabels, rallyLengthOf } from '../domain/pointNotes.ts';
 import type { CallSource, NoteCounts } from '../domain/pointNotes.ts';
 import type { PointObservations, RecordedPoint } from '../domain/points.ts';
@@ -20,7 +20,7 @@ export function pointContextDetails(observations: PointObservations | undefined,
   const labels: PointNoteDetail[] = [];
   const rally = rallyLengthOf(observations);
   if (rally) labels.push({ measurement: true, text: rallyLengthLabels[rally], tone: 'rally' });
-  if (observations.errorDirection && observations.secondServe !== 'fault') labels.push({ measurement: true, text: `Unforced error · ${errorDirections[observations.errorDirection]}`, tone: 'neutral' });
+  if (observations.errorDirection && observations.secondServe !== 'fault') labels.push({ measurement: true, text: `Unforced error · ${errorTypes[observations.errorDirection]}`, tone: 'neutral' });
   for (const source of questionableCallSources(observations)) {
     labels.push({ measurement: false, text: `Questionable call by ${callSourceLabel(source, names)}`, tone: 'neutral' });
   }

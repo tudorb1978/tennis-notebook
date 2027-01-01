@@ -1,4 +1,4 @@
-import type { ErrorDirection, RecordingExtras } from '../domain/pointDetails.ts';
+import type { ServeFaultType, RecordingExtras } from '../domain/pointDetails.ts';
 import { activeProjection } from '../storage/validateHistory.ts';
 import { prepareAppend, undoLast } from '../domain/history.ts';
 import type { MatchEvent, MatchProjection } from '../domain/history.ts';
@@ -208,7 +208,7 @@ export function selectStrokeInput(match: MatchRecord, value: Stroke, allowServeS
   return 'input' in decision ? decision.input : null;
 }
 
-export function serviceEndingInput(match: MatchRecord, ending: ServiceEnding, pointServer: Side, direction?: ErrorDirection): PointInput {
+export function serviceEndingInput(match: MatchRecord, ending: ServiceEnding, pointServer: Side, direction?: ServeFaultType): PointInput {
   const obs = match.draft.observations;
   const type = ending === 'double-fault' ? 'double-fault' : 'ace';
   // Going Back leaves previous answers visible. An explicit serve ending

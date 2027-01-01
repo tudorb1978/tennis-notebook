@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import { errorDirections } from '../domain/pointDetails.ts';
+import { errorTypes } from '../domain/pointDetails.ts';
 import type { PointObservations } from '../domain/points.ts';
 import { other } from '../domain/scoring.ts';
 import type { Side } from '../domain/scoring.ts';
@@ -16,7 +16,7 @@ export function ServeReturnSummary({ observations: obs, names, server, showRetur
   onChange: (step: 'first-serve' | 'return-result') => void;
 }) {
   const c = useTheme();
-  const fault = obs.firstFaultDirection ? 'First fault · ' + errorDirections[obs.firstFaultDirection] : 'Fault';
+  const fault = obs.firstFaultDirection ? 'First fault · ' + errorTypes[obs.firstFaultDirection] : 'Fault';
   const serve = obs.firstServe === 'in' ? 'First serve in'
     : obs.firstServe === 'fault' ? fault + (obs.secondServe === 'unknown' ? ' · Second serve unknown' : ' · Second serve in')
     : 'Serve unknown';

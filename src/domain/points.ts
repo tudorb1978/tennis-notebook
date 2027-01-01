@@ -1,7 +1,7 @@
 import { emptyReturns, recordReturn, type ReturnStats } from './returns.ts';
 import type { Incident } from './observations.ts';
-import { directionKeys, ownUnforcedError, summarisePointDetails } from './pointDetails.ts';
-import type { ErrorDirection, PointDetailStats } from './pointDetails.ts';
+import { errorTypeKeys, isServeError, ownUnforcedError, serveFaultKeys, summarisePointDetails } from './pointDetails.ts';
+import type { ErrorType, PointDetailStats, ServeFaultType } from './pointDetails.ts';
 import { awardPoint, other, pointStakes } from './scoring.ts';
 import type { CurrentStage, MatchScore, PointStake, Side } from './scoring.ts';
 import { validatePointNoteOptions } from './pointNotes.ts';
@@ -14,7 +14,7 @@ export interface PointObservations {
   readonly firstServe: 'in' | 'fault' | 'unknown';
   readonly secondServe: 'in' | 'fault' | 'unknown';
   // A second fault ends the point, so its direction is the existing errorDirection.
-  readonly firstFaultDirection?: ErrorDirection | null;
+  readonly firstFaultDirection?: ServeFaultType | null;
   readonly returnStroke: 'forehand' | 'backhand' | 'other' | 'unknown';
   readonly returnResult: 'in' | 'winner' | 'error' | 'unknown';
   readonly longRally: boolean;
@@ -24,7 +24,7 @@ export interface PointObservations {
   readonly callIncorrect?: boolean;
   readonly callBy: CallSource | null;
   readonly notes: string;
-  readonly errorDirection?: ErrorDirection | null;
+  readonly errorDirection?: ErrorType | null;
   readonly rallyLength?: RallyLength | null;
   readonly questionableCallsBy?: readonly CallSource[];
   readonly incidents?: readonly [readonly Incident[], readonly Incident[]];
@@ -85,8 +85,11 @@ export function validateObservations(obs: PointObservations) {
   if (obs.callBy !== null && obs.callBy !== 0 && obs.callBy !== 1 && !['official', 'unknown'].includes(obs.callBy)) throw new Error('Invalid call attribution.');
   if (typeof obs.notes !== 'string' || obs.notes.length > 2000) throw new Error('Notes must contain at most 2000 characters.');
   if ([obs.longRally, obs.questionableCall, obs.disputed].some(v => typeof v !== 'boolean')) throw new Error('Invalid point tags.');
-  if (obs.errorDirection != null && !directionKeys.includes(obs.errorDirection)) throw new Error('Invalid unforced error direction.');
-  if (obs.firstFaultDirection != null && (obs.firstServe !== 'fault' || !directionKeys.includes(obs.firstFaultDirection))) {
+  if (obs.errorDirection != null && !errorTypeKeys.includes(obs.errorDirection)) throw new Error('Invalid unforced error direction.');
+  if (obs.secondServe === 'fault' && obs.errorDirection === 'lack-of-effort') {
+    throw new Error('Lack of effort cannot be recorded on a serve.');
+  }
+  if (obs.firstFaultDirection != null && (obs.firstServe !== 'fault' || !serveFaultKeys.includes(obs.firstFaultDirection))) {
     throw new Error('A first-serve fault needs a valid direction.');
   }
   validatePointNoteOptions(obs.rallyLength, obs.questionableCallsBy, obs.incidents, obs.callIncorrect);
@@ -95,6 +98,9 @@ export function validateObservations(obs: PointObservations) {
 export function validatePointShape(input: PointInput) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Missing point details.');
   if (input.actualServer !== undefined && input.actualServer !== 0 && input.actualServer !== 1) throw new Error('Invalid server for this point.');
+  if (isServeError(input) && input.observations?.errorDirection === 'lack-of-effort') {
+    throw new Error('Lack of effort cannot be recorded on a serve.');
+  }
   if (input.observations?.errorDirection != null && !ownUnforcedError(input)) {
     throw new Error('Only your player’s unforced errors can have a direction.');
   }

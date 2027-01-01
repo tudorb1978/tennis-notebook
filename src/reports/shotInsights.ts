@@ -1,4 +1,4 @@
-import { errorDirections, type RallyBand } from '../domain/pointDetails.ts';
+import { errorTypes, type RallyBand } from '../domain/pointDetails.ts';
 import { strokeNames } from './report.ts';
 import type { Insight } from './playerInsights.ts';
 import { changed, evidence, limits, pairedGap, recurring, sufficient, type Coverage, type InsightPeriod } from './insightEvidence.ts';
@@ -27,16 +27,16 @@ function directionInsights(period: TrendPeriod) {
   for (const shot of [...shots, 'all'] as const) {
     if (shot === 'all' && cards.length) break;
     const included = shot === 'all' ? [...shots, 'other'] as const : [shot];
-    function count({ stats }: TrendSummary, direction: keyof typeof errorDirections) {
+    function count({ stats }: TrendSummary, direction: keyof typeof errorTypes) {
       return included.reduce((sum, key) => sum + (stats.details.byStroke[key]?.[direction] ?? 0), 0);
     }
     const coverage: Coverage = summary => {
       const total = shot === 'all' ? shotCount(summary, 'unforcedErrors') : summary.stats.players[0].byStroke[shot].unforcedErrors;
-      return { count: total - count(summary, 'unknown'), total };
+      return { count: count(summary, 'net') + count(summary, 'long') + count(summary, 'wide'), total };
     };
     for (const direction of ['net', 'wide', 'long'] as const) {
       const read = (summary: TrendSummary) => ({ count: count(summary, direction), total: coverage(summary).count });
-      const recent = evidence(period, { read }, coverage, errorDirections[direction]);
+      const recent = evidence(period, { read }, coverage, errorTypes[direction]);
       if (!sufficient(recent) || recent.rate < 60 || !recurring(recent, r => r > 50)) continue;
       const where = direction === 'net' ? 'into the net' : direction;
       const subject = shot === 'all' ? 'non-serve' : shot;

@@ -1,5 +1,5 @@
 import { incidents } from '../domain/observations.ts';
-import { rallyBands, errorDirections, directionKeys } from '../domain/pointDetails.ts';
+import { rallyBands, errorTypes, errorTypeKeys } from '../domain/pointDetails.ts';
 import { playerNoteGroups } from '../domain/pointNotes.ts';
 import { strokes } from '../domain/points.ts';
 import type { matchSummary } from '../storage/validateHistory.ts';
@@ -84,8 +84,8 @@ export const metricGroups: { title: string; metrics: TrendMetric[] }[] = [
         return sample(count, stroke === 'all' || stroke === 'unknown' ? stats.coverage.endings : stats.coverage.strokes);
       })),
   })),
-  { title: 'Error direction', metrics: directionKeys.map(key => metric('error-' + key, 'Unforced errors · ' + errorDirections[key],
-    key === 'unknown' ? 'Share of unforced errors without a recorded direction.' : 'Share of unforced errors with a known direction.',
+  { title: 'Unforced error type', metrics: errorTypeKeys.map(key => metric('error-' + key, 'Unforced errors · ' + errorTypes[key],
+    key === 'unknown' ? 'Share of unforced errors without a recorded type.' : 'Share of unforced errors with a known type.',
     ({ stats: { details } }) => sample(details.errors[key], key === 'unknown' ? details.ownErrors : details.recordedErrors))) },
   ...playerNoteGroups.map(({ title, notes }) => {
     const description = 'Share of recorded points tagged for this player. Untagged points tell us nothing about behaviour.';

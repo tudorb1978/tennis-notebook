@@ -159,24 +159,38 @@ function ShotTable({ names, players }: { names: PlayerNames; players: readonly [
 }
 
 // Wider columns keep percentages and the full “Unknown” heading on one line.
-const detailColumnWidths: Record<string, number> = { Share: 1.45, 'Win %': 1.25, Unknown: 1.95, Long: 1.26, Wide: 1.26, Net: 1.26 };
+const detailColumnWidths: Record<string, number> = { 'Complete miss': 2.05, 'Lack of effort': 1.8, Share: 1.45, 'Win %': 1.25, Unknown: 1.95, Long: 1.26, Wide: 1.26, Net: 1.26 };
+
+// Keep the stroke or serve label beside every count, even on a small phone.
+function detailGroups(table: ReturnType<typeof pointDetailTables>[number], width: number) {
+  const extended = table.columns.includes('Complete miss') || table.columns.includes('Lack of effort');
+  if (!extended || width >= 120 + 46 * table.columns.length) return [table];
+  // The first three columns are the ball's direction. Split before the other types.
+  return ([[0, 3], [3, table.columns.length]] as const).map(([from, to]) => ({
+    ...table, columns: table.columns.slice(from, to),
+    rows: table.rows.map(([label, ...values]) => [label!, ...values.slice(from, to)]),
+  }));
+}
 
 export function PointDetailTables({ name, details, section }: {
   name: string; details: PointDetailStats; section?: 'serve' | 'other';
 }) {
   const c = useTheme();
-  const narrow = useWindowDimensions().width < 350;
+  const { width, fontScale } = useWindowDimensions();
+  const narrow = width < 350;
+  const available = useContentWidth() / fontScale;
   const stacked = useStackedStats();
   return <>{pointDetailTables(details, section).map(table => <View key={table.title} style={styles.section}>
     <T bold>{table.title}</T>
     <T small muted>{name} · {table.detail}</T>
-    <View style={[styles.frame, { borderColor: c.line }]}>
-      {[[table.label, ...table.columns], ...table.rows].map(([label, ...values], index) => {
+    {(stacked ? [table] : detailGroups(table, available)).map(group =>
+    <View key={group.columns[0]} style={[styles.frame, { borderColor: c.line }]}>
+      {[[group.label, ...group.columns], ...group.rows].map(([label, ...values], index) => {
         if (stacked) {
           if (index === 0) return null;
           return <View key={label} style={{ padding: 10, gap: 4, backgroundColor: index % 2 ? c.bg : c.card }}>
             <T small bold>{label}</T>
-            {values.map((value, i) => value !== '' && <T key={i} small>{table.columns[i]} · {value}</T>)}
+            {values.map((value, i) => value !== '' && <T key={i} small>{group.columns[i]} · {value}</T>)}
           </View>;
         }
         const header = index === 0;
@@ -190,14 +204,14 @@ export function PointDetailTables({ name, details, section }: {
         return <View key={label} style={[styles.row, { backgroundColor: header ? c.court : total ? c.soft : index % 2 ? c.card : c.bg }]}>
           <T small bold={header || total} style={[styles.metric, { flex: dense ? 2.1 : 2.4, color: ink }, dense && { paddingHorizontal: 4, minWidth: 63, fontSize: percentages ? 11 : 12 }]}>{rowLabel}</T>
           {values.map((value, i) => <Text key={i} accessible={value !== ''}
-            accessibilityLabel={value === '' ? undefined : header ? String(value) : `${label}, ${table.columns[i]}: ${value}`}
+            accessibilityLabel={value === '' ? undefined : header ? String(value) : `${label}, ${group.columns[i]}: ${value}`}
             style={[styles.shotCell, { color: ink, fontWeight: header || total ? '700' : '500', alignSelf: 'center',
               fontSize: compact ? (narrow ? 10 : 11) : dense || header ? 12 : 13,
               paddingHorizontal: dense ? 0 : 1, letterSpacing: compact ? -0.25 : 0,
-              flex: detailColumnWidths[table.columns[i]!] ?? 1 }]}>{value}</Text>)}
+              flex: detailColumnWidths[group.columns[i]!] ?? 1 }]}>{value}</Text>)}
         </View>;
       })}
-    </View>
+    </View>)}
     {table.footnote && <T small muted>{table.footnote}</T>}
   </View>)}</>;
 }

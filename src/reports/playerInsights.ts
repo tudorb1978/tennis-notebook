@@ -203,7 +203,7 @@ function faultPatterns(period: TrendPeriod) {
     const coverage: Coverage = ({ stats }) => {
       const { long, wide, net, unknown } = stats.details.faultCounts[order];
       const known = long + wide + net;
-      return { count: known, total: known + unknown };
+      return { count: known, total: known + unknown + stats.details.faultCounts[order]['complete-miss'] };
     };
     for (const direction of ['long', 'wide', 'net'] as const) {
       const label = direction === 'net' ? 'in the net' : direction;

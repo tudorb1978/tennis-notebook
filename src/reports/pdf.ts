@@ -269,13 +269,15 @@ async function createReportPDF(title: string, kind: string, assets: ReportAssets
     const title = layout([heading, 'heading', 5]);
     const caption = options.detail ? layout([options.detail, 'caption', 7]) : null;
     const footnote = options.footnote ? layout([options.footnote, 'caption', 0]) : null;
-    const labelWidth = options.labelWidth ?? 113;
+    // Leave room for complete words in the expanded error-type headings.
+    const dense = names.length === 1 && columns.length >= 7;
+    const labelWidth = options.labelWidth ?? (dense ? 82 : 113);
     const playerWidth = (contentWidth - labelWidth) / names.length;
     const numberWidth = playerWidth / columns.length;
     const widths = [labelWidth, ...names.flatMap(() => columns.map(() => numberWidth))];
     const players = [null, ...names.flatMap((_, index) => columns.map(() => index))];
     const header = tableRow([firstColumn, ...names], [labelWidth, ...names.map(() => playerWidth)], 'header');
-    const labels = tableRow(['', ...names.flatMap(() => columns)], widths, 'labels', 6);
+    const labels = tableRow(['', ...names.flatMap(() => columns)], widths, 'labels', dense ? 2 : 6);
     const bands = options.bands ?? [];
     const bandRow = bands.length ? tableRow(['', ...names.flatMap(() => bands)],
       [labelWidth, ...names.flatMap(() => bands.map(() => playerWidth / bands.length))], 'labels', 6) : null;

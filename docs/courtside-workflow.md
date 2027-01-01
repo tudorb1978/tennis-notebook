@@ -27,7 +27,9 @@ Remember useful defaults and offer a rematch shortcut that copies relevant setup
 In either last-shot mode, **Ask after the point** offers two optional checkboxes. Both start off for a new event. Adding another match to an event carries forward the last match’s choices. During play, open **Recording** to change them and tap **Save settings**.
 
 - **Points by rally length** uses five estimated shot counts. Short is 3–4, normal is 5–10, long is 11–15, very long is 16–20 and extremely long is 21 or more. The prompt and point notes skip this choice for aces, double faults, missed returns and return winners. Changing a point to one of those outcomes clears the estimate and keeps the other notes.
-- **Unforced errors by type** records long, wide or in the net for your player only, including unforced missed returns and double faults. Choose **Unknown** if you saw the error but missed where the ball went.
+- **Unforced errors by type** covers your player’s unforced errors, including missed returns and double faults. Choose **Long**, **Wide** or **In the net** for a placement error. Choose **Unknown** if you missed what happened.
+  - **Complete miss** means a swing that missed the ball or sent it straight into a side or back fence on the player’s side. It can also happen on either serve.
+  - **Lack of effort** means your player chose not to chase a ball they could reasonably have reached. It’s unavailable on serves. The behaviour tag of the same name stays separate.
 
 When both questions apply, unforced error type comes first. Tick **Don’t ask again this match** under either question before saving to skip it on future points. You can still answer it for this point. Back cancels the change. To bring the question back, open **Recording**, tick it under **Ask after the point** and save. Skips do not carry over to the next match at the event.
 
@@ -35,7 +37,7 @@ Answering the last applicable question saves the point. You can also save with p
 
 In **Points by rally length**, the **Serve & return (1–2)** row groups aces, double faults, missed returns and return winners. The app identifies them from the serve and return results, even when rally length recording is off. A missed return counts whether the error is forced, unforced or unclassified. Each point appears once, so these outcomes take priority over any manual length estimate. Won and lost are from your player’s perspective.
 
-In **Unforced errors by type**, **Total** counts your player’s unforced errors for that stroke. **Share** divides that count by all of your player’s unforced errors in the report or set. The **% by type** row uses the same total to show the percentage that went long, wide, into the net or had an unknown type. The **Unknown** column includes both explicit unknowns and missing error types. An unidentified stroke has its own row.
+In **Unforced errors by type**, **Total** counts your player’s unforced errors for that stroke. **Share** divides that count by all of your player’s unforced errors in the report or set. The **% by type** row shows each type’s share of all unforced errors. The **Complete miss** and **Lack of effort** columns appear when those types have been recorded. The **Unknown** column includes both explicit unknowns and missing error types. An unidentified stroke has its own row.
 
 Allow the observer to change depth during a match. Previously unrecorded information remains unknown, and reports show how much of the match each statistic covers.
 
@@ -55,9 +57,9 @@ If you only saw who won, tap **Save without last shot**. The point counts toward
 
 In **Serve information, point winner & last shot** mode, both serves appear on one card. Tap **In** or **Ace** in the appropriate row, or **Double fault**. Any second-serve choice also records a first fault. When recording live, optionally tap **Fault** in the first row to save the first fault and focus on the second serve. **Back** restores both rows. An ace or double fault finishes the point immediately.
 
-Enable **Serve faults by type** in match setup or **Recording** to see **Long**, **Wide**, **Net** and **Not sure** for your player’s faults. The first row records the miss and leaves the second serve to play. The double fault row awards the opponent the point and records one unforced serve error using the same direction. **Not sure** records a fault with unknown direction. **Serve unknown** skips the serve result. Going straight to any second-serve option records the first fault with an unknown direction.
+Enable **Serve faults by type** in match setup or **Recording** to see **Long**, **Wide**, **Net**, **Complete miss** and **Not sure** for your player’s faults. The first row records the miss and leaves the second serve to play. The double fault row awards the opponent the point and records one unforced serve error using the same fault type. **Not sure** records a fault with unknown type. **Serve unknown** skips the serve result. Going straight to any second-serve option records the first fault with an unknown type.
 
-The **Serve faults by type** table appears once a fault has been tracked. The first and second serve percentages each use all of your player’s faults on that attempt, including unknown directions. The overall percentages use both attempts together. A double fault contributes one fault to each row.
+The **Serve faults by type** table appears once a fault has been tracked. The first and second serve percentages each use all of your player’s faults on that attempt, including unknown types. The overall percentages use both attempts together. A double fault contributes one fault to each row.
 
 **In** opens the return choices. In **Rally continues**, tap **Forehand**, **Backhand** or **Stroke unknown** to record a successful return and choose who won the point. **Skip return** leaves both the result and stroke unknown. Serves and returns in play use the player's colour. Aces use the winner bolt and double faults use the unforced-error cross.
 
@@ -192,7 +194,7 @@ Open **Performance → Trends**. Tap the player’s name to change player or per
 
 Tap the statistic to choose a category and measure. **Recent** and **Previous** compare adjacent periods. Tap either to explore its matches, starting with the most recent page. Use the arrows for earlier or later matches. Select a bar to see the exact counts and open **Report**. Back returns to the selected match in Trends.
 
-Each percentage uses combined counts across the period. Winning 2 of 3 break points in one match and 1 of 1 in another gives 3 of 4, or 75%. A dash means there was no sample. Check **Recording coverage** before drawing conclusions from changes. The direction trends for long, wide and net use known directions. The unknown share uses all unforced errors. Observation percentages show how often you added a tag. Several positive tags on a point count once towards positive observations. A point without a tag tells you nothing about the player’s behaviour.
+Each percentage uses combined counts across the period. Winning 2 of 3 break points in one match and 1 of 1 in another gives 3 of 4, or 75%. A dash means there was no sample. Check **Recording coverage** before drawing conclusions from changes. Trends for individual unforced error types use all errors with a known type. The unknown share uses all unforced errors. Observation percentages show how often you added a tag. Several positive tags on a point count once towards positive observations. A point without a tag tells you nothing about the player’s behaviour.
 
 Trends stays on screen. Choose **Summary** for a printable player report.
 

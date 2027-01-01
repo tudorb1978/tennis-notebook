@@ -1,4 +1,4 @@
-import { directionKeys, endsOnServeOrReturn, errorDirections, ownUnforcedError } from '../domain/pointDetails.ts';
+import { serveFaultKeys, endsOnServeOrReturn, errorTypes, ownUnforcedError } from '../domain/pointDetails.ts';
 import { PointDetailChoices } from './PointDetails.tsx';
 import React, { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -67,7 +67,7 @@ function PointNotesField({ value, onChange }: { value: string; onChange: (value:
   </View>;
 }
 
-const faultOptions = directionKeys.map(value => ({ value, label: errorDirections[value] }));
+const faultOptions = serveFaultKeys.map(value => ({ value, label: errorTypes[value] }));
 
 export function ServeObservations({ value, ownServe, onChange }: {
   value: PointObservations; ownServe: boolean; onChange: (value: PointObservations) => void;
@@ -134,7 +134,7 @@ export function PointNotesEditor({ input, names, busy, errorBlock, onSave }: {
     <PointNotesField value={observations.notes} onChange={notes => set('notes', notes)} />
     {automaticRally &&
       <T small muted>Rally length counted automatically as Serve &amp; return (1–2).</T>}
-    <PointDetailChoices questions={{ rallyLength: !automaticRally, errorDirection: ownUnforcedError(input) }}
+    <PointDetailChoices input={input} questions={{ rallyLength: !automaticRally, errorDirection: ownUnforcedError(input) }}
       observations={observations} busy={busy} onChange={setObservations} />
     <Card style={{ padding: 12, gap: 9 }}>
       <NoteSectionTitle icon="flag" title="Questionable or disputed call" />

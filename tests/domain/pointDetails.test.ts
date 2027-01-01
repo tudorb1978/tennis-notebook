@@ -194,3 +194,37 @@ test('Automatic serve and return categories replace estimates on edit and replay
     assert.equal(replayMatch(format, 0, undoLast(format, 0, edit, 'undo')).points[0]?.observations?.rallyLength, '21-plus');
   }
 });
+
+test('Complete misses count on either serve, but only the double fault adds an unforced error', () => {
+  const score = createScore(format, 0);
+  const observations = {
+    ...emptyObservations(), firstServe: 'fault', firstFaultDirection: 'complete-miss', errorDirection: 'complete-miss',
+  } as const;
+  const inputs: PointInput[] = [
+    { type: 'double-fault', actor: 0, observations },
+    { ...miss, observations: { ...emptyObservations(), errorDirection: 'complete-miss' } },
+    { ...miss, observations: { ...emptyObservations(), errorDirection: 'lack-of-effort' } },
+    miss,
+  ];
+  const stats = summarisePoints(inputs.map(input => recordPoint(score, input).point));
+  const tables = pointDetailTables(stats.details);
+  const faults = tables.find(table => table.title === 'Serve faults by type')!;
+  assert.deepEqual(faults.columns, ['Long', 'Wide', 'Net', 'Complete miss', 'Unknown', 'Total']);
+  assert.deepEqual(faults.rows[0], ['First', 0, 0, 0, 1, 0, 1]);
+  assert.deepEqual(faults.rows[2], ['Second', 0, 0, 0, 1, 0, 1]);
+  const errors = tables.find(table => table.title === 'Unforced errors by type')!;
+  assert.deepEqual(errors.columns, ['Long', 'Wide', 'Net', 'Complete miss', 'Lack of effort', 'Unknown', 'Total', 'Share']);
+  assert.deepEqual(errors.rows.at(-2), ['Total', 0, 0, 0, 2, 1, 1, 4, '100%']);
+  assert.deepEqual(errors.rows.at(-1), ['% by type', '0%', '0%', '0%', '50%', '25%', '25%', '', '']);
+});
+
+test('Lack of effort cannot be recorded on a first fault, double fault or standalone serve error', () => {
+  const score = createScore(format, 0);
+  const observations = { ...emptyObservations(), errorDirection: 'lack-of-effort' } as const;
+  assert.throws(() => recordPoint(score, { type: 'double-fault', actor: 0, observations }), /serve/);
+  assert.throws(() => recordPoint(score, { ...miss, stroke: 'serve', observations }), /serve/);
+  const invalid = {
+    type: 'ace', actor: 0, observations: { ...emptyObservations(), firstServe: 'fault', firstFaultDirection: 'lack-of-effort' },
+  };
+  assert.throws(() => recordPoint(score, invalid as PointInput), /first-serve fault/);
+});

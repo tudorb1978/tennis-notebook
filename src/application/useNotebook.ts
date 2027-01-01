@@ -1,6 +1,6 @@
 import { defaultFavourites, toggleIncident, type Incident, type Ongoing, type PeriodEdit } from '../domain/observations.ts';
 import { activeExtras, questionsForPoint, updateExtras } from '../domain/pointDetails.ts';
-import type { ErrorDirection, RecordingExtras } from '../domain/pointDetails.ts';
+import type { ServeFaultType, RecordingExtras } from '../domain/pointDetails.ts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { previewEdit } from '../domain/history.ts';
 import type { EditImpact, MatchEvent } from '../domain/history.ts';
@@ -409,7 +409,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
     const input = selectStrokeInput(record, value, allowServeStroke);
     if (input) return savePoint(input);
   };
-  const saveServiceEnding = (type: ServiceEnding, direction?: ErrorDirection) => {
+  const saveServiceEnding = (type: ServiceEnding, direction?: ServeFaultType) => {
     if (pointServer === undefined || !record) return;
     return savePoint(serviceEndingInput(record, type, pointServer, direction), `${type}:${direction ?? ''}`);
   };

@@ -1,4 +1,4 @@
-import { rallyBands } from '../domain/pointDetails.ts';
+import { errorTypeKeys, errorTypes, rallyBands, serveFaultKeys, type ErrorType } from '../domain/pointDetails.ts';
 import type { PointDetailStats } from '../domain/pointDetails.ts';
 import { strokes } from '../domain/points.ts';
 import type { PlayerStats, StrokeCounts, summarisePoints } from '../domain/points.ts';
@@ -121,10 +121,13 @@ function shareOfTotal(count: number, total: number) {
 
 export function pointDetailTables(stats: PointDetailStats, section: 'serve' | 'other' | 'all' = 'all') {
   const tables: { title: string; detail: string; label: string; columns: string[]; rows: (string | number)[][]; footerRows: number; footnote?: string }[] = [];
-  const typeCounts = ({ long, wide, net, unknown }: PointDetailStats['errors']) => [long, wide, net, unknown];
+  // Keep the usual table compact when the extra miss types haven't occurred.
+  const heading = (key: ErrorType) => key === 'net' ? 'Net' : errorTypes[key];
   if (section !== 'other' && stats.serveFaults) {
-    const first = typeCounts(stats.serveFaults.first);
-    const second = typeCounts(stats.serveFaults.second);
+    const faults = stats.serveFaults;
+    const keys = serveFaultKeys.filter(key => key !== 'complete-miss' || faults.first[key] || faults.second[key]);
+    const first = keys.map(key => faults.first[key]);
+    const second = keys.map(key => faults.second[key]);
     const rows = (label: string, counts: number[]) => {
       const total = counts.reduce((sum, count) => sum + count, 0);
       return [
@@ -133,7 +136,7 @@ export function pointDetailTables(stats: PointDetailStats, section: 'serve' | 'o
       ];
     };
     tables.push({
-      title: 'Serve faults by type', label: 'Serve', columns: ['Long', 'Wide', 'Net', 'Unknown', 'Total'],
+      title: 'Serve faults by type', label: 'Serve', columns: [...keys.map(heading), 'Total'],
       detail: 'Percentages include unknown faults. Second faults are double faults.',
       rows: [...rows('First', first), ...rows('Second', second), ...rows('Total', first.map((count, i) => count + second[i]!))],
       footerRows: 2,
@@ -159,6 +162,8 @@ export function pointDetailTables(stats: PointDetailStats, section: 'serve' | 'o
     });
   }
   if (stats.ownErrors) {
+    const keys = errorTypeKeys.filter(key => (key !== 'complete-miss' && key !== 'lack-of-effort') || stats.errors[key]);
+    const typeCounts = (errors: PointDetailStats['errors']) => keys.map(key => errors[key]);
     const values = (errors: PointDetailStats['errors']) => {
       const counts = typeCounts(errors);
       const total = counts.reduce((sum, count) => sum + count, 0);
@@ -169,7 +174,7 @@ export function pointDetailTables(stats: PointDetailStats, section: 'serve' | 'o
       return counts ? [[strokeNames[stroke], ...values(counts)]] : [];
     });
     tables.push({
-      title: 'Unforced errors by type', label: 'Stroke', columns: ['Long', 'Wide', 'Net', 'Unknown', 'Total', 'Share'],
+      title: 'Unforced errors by type', label: 'Stroke', columns: [...keys.map(heading), 'Total', 'Share'],
       detail: `Type known for ${stats.recordedErrors} of ${stats.ownErrors} unforced errors. Share includes all unforced errors.`,
       rows: [
         ...rows,

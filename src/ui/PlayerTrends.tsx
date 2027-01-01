@@ -87,7 +87,7 @@ function Coverage({ series, period }: { series: TrendSeries; period: TrendSelect
     <T small muted>{series.contributing} of {series.matches.length} matches contributed to this measure. Rates use the combined counts.</T>
     <Divider />
     {([['Serve number', serves, points], ['Point ending', endings, points], ['Stroke', strokes, endings],
-      ['Rally length', rallies, points], ['Error direction', directions, errors]] as const).map(([label, value, total]) =>
+      ['Rally length', rallies, points], ['Unforced error type', directions, errors]] as const).map(([label, value, total]) =>
       <View key={label} style={{ gap: 4 }}>
         <Row style={{ justifyContent: 'space-between' }}>
           <T small>{label}</T><T small bold>{total ? `${value} / ${total}` : '—'}</T>

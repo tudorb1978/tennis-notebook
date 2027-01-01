@@ -1,6 +1,6 @@
 import { ongoing } from '../domain/observations.ts';
 import { adjustmentReasons, type MatchProjection } from '../domain/history.ts';
-import { errorDirections } from '../domain/pointDetails.ts';
+import { errorTypes } from '../domain/pointDetails.ts';
 import { summarisePoints } from '../domain/points.ts';
 import type { RecordedPoint } from '../domain/points.ts';
 import { serverReasons } from '../domain/serviceOrder.ts';
@@ -55,8 +55,8 @@ export function serveDescription(point: RecordedPoint, names: readonly [string, 
     const { firstServe, secondServe, returnResult, returnStroke } = observations;
     const first = observations.firstFaultDirection;
     const second = secondServe === 'fault' ? observations.errorDirection : null;
-    if (firstServe !== 'unknown') details.push(`First serve ${firstServe}` + (first ? ` (${errorDirections[first].toLowerCase()})` : ''));
-    if (secondServe !== 'unknown') details.push(`Second serve ${secondServe}` + (second ? ` (${errorDirections[second].toLowerCase()})` : ''));
+    if (firstServe !== 'unknown') details.push(`First serve ${firstServe}` + (first ? ` (${errorTypes[first].toLowerCase()})` : ''));
+    if (secondServe !== 'unknown') details.push(`Second serve ${secondServe}` + (second ? ` (${errorTypes[second].toLowerCase()})` : ''));
     const alreadyDescribed = returnResult === 'winner' || (ending === 'unknown' && returnResult === 'error');
     if (!alreadyDescribed && (returnResult !== 'unknown' || returnStroke !== 'unknown')) {
       const result = returnResult === 'in' ? ' in' : returnResult === 'error' ? ' missed' : '';

@@ -1,5 +1,5 @@
 import { incidents } from '../domain/observations.ts';
-import { errorDirections } from '../domain/pointDetails.ts';
+import { errorTypes } from '../domain/pointDetails.ts';
 import { replayMatch } from '../domain/history.ts';
 import type { MatchProjection, MatchTiming } from '../domain/history.ts';
 import type { PlayerStats, RecordedPoint } from '../domain/points.ts';
@@ -122,9 +122,9 @@ export function reportCSV(record: MatchRecord): string {
       rally ? rallyLengthLabels[rally] : '',
       calls.map(source => callSourceLabel(source, names)).join(' | '),
       ...([0, 1] as const).map(side => obs?.incidents?.[side].map(note => incidents[note].title).join(' | ')),
-      obs?.callIncorrect, stagePointLabels(p.context).join('–'), obs?.errorDirection ? errorDirections[obs.errorDirection] : '',
-      p.server === 0 && obs?.firstServe === 'fault' ? errorDirections[obs.firstFaultDirection ?? 'unknown'] : '',
-      p.server === 0 && p.ending === 'double-fault' ? errorDirections[obs?.errorDirection ?? 'unknown'] : '',
+      obs?.callIncorrect, stagePointLabels(p.context).join('–'), obs?.errorDirection ? errorTypes[obs.errorDirection] : '',
+      p.server === 0 && obs?.firstServe === 'fault' ? errorTypes[obs.firstFaultDirection ?? 'unknown'] : '',
+      p.server === 0 && p.ending === 'double-fault' ? errorTypes[obs?.errorDirection ?? 'unknown'] : '',
     ]);
   });
   return rows.map(row => row.map(csvCell).join(',')).join('\r\n');

@@ -9,9 +9,19 @@ export const rallyBands = [
   { key: '21-plus', title: 'Extremely long', range: '21+' },
 ] as const;
 export type RallyBand = typeof rallyBands[number]['key'];
-export const errorDirections = { long: 'Long', wide: 'Wide', net: 'In the net', unknown: 'Unknown' } as const;
-export type ErrorDirection = keyof typeof errorDirections;
-export const directionKeys = Object.keys(errorDirections) as ErrorDirection[];
+// The stored errorDirection fields also hold misses with no ball trajectory.
+export const errorTypes = {
+  long: 'Long', wide: 'Wide', net: 'In the net',
+  'complete-miss': 'Complete miss', 'lack-of-effort': 'Lack of effort', unknown: 'Unknown',
+} as const;
+export type ErrorType = keyof typeof errorTypes;
+export const errorTypeKeys = Object.keys(errorTypes) as ErrorType[];
+export const serveFaultKeys = errorTypeKeys.filter(key => key !== 'lack-of-effort');
+export type ServeFaultType = typeof serveFaultKeys[number];
+
+export function isServeError(input: PointInput) {
+  return input.type === 'double-fault' || (input.type === 'ending' && input.stroke === 'serve');
+}
 
 export interface RecordingExtras {
   rallyLength: boolean;
@@ -76,7 +86,9 @@ export function summarisePointDetails(points: readonly RecordedPoint[]) {
   const serveAndReturn = { won: 0, lost: 0 };
   const unknownRallies = { won: 0, lost: 0 };
   const allPoints = { won: 0, lost: 0 };
-  const emptyErrors = (): Record<ErrorDirection, number> => ({ long: 0, wide: 0, net: 0, unknown: 0 });
+  const emptyErrors = (): Record<ErrorType, number> => ({
+    long: 0, wide: 0, net: 0, 'complete-miss': 0, 'lack-of-effort': 0, unknown: 0,
+  });
   const errors = emptyErrors();
   const faults = { first: emptyErrors(), second: emptyErrors() };
   let trackedFaults = false;
@@ -85,7 +97,7 @@ export function summarisePointDetails(points: readonly RecordedPoint[]) {
   for (const { actor, ending, winner, stroke, observations, server } of points) {
     if (server === 0 && observations?.firstServe === 'fault') {
       // Once tracking starts, keep all observed faults in the denominator, including skipped directions.
-      trackedFaults ||= observations.firstFaultDirection != null;
+      trackedFaults ||= observations.firstFaultDirection != null || (ending === 'double-fault' && observations.errorDirection != null);
       faults.first[observations.firstFaultDirection ?? 'unknown']++;
       if (ending === 'double-fault') faults.second[observations.errorDirection ?? 'unknown']++;
     }
