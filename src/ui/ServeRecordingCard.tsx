@@ -61,7 +61,7 @@ export function ServeRecordingCard({ step, names, server, trackFaults, observati
             onPress={() => first
               ? onObservations({ ...observations, firstServe: 'fault', secondServe: 'unknown', firstFaultDirection: key })
               : onEnding('double-fault', key)}
-            style={{ flexGrow: singleRow && key === 'complete-miss' ? 1.5 : singleRow && key === 'unknown' ? 1.2 : 1,
+            style={{ flexGrow: singleRow && key === 'unknown' ? 1.2 : 1,
               minWidth: singleRow ? 48 : 0, flexBasis: singleRow ? 0 : width / fontScale < 315 ? '46%' : '30%', paddingHorizontal: 1,
               paddingVertical: 4, gap: 2, flexDirection: 'column', alignItems: 'center', backgroundColor: first ? c.bg : colours.backgroundColor,
               borderColor: colours.borderColor }}>

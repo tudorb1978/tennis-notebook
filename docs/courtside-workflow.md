@@ -28,7 +28,7 @@ In either last-shot mode, **Ask after the point** offers two optional checkboxes
 
 - **Points by rally length** uses five estimated shot counts. Short is 3–4, normal is 5–10, long is 11–15, very long is 16–20 and extremely long is 21 or more. The prompt and point notes skip this choice for aces, double faults, missed returns and return winners. Changing a point to one of those outcomes clears the estimate and keeps the other notes.
 - **Unforced errors by type** covers your player’s unforced errors, including missed returns and double faults. Choose **Long**, **Wide** or **In the net** for a placement error. Choose **Unknown** if you missed what happened.
-  - **Complete miss** means a swing that missed the ball or sent it straight into a side or back fence on the player’s side. It can also happen on either serve.
+  - **Mishit** means a swing that missed the ball or sent it straight into a side or back fence on the player’s side. It can also happen on either serve.
   - **Lack of effort** means your player chose not to chase a ball they could reasonably have reached. It’s unavailable on serves. The behaviour tag of the same name stays separate.
 
 When both questions apply, unforced error type comes first. Tick **Don’t ask again this match** under either question before saving to skip it on future points. You can still answer it for this point. Back cancels the change. To bring the question back, open **Recording**, tick it under **Ask after the point** and save. Skips do not carry over to the next match at the event.
@@ -37,7 +37,7 @@ Answering the last applicable question saves the point. You can also save with p
 
 In **Points by rally length**, the **Serve & return (1–2)** row groups aces, double faults, missed returns and return winners. The app identifies them from the serve and return results, even when rally length recording is off. A missed return counts whether the error is forced, unforced or unclassified. Each point appears once, so these outcomes take priority over any manual length estimate. Won and lost are from your player’s perspective.
 
-In **Unforced errors by type**, **Total** counts your player’s unforced errors for that stroke. **Share** divides that count by all of your player’s unforced errors in the report or set. The **% by type** row shows each type’s share of all unforced errors. The **Complete miss** and **Lack of effort** columns appear when those types have been recorded. The **Unknown** column includes both explicit unknowns and missing error types. An unidentified stroke has its own row.
+In **Unforced errors by type**, **Total** counts your player’s unforced errors for that stroke. **Share** divides that count by all of your player’s unforced errors in the report or set. The **% by type** row shows each type’s share of all unforced errors. The **Mishit** and **Lack of effort** columns appear when those types have been recorded. The **Unknown** column includes both explicit unknowns and missing error types. An unidentified stroke has its own row.
 
 Allow the observer to change depth during a match. Previously unrecorded information remains unknown, and reports show how much of the match each statistic covers.
 
@@ -57,7 +57,7 @@ If you only saw who won, tap **Save without last shot**. The point counts toward
 
 In **Serve information, point winner & last shot** mode, both serves appear on one card. Tap **In** or **Ace** in the appropriate row, or **Double fault**. Any second-serve choice also records a first fault. When recording live, optionally tap **Fault** in the first row to save the first fault and focus on the second serve. **Back** restores both rows. An ace or double fault finishes the point immediately.
 
-Enable **Serve faults by type** in match setup or **Recording** to see **Long**, **Wide**, **Net**, **Complete miss** and **Not sure** for your player’s faults. The first row records the miss and leaves the second serve to play. The double fault row awards the opponent the point and records one unforced serve error using the same fault type. **Not sure** records a fault with unknown type. **Serve unknown** skips the serve result. Going straight to any second-serve option records the first fault with an unknown type.
+Enable **Serve faults by type** in match setup or **Recording** to see **Long**, **Wide**, **Net**, **Mishit** and **Not sure** for your player’s faults. The first row records the miss and leaves the second serve to play. The double fault row awards the opponent the point and records one unforced serve error using the same fault type. **Not sure** records a fault with unknown type. **Serve unknown** skips the serve result. Going straight to any second-serve option records the first fault with an unknown type.
 
 The **Serve faults by type** table appears once a fault has been tracked. The first and second serve percentages each use all of your player’s faults on that attempt, including unknown types. The overall percentages use both attempts together. A double fault contributes one fault to each row.
 

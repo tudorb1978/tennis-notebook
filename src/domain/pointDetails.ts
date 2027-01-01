@@ -12,7 +12,7 @@ export type RallyBand = typeof rallyBands[number]['key'];
 // The stored errorDirection fields also hold misses with no ball trajectory.
 export const errorTypes = {
   long: 'Long', wide: 'Wide', net: 'In the net',
-  'complete-miss': 'Complete miss', 'lack-of-effort': 'Lack of effort', unknown: 'Unknown',
+  'complete-miss': 'Mishit', 'lack-of-effort': 'Lack of effort', unknown: 'Unknown',
 } as const;
 export type ErrorType = keyof typeof errorTypes;
 export const errorTypeKeys = Object.keys(errorTypes) as ErrorType[];

@@ -142,7 +142,7 @@ const { expect } = require(pw + '/test');
     await tap(id('tab-history'));
     await tap(button('Edit point').first());
     for (const attempt of ['First', 'Second']) {
-      await expect(choice(attempt + ' serve fault type', 'Complete miss')).toHaveAttribute('aria-pressed', 'true');
+      await expect(choice(attempt + ' serve fault type', 'Mishit')).toHaveAttribute('aria-pressed', 'true');
       await expect(choice(attempt + ' serve fault type', 'Lack of effort')).toHaveCount(0);
     }
     await tap(button('Cancel'));

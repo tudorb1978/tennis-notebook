@@ -195,7 +195,7 @@ test('Automatic serve and return categories replace estimates on edit and replay
   }
 });
 
-test('Complete misses count on either serve, but only the double fault adds an unforced error', () => {
+test('Mishits count on either serve, but only the double fault adds an unforced error', () => {
   const score = createScore(format, 0);
   const observations = {
     ...emptyObservations(), firstServe: 'fault', firstFaultDirection: 'complete-miss', errorDirection: 'complete-miss',
@@ -209,11 +209,11 @@ test('Complete misses count on either serve, but only the double fault adds an u
   const stats = summarisePoints(inputs.map(input => recordPoint(score, input).point));
   const tables = pointDetailTables(stats.details);
   const faults = tables.find(table => table.title === 'Serve faults by type')!;
-  assert.deepEqual(faults.columns, ['Long', 'Wide', 'Net', 'Complete miss', 'Unknown', 'Total']);
+  assert.deepEqual(faults.columns, ['Long', 'Wide', 'Net', 'Mishit', 'Unknown', 'Total']);
   assert.deepEqual(faults.rows[0], ['First', 0, 0, 0, 1, 0, 1]);
   assert.deepEqual(faults.rows[2], ['Second', 0, 0, 0, 1, 0, 1]);
   const errors = tables.find(table => table.title === 'Unforced errors by type')!;
-  assert.deepEqual(errors.columns, ['Long', 'Wide', 'Net', 'Complete miss', 'Lack of effort', 'Unknown', 'Total', 'Share']);
+  assert.deepEqual(errors.columns, ['Long', 'Wide', 'Net', 'Mishit', 'Lack of effort', 'Unknown', 'Total', 'Share']);
   assert.deepEqual(errors.rows.at(-2), ['Total', 0, 0, 0, 2, 1, 1, 4, '100%']);
   assert.deepEqual(errors.rows.at(-1), ['% by type', '0%', '0%', '0%', '50%', '25%', '25%', '', '']);
 });

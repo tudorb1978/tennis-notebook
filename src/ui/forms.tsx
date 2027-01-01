@@ -220,11 +220,11 @@ function RecordingOptions({ mode, extras = noExtras, busy, onMode, onExtras }: {
       {mode === 'detailed' && <>
         <T small bold>During the serve</T>
         {option('serveFaults', 'Serve faults by type',
-          'See your player’s fault counts and percentages on first and second serves, including complete misses.')}
+          'See your player’s fault counts and percentages on first and second serves, including mishits.')}
       </>}
       <T small bold>Ask after the point</T>
       {option('errorDirection', 'Unforced errors by type',
-        'For each stroke, see your player’s errors by type, including complete misses and lack of effort.')}
+        'For each stroke, see your player’s errors by type, including mishits and lack of effort.')}
       {option('rallyLength', 'Points by rally length',
         'See points won, points lost and win percentage for each estimated rally length.')}
     </View>}

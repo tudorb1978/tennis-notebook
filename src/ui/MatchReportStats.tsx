@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { PointDetailStats } from '../domain/pointDetails.ts';
+import { errorTypes, type PointDetailStats } from '../domain/pointDetails.ts';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { pointDetailTables, coverageLabel, countRows, formattedRates, servePointTable, strokeMetrics, strokeRows } from '../reports/metrics.ts';
 import type { PlayerStats, summarisePoints } from '../domain/points.ts';
@@ -159,11 +159,11 @@ function ShotTable({ names, players }: { names: PlayerNames; players: readonly [
 }
 
 // Wider columns keep percentages and the full “Unknown” heading on one line.
-const detailColumnWidths: Record<string, number> = { 'Complete miss': 2.05, 'Lack of effort': 1.8, Share: 1.45, 'Win %': 1.25, Unknown: 1.95, Long: 1.26, Wide: 1.26, Net: 1.26 };
+const detailColumnWidths: Record<string, number> = { [errorTypes['complete-miss']]: 1.5, [errorTypes['lack-of-effort']]: 1.8, Share: 1.45, 'Win %': 1.25, Unknown: 1.95, Long: 1.26, Wide: 1.26, Net: 1.26 };
 
 // Keep the stroke or serve label beside every count, even on a small phone.
 function detailGroups(table: ReturnType<typeof pointDetailTables>[number], width: number) {
-  const extended = table.columns.includes('Complete miss') || table.columns.includes('Lack of effort');
+  const extended = table.columns.includes(errorTypes['complete-miss']) || table.columns.includes(errorTypes['lack-of-effort']);
   if (!extended || width >= 120 + 46 * table.columns.length) return [table];
   // The first three columns are the ball's direction. Split before the other types.
   return ([[0, 3], [3, table.columns.length]] as const).map(([from, to]) => ({
