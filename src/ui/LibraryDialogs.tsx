@@ -8,13 +8,13 @@ type DialogState = Pick<NotebookController,
   'panel' | 'players' | 'matches' | 'busy' | 'issues' | 'notice' | 'setNotice' | 'setError' | 'setPanel' |
   'exportBackup' | 'exportRecovery' | 'restore' | 'recheckLibrary' | 'exportPart' | 'renamePlayer' |
   'deletePlayer' | 'closePanel' | 'reportEventKey' | 'setReportEventKey' | 'events' | 'showSetup' |
-  'openMatch' | 'showMatchDetails' | 'startMatch' | 'importBackup'>;
+  'openMatch' | 'openMatchNotes' | 'showMatchDetails' | 'startMatch' | 'importBackup'>;
 
 export function LibraryDialogs({ state }: { state: DialogState }) {
   const {
     panel, players, matches, busy, issues, notice, setNotice, setError, setPanel, exportBackup,
     exportRecovery, restore, recheckLibrary, exportPart, renamePlayer, deletePlayer, closePanel,
-    reportEventKey, setReportEventKey, events, showSetup, openMatch, showMatchDetails, startMatch,
+    reportEventKey, setReportEventKey, events, showSetup, openMatch, openMatchNotes, showMatchDetails, startMatch,
     importBackup
   } = state;
   return <>
@@ -55,7 +55,10 @@ export function LibraryDialogs({ state }: { state: DialogState }) {
       <Heading>Match not started</Heading>
       <T>{panel.match.players[0].name} vs {panel.match.players[1].name}</T>
       <Button primary icon="record" disabled={busy} onPress={() => setPanel({ kind: 'start-match', match: panel.match })}>Start match</Button>
-      <Button disabled={busy} onPress={() => showMatchDetails(panel.match)}>Match details</Button>
+      <Button icon="note" disabled={busy} onPress={() => openMatchNotes(panel.match)}>
+        {panel.match.matchNotes?.trim() ? 'Edit match notes' : 'Add match notes'}
+      </Button>
+      <Button icon="sliders" disabled={busy} onPress={() => showMatchDetails(panel.match)}>Match details</Button>
     </Stack>}
     {panel?.kind === 'start-match' && <StartMatchForm record={panel.match} busy={busy}
       onStart={firstServer => void startMatch(panel.match, firstServer)} />}

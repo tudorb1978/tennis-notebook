@@ -4,6 +4,19 @@ A courtside tennis recording app for parents and coaches, targeting iPhones, iPa
 
 The app should eventually be usable by other families. Player and match records are private by default; making the app public does not publish its users' data.
 
+## Tournament feedback review
+
+Phase 7 is on hold. Work through these areas with the parent before adding new analysis.
+
+1. Before play, including match notes during setup and warm-up.
+2. Previous point and its most frequent actions.
+3. Behaviour on the recording screen. Review access to quick incidents and ongoing observations alongside the previous point, without slowing down scoring.
+4. Editing a saved point.
+5. Undo and recovery from recording mistakes.
+6. Match statistics and reports.
+
+After the sixth review, remind the parent to revisit Phase 7. The focus is progress over time on serve, forehand and backhand, including returns with their respective strokes, and helping parents understand the four battles.
+
 ## Proposed feature freeze after Phase 7
 
 Phase 7 is the last planned feature phase before a pause for real-world testing. Agree its scope before implementation. Keep further ideas in a backlog during the pause.

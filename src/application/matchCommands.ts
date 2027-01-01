@@ -22,6 +22,7 @@ export type MatchDetailsValues = MatchDetails & { opponent: string };
 export interface SetupValues extends MatchDetails {
   playerId: string;
   playerName: string;
+  matchNotes?: string;
   opponent: string;
   preset: PresetId;
   tieBreak?: TieBreakOptions;
@@ -75,6 +76,7 @@ export function createMatch(values: SetupValues, players: readonly PlayerProfile
   const match: UnstartedMatchRecord = {
     schemaVersion: 1, id: runtime.id(), revision: 0, createdAt: now, updatedAt: now, timingStartedAt: null,
     players: [{ id: ownerId, name }, { id: null, name: values.opponent.trim() }], ...details, ...(eventId ? { eventId } : {}),
+    ...(values.matchNotes?.trim() && { matchNotes: values.matchNotes.trim() }),
     format: setupFormat(values.preset, setupEvent, values.tieBreak),
     firstServer: null, mode: values.mode, ...(values.extras && { extras: values.extras }), events: [], draft: emptyDraft(),
   };

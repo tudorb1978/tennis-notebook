@@ -208,7 +208,18 @@ export function useNotebook(dependencies: NotebookDependencies) {
     });
     if (resume) await addLifecycle({ type: 'resume' });
   };
+  const finishMatchNotes = (match: MatchRecord) => {
+    if (screen === 'home') setCurrent(null);
+    // Starting from the menu must use the revision just saved, including its notes.
+    setPanel(panel?.kind === 'match-notes' && panel.fromMenu && match.firstServer === null
+      ? { kind: 'open-unstarted-match', match } : null);
+  };
   const closePanel = () => {
+    if (panel?.kind === 'match-notes' && record) {
+      finishMatchNotes(record);
+      setError('');
+      return;
+    }
     if (panel?.kind === 'point-details') {
       void mutate(m => {
         const { finishing, ...draft } = m.draft;
@@ -363,7 +374,12 @@ export function useNotebook(dependencies: NotebookDependencies) {
     setSavedPoint(null);
     setError(''); setPanel({ kind, id });
   };
-  const openMatchNotes = () => { setSavedPoint(null); setError(''); setPanel({ kind: 'match-notes' }); };
+  const openMatchNotes = (match: MatchRecord) => {
+    setCurrent(match);
+    setSavedPoint(null);
+    setError('');
+    setPanel({ kind: 'match-notes', fromMenu: panel?.kind === 'open-unstarted-match' });
+  };
   const saveSelectedPoint = (input: PointInput, confirmed = false): EditImpact | null => {
     if (!record || record.firstServer === null || !projection || !selectedEntry || (!canRecord && panel?.kind !== 'point-notes')) return null;
     const event: MatchEvent = { id: dependencies.createId(), type: 'edit-point', targetId: selectedEntry.id, input };
@@ -416,8 +432,8 @@ export function useNotebook(dependencies: NotebookDependencies) {
     setMatches(rows => rows.filter(match => match.id !== record.id));
     setPanel(null); setCurrent(null); setEventReturn(null); setScreen('home'); setNotice('Match deleted.');
   });
-  const saveMatchNotes = (matchNotes: string) => mutate(m => ({ ...m, matchNotes }), () => {
-    setPanel(null); setNotice('Match notes saved.');
+  const saveMatchNotes = (matchNotes: string) => mutate(m => ({ ...m, matchNotes }), saved => {
+    finishMatchNotes(saved); setNotice('Match notes saved.');
   });
   const changeRecordingMode = (mode: RecordingMode, extras: RecordingExtras) =>
     mutate(m => ({ ...m, mode, ...updateExtras(extras, m.skippedExtras) }), () => setPanel(null));

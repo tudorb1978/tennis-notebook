@@ -41,7 +41,7 @@ function libraryShortcut(groups: readonly Pick<MatchGroup, 'matches'>[], created
   return recent;
 }
 
-export function MatchLibrary({ groups, players, filter, search, setSearch, busy, available, incomplete, onFilter, onNewMatch, onAddToEvent, onPerformance, onOpenMatch, createdMatchId, onStart, onDetails, before, after }: {
+export function MatchLibrary({ groups, players, filter, search, setSearch, busy, available, incomplete, onFilter, onNewMatch, onAddToEvent, onPerformance, onOpenMatch, createdMatchId, onStart, onDetails, onNotes, before, after }: {
   before: React.ReactNode;
   after: React.ReactNode;
   groups: readonly MatchGroup[];
@@ -59,6 +59,7 @@ export function MatchLibrary({ groups, players, filter, search, setSearch, busy,
   createdMatchId: string | null;
   onStart: (match: UnstartedMatchRecord) => void;
   onDetails: (match: UnstartedMatchRecord) => void;
+  onNotes: (match: UnstartedMatchRecord) => void;
   onOpenMatch: (id: string) => void;
 }) {
   const c = useTheme();
@@ -106,9 +107,11 @@ export function MatchLibrary({ groups, players, filter, search, setSearch, busy,
       </Row>
       <T bold style={{ color: c.courtInk, fontSize: 21, lineHeight: 26 }}>{ready.players[0].name} vs {ready.players[1].name}</T>
       {ready.group ? <T small style={{ color: c.courtSub }}>{ready.group}</T> : null}
+      <Button compact icon="record" label="Start saved match" disabled={busy} onPress={() => onStart(ready)}
+        style={{ backgroundColor: c.lime, borderColor: c.lime }}>Start match</Button>
       <Row style={{ flexWrap: 'nowrap' }}>
-        <Button compact icon="record" label="Start saved match" disabled={busy} onPress={() => onStart(ready)}
-          style={{ flex: 1, backgroundColor: c.lime, borderColor: c.lime }}>Start match</Button>
+        <Button compact icon="note" disabled={busy} onPress={() => onNotes(ready)}
+          style={{ flex: 1 }}>{ready.matchNotes?.trim() ? 'Edit match notes' : 'Add match notes'}</Button>
         <Button compact icon="sliders" label="Edit saved match details" disabled={busy} onPress={() => onDetails(ready)}
           style={{ flex: 1 }}>Details</Button>
       </Row>

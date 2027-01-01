@@ -110,7 +110,7 @@ function Main() {
         : screen === 'home' ? <Button icon="settings" compact style={{ paddingHorizontal: 12, borderRadius: 16 }} disabled={!available} onPress={() => openPanel('settings')}>Settings</Button>
         : screen === 'match' && record && <Row style={{ flex: 1, minWidth: 0, justifyContent: 'flex-end', gap: narrowHeader ? 3 : 6, flexWrap: 'nowrap' }}>
           {showRecordingNotes && <ObservationButton state={state} />}
-          {showRecordingNotes && <Button compact icon="note" label="Match notes" onPress={openMatchNotes} style={{ paddingHorizontal: 7 }}>{narrowHeader ? '' : 'Match notes'}</Button>}
+          {showRecordingNotes && <Button compact icon="note" label="Match notes" onPress={() => openMatchNotes(record)} style={{ paddingHorizontal: 7 }}>{narrowHeader ? '' : 'Match notes'}</Button>}
           <Button quiet compact icon="sliders" label="Match details" onPress={() => openPanel('match-details')}>{narrowHeader ? '' : 'Details'}</Button>
         </Row>}
     </View>
@@ -133,6 +133,7 @@ function Main() {
             createdMatchId={state.createdMatchId}
             onStart={match => { state.setError(''); state.setPanel({ kind: 'start-match', match }); }}
             onDetails={state.showMatchDetails}
+            onNotes={openMatchNotes}
             onOpenMatch={id => void openMatch(id)}
           />
         </Content>
@@ -155,7 +156,7 @@ function Main() {
             ? <MatchReport initialBehaviour={state.eventReturn?.behaviour?.focus ?? null} initialSituation={state.eventReturn?.situation} key={record.id} record={record} projection={projection} scoreboard={scoreboard} busy={busy}
               onExportPDF={hasInsights => { state.setError(''); state.setPanel({ kind: 'export-match-pdf', hasInsights }); }}
               onExportCSV={() => void exportMatchCSV()}
-              onEditNotes={openMatchNotes}
+              onEditNotes={() => openMatchNotes(record)}
               renderPointActions={({ id, point }) => <PointActions state={state} id={id} observations={point.observations} />}
               scrollToTop={scrollToTop}
             />

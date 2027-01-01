@@ -6,9 +6,13 @@ The first version should let a parent follow a junior match on an Android phone 
 
 Select your player and enter the opponent’s name. If you haven’t met the opponent yet, select **Name unknown**. The match will show “Opponent” until you enter their name in **Match details**. If you miss a required field, **Save match** takes you to the first one that needs attention.
 
+For observations during warm-up, tap **Add match notes** under Players. **Save match** saves the text even if you collapse the field. After saving, use the notes shortcut on the saved match card, or tap any **Not started** match and choose **Add match notes** or **Edit match notes**. Saving notes leaves the clock stopped and the first server undecided.
+
+These are the same notes you can edit during play and read in the report. They stay with this match when you add another match to the event. Match PDFs include them only when you select **Include personal observations**.
+
 Choose one FAST4 or normal set, two FAST4 or normal sets with a deciding match tie-break, best of three full normal sets, or a single tie-break. For a single tie-break, choose the target and whether to win by two or play sudden death. Show a plain-language summary of the actual rules before starting. A format name alone must not silently determine ambiguous rules.
 
-Choose the recording depth and save the match before play begins. The saved match appears at the top of the library with **Start match** and **Details**. Choosing the first server and confirming **Start match** starts the clock. When the list spans multiple rows, a shortcut opens the most recently updated live or paused match for the selected player. Opening search hides the shortcut. Tournament, round, date, venue, court surface, indoor or outdoor conditions, weather, ball stage, and notes belong to the match but can be added later. Setup should not require completing every optional field.
+Choose the recording depth and save the match before play begins. The saved match appears at the top of the library with **Start match**, a notes shortcut and **Details**. Choosing the first server and confirming **Start match** starts the clock. When the list spans multiple rows, a shortcut opens the most recently updated live or paused match for the selected player. Opening search hides the shortcut. Tournament, round, date, venue, court surface, indoor or outdoor conditions, weather, ball stage, and notes belong to the match but can be added later. Setup should not require completing every optional field.
 
 Remember useful defaults and offer a rematch shortcut that copies relevant setup into a new match. Keep each match's rules and participant details historically stable when presets or player profiles change.
 

@@ -78,12 +78,18 @@ export function MatchDetailsForm({ record, busy, onSave, onDelete }: { record: M
   </Stack>;
 }
 
-export function MatchNotesEditor({ notes, busy, onSave }: { notes: string; busy: boolean; onSave: (notes: string) => void }) {
-  const [draft, setDraft] = useState(notes);
+function MatchNotesField({ value, onChange, beforePlay }: { value: string; onChange: (text: string) => void; beforePlay: boolean }) {
+  return <Field label="Notes about the match" value={value} onChange={onChange} multiline maxLength={matchNotesMaxLength}
+    placeholder={beforePlay ? 'Warm-up, mindset, what you noticed about the opponent…' : 'Overall observations, patterns or things to work on…'} />;
+}
+
+export function MatchNotesEditor({ record, busy, onSave }: { record: MatchRecord; busy: boolean; onSave: (notes: string) => void }) {
+  const [draft, setDraft] = useState(record.matchNotes ?? '');
+  const beforePlay = record.firstServer === null;
   return <Stack>
     <Heading>Match notes</Heading>
-    <Field label="Notes about the match" value={draft} onChange={setDraft} multiline maxLength={matchNotesMaxLength}
-      placeholder="Overall observations, patterns or things to work on…" />
+    {beforePlay && <T small muted>{record.players[0].name} vs {record.players[1].name} · Not started</T>}
+    <MatchNotesField value={draft} onChange={setDraft} beforePlay={beforePlay} />
     <Button primary icon="check" disabled={busy} onPress={() => onSave(draft.trim())}>Save match notes</Button>
   </Stack>;
 }
@@ -191,6 +197,7 @@ export function SetupForm({ players, event, preferredPlayerId, busy, onSave }: {
     ? 'Enter a whole number greater than zero for the tie-break target.' : '';
   const tieBreak: TieBreakOptions | undefined = standalone && !targetError ? { pointsToWin, winBy } : undefined;
   const [extra, setExtra] = useState(Boolean(event));
+  const [notesOpen, setNotesOpen] = useState(false);
   const [attempted, setAttempted] = useState(false);
   const playerRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const opponentRef = useRef<React.ComponentRef<typeof TextInput>>(null);
@@ -229,6 +236,11 @@ export function SetupForm({ players, event, preferredPlayerId, busy, onSave }: {
           <T small muted>Add the name later in Match details.</T>
         </Checkbox>}
       </View>
+      <Button compact icon="note" disabled={busy} onPress={() => setNotesOpen(open => !open)}
+        style={{ backgroundColor: c.soft, borderColor: c.soft }}>
+        {notesOpen ? 'Hide match notes' : values.matchNotes?.trim() ? 'Edit match notes' : 'Add match notes'}
+      </Button>
+      {notesOpen && <MatchNotesField beforePlay value={values.matchNotes ?? ''} onChange={text => update('matchNotes', text)} />}
     </Card>
     <Card style={{ gap: 10 }}>
       <SectionTitle icon="calendar" title="Event" />

@@ -64,13 +64,25 @@ test('Match setup constructs a valid unstarted record without mutating form data
   assert.throws(() => createMatch({ ...values, opponent: ' ' }, [player], null, runtime()), /name for each player/);
 });
 
+test('Warm-up notes belong to one unstarted match and do not affect the clock or points', () => {
+  const match = createMatch({ ...values, matchNotes: '  Relaxed.\nServed well.  ' }, [player], null, runtime()).match;
+  validateMatch(match);
+  assert.equal(match.matchNotes, 'Relaxed.\nServed well.');
+  assert.equal(match.firstServer, null);
+  assert.equal(match.timingStartedAt, null);
+  assert.deepEqual(match.events, []);
+  assert.equal(createMatch({ ...values, matchNotes: '  ' }, [player], null, runtime()).match.matchNotes, undefined);
+});
+
 test('Adding a match to an event preserves its identity and historical rules snapshot', () => {
   const latest = fixture();
   latest.serverOrderSwitched = true;
+  latest.matchNotes = 'Previous opponent was left-handed.';
   latest.format = { ...latest.format, stages: [{ ...presets['fast4-single'].stages[0],
     tieBreak: { pointsToWin: 5, winBy: 1, cap: 5, serviceOrder: 'one-then-two' } }], name: 'Earlier FAST4 rules', serviceLet: 'play-on' };
   const event: MatchGroup = { key: 'event-existing', name: latest.group, dateLabel: latest.date, named: true, latest, matches: [latest] };
   const { match } = createMatch(values, [player], event, runtime());
+  assert.equal(match.matchNotes, undefined, 'New opponents must not inherit previous match notes.');
   assert.equal(match.eventId, event.key);
   assert.deepEqual(match.format, latest.format);
   assert.match(describeFormat(match.format), /3–3 to 5, capped at 5/);

@@ -22,7 +22,7 @@ export function MatchDialogs({ state }: { state: DialogState }) {
       onSave={details => void saveMatchDetails(details)}
       onDelete={() => void deleteMatch()}
     />}
-    {panel?.kind === 'match-notes' && record && <MatchNotesEditor notes={record.matchNotes ?? ''} busy={busy}
+    {panel?.kind === 'match-notes' && record && <MatchNotesEditor record={record} busy={busy}
       onSave={notes => void saveMatchNotes(notes)}
     />}
     {panel?.kind === 'recording-mode' && record && <RecordingForm record={record} busy={busy} onSave={changeRecordingMode} />}
