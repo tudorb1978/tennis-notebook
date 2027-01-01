@@ -1,4 +1,4 @@
-import { ActiveObservations, QuickObservations } from './PlayerObservations.tsx';
+import { BehaviourCard } from './LiveBehaviour.tsx';
 import { Pressable, View, Text, useWindowDimensions } from 'react-native';
 import { hasPointNotes } from '../domain/pointNotes.ts';
 import type { RecordingMode } from '../storage/model.ts';
@@ -135,7 +135,7 @@ function ConfirmServer({ check, setNumber, names, busy, onSelect }: {
   </View>;
 }
 
-function PreviousPoint({ state }: { state: Pick<NotebookController, 'record' | 'projection' | 'busy' | 'backToPreviousPoint' | 'openPointPanel' | 'markIncident' | 'favourites' | 'openPanel'> }) {
+function PreviousPoint({ state }: { state: Pick<NotebookController, 'record' | 'projection' | 'busy' | 'backToPreviousPoint' | 'openPointPanel'> }) {
   const c = useTheme();
   const { projection, record, busy, openPointPanel } = state;
   const { width, fontScale } = useWindowDimensions();
@@ -171,7 +171,6 @@ function PreviousPoint({ state }: { state: Pick<NotebookController, 'record' | '
         style={{ minWidth: 86, paddingHorizontal: 9 }} disabled={busy}
         onPress={() => openPointPanel('point-notes', last.id)}>Notes</Button>
     </View>
-    <QuickObservations state={state} />
   </Card>;
 }
 
@@ -179,7 +178,7 @@ type RecordingState = Pick<NotebookController,
   'record' | 'projection' | 'busy' | 'canRecord' | 'changeObservation' | 'markIncident' | 'favourites' | 'serverCheck' | 'confirmServer' | 'pointServer' | 'openPointPanel' | 'resumeMatch' | 'backToPreviousPoint' | 'revisiting' |
   'selectPointDetail' | 'recordShot' | 'recordReturnEnding' | 'setGuideOpen' | 'stepBack' | 'skipToLastShot' | 'revisitService' |
   'saveDraft' | 'saveServiceEnding' | 'skipServiceDetail' | 'choosePointWinner' | 'selectedWinner' | 'skipLastShot' |
-  'openPanel'>;
+  'openPanel' | 'openBehaviour'>;
 
 export function RecordingPanel({ state, compact, tight }: { state: RecordingState; compact: boolean; tight: boolean }) {
   const c = useTheme();
@@ -199,16 +198,16 @@ export function RecordingPanel({ state, compact, tight }: { state: RecordingStat
       <Button primary disabled={busy} onPress={() => void resumeMatch()}>Resume recording</Button>
       <Button quiet disabled={busy} onPress={() => openPanel('finish')}>Finish early</Button>
     </Card>
-    <ActiveObservations state={state} />
     <PreviousPoint state={state} />
+    <BehaviourCard state={state} />
   </Stack>;
   const detailed = record.mode === 'detailed';
   const names = [record.players[0].name, record.players[1].name] as const;
   if (state.serverCheck && score.current) return <Stack>
     <ConfirmServer check={state.serverCheck} setNumber={score.current.index + 1} names={names}
       busy={busy} onSelect={side => void state.confirmServer(side)} />
-    <ActiveObservations state={state} />
     <PreviousPoint state={state} />
+    <BehaviourCard state={state} />
     <Button quiet compact icon="flag" disabled={busy} onPress={() => openPanel('finish')}>Finish early</Button>
   </Stack>;
   const showServe = detailed && (serviceStep === 'return-result' || serviceStep === 'point-ending');
@@ -264,8 +263,8 @@ export function RecordingPanel({ state, compact, tight }: { state: RecordingStat
     {!serviceQuestion && !lastShot && <WinnerButtons names={names} busy={busy} onWinner={choosePointWinner} />}
     {serviceReference}
     {!state.revisiting && <>
-      <ActiveObservations state={state} />
       <PreviousPoint state={state} />
+      <BehaviourCard state={state} />
       <View style={{ marginTop: 5, borderTopWidth: 1, borderColor: c.line, paddingTop: 6 }}>
         <Button quiet compact icon="sliders" testID="recording-mode" disabled={busy} onPress={() => openPanel('recording-mode')}>
           {`Recording · ${modeOptions.find(option => option.value === record.mode)?.label}`}

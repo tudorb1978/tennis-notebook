@@ -24,9 +24,9 @@ export const incidents = {
 export type Incident = keyof typeof incidents;
 export const incidentKeys = Object.keys(incidents) as Incident[];
 export const incidentGroups = [
-  { title: 'Effort and determination', keys: ['great-effort', 'low-effort'] },
-  { title: 'Emotional reactions', keys: ['celebration', 'frustration', 'negative-talk', 'outburst', 'abuse', 'distress'] },
-  { title: 'Regulation and resilience', keys: ['positive-talk', 'calming', 'reset', 'rushing'] },
+  { title: 'During the point', keys: ['great-effort', 'low-effort'] },
+  { title: 'Reaction to the point', keys: ['celebration', 'frustration', 'negative-talk', 'outburst', 'abuse', 'distress'] },
+  { title: 'Preparing for the next point', keys: ['positive-talk', 'calming', 'reset', 'rushing'] },
 ] as const;
 
 export const defaultFavourites: readonly Incident[] = ['great-effort', 'positive-talk', 'reset', 'low-effort', 'frustration', 'negative-talk'];

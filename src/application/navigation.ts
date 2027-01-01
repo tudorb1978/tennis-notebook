@@ -32,7 +32,7 @@ export type Panel =
   | { kind: 'open-paused-match'; match: MatchRecord }
   | PreMatchReview
   | { kind: 'settings' }
-  | { kind: 'observations' }
+  | { kind: 'observations'; section: 'previous' | 'ongoing' }
   | { kind: 'period'; periodId: string }
   | { kind: 'favourites' }
   | { kind: 'rename-player' | 'delete-player'; player: PlayerProfile }

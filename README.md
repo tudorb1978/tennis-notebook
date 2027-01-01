@@ -10,7 +10,7 @@ Phase 7 is on hold. Work through these areas with the parent before adding new a
 
 1. **Complete** — Before play, you can add match notes and review or change the format and recording depth.
 2. Previous point and its most frequent actions.
-3. Behaviour on the recording screen. Review access to quick incidents and ongoing observations alongside the previous point, without slowing down scoring.
+3. **In review** — The Behaviour card and header button separate actions during and immediately after the previous point from observations that continue across points.
 4. **Complete** — Use Back to previous point to change the last result. History and match reports offer Notes and Details only for each point.
 5. **Complete** — Back to previous point handles recording mistakes. Undo still reverses the latest saved action.
 6. Match statistics and reports.

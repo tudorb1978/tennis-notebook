@@ -69,14 +69,17 @@ Under **Point ends on return**, choose the stroke on the Unforced error, Return 
 
 Support both entering serve details as play happens and filling them in after the rally. Save partial observations so an interruption does not erase work. After saving, the scoreboard briefly shows who won and the new score. **Previous point** and **History** identify the winner and describe the ending using the same wording. Check the label on **Undo** before tapping. For example, **Undo notes** reverses the most recent change to a point’s notes and leaves the score alone. **Undo point** removes the point.
 
-### Player observations
+### Recording behaviour
 
-All recording modes leave observations optional. A blank point means no observation was recorded.
+Behaviour is optional in all three recording modes. A blank point means no observation was recorded.
 
-- **Previous point** has one-tap incident shortcuts for your player. A tick replaces the icon when selected. Tap again to clear. Choose up to six shared shortcuts in **Settings → Quick observations**. Save an empty selection to hide the shortcuts on this device.
-- **Observe** in the header opens all choices for either player. The top group starts or ends ongoing observations. The lower group applies only to the last saved point. Changes here save immediately. Tap the information icon for definitions. **Details → Player observations** also lets you edit incidents on earlier points using **Save details**.
+- Tap **Behaviour** in the header from any scoring step. **Done** returns to that step with your entries intact. Changes save immediately. Tap the information icon for definitions.
+- **Previous point** shows the last saved point, who won and how it ended. Select the player you observed. Record their effort during that point, their reaction and how they prepared for the next point. For example, after point 24, both **Frustration** and **Positive reset** belong to point 24, even if you have already entered the serve for point 25. Tap a selection again to remove it.
+- The **Behaviour** card below **Previous point** has one-tap shortcuts for your player. Selected shortcuts keep their icon and show a tick. Other recorded observations appear with the player's name. Use **View all** for either player. Choose up to six shortcuts using the settings icon on this card or **Settings → Quick observations**. Save an empty selection to hide the shortcuts on this device.
+- **Ongoing** tracks behaviour across multiple points. It opens by default before the first point. Select the player, then choose a behaviour to start tracking. The badge in the header counts ongoing observations across both players.
 - Starting a period after point 24 includes point 25 onwards. Stopping after point 28 includes points 25 through 28. Frustration and distress can each be marked as a single incident, an ongoing period or both. Starting the opposite body language closes the earlier one for that player.
-- The header shows the active observation and point count, or the number active. Each active observation appears below the scoring controls in its player’s colour. Tap **End** to stop just that observation at the last saved point, even midway through entering the next one. Periods survive pauses, new sets and app restarts. The final point closes any remaining periods. A period covering no points leaves no entry once closed.
+- The Behaviour card shows active observations for both players and when each started. Tap **End** to stop just that observation at the last saved point, even midway through entering the next one. Periods survive pauses, new sets and app restarts. The final point closes any remaining periods. A period covering no points leaves no entry once closed.
+- Use **Details → Player observations** for incidents on earlier points. Tap **Save details** to apply those changes.
 - In **History**, edit or remove a period during the match. If you forgot to stop it, clear **Still ongoing** and enter the last point to include. **Undo tag** reverses the most recent period change. Check **Report → Behaviour → Show point ranges** for the ranges. Point-by-point PDFs include them only when personal observations are enabled.
 
 

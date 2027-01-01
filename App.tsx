@@ -17,7 +17,7 @@ import { useNotebook } from './src/application/useNotebook.ts';
 import { notebookDependencies } from './src/platform/notebookDependencies.ts';
 
 import { NotebookDialogs } from './src/ui/NotebookDialogs.tsx';
-import { ObservationButton } from './src/ui/PlayerObservations.tsx';
+import { ObservationButton } from './src/ui/LiveBehaviour.tsx';
 import { pointEndingLabel } from './src/reports/report.ts';
 import { RecordingPanel } from './src/ui/RecordingPanel.tsx';
 import { PointActions, PointHistory } from './src/ui/PointHistory.tsx';
@@ -89,6 +89,7 @@ function Main() {
   const undoLabel = projection?.undoTarget ? undoLabels[projection.undoTarget] : 'Undo';
   const previous = state.revisiting ? projection?.points.at(-1) : undefined;
   const showRecordingNotes = tab === 'record' && canRecord && !previous;
+  const backLabel = state.backToEvent ? (state.reportEventKey ? 'Event stats' : 'Performance') : 'Matches';
   const narrowHeader = showRecordingNotes && width / fontScale < 460;
   const scoreboard = record && projection && <Scoreboard compact={compact} tight={tight} hideEvent={tight && availableHeight < 780}
     record={record} score={state.recordingScore ?? projection.score} timing={projection.timing} awaitingServer={!!state.serverCheck} showPointStakes={tab === 'record' && !state.serverCheck} reportView={tab === 'report'} busy={busy}
@@ -107,7 +108,9 @@ function Main() {
         <Image source={require('./assets/tennis-notebook-mark.png')} resizeMode="contain" style={{ width: 37, height: 37 }} accessible={false} />
         <Image source={require('./assets/tennis-notebook-wordmark.png')} accessible accessibilityLabel="Tennis Notebook"
           resizeMode="contain" style={{ width: 114, height: 36, tintColor: c.ink }} />
-      </View> : <Button quiet compact icon="chevron-left" testID="back-to-matches" disabled={busy} onPress={() => void home()}>{state.backToEvent ? (state.reportEventKey ? 'Event stats' : 'Performance') : 'Matches'}</Button>}
+      </View> : <Button quiet compact icon="chevron-left" testID="back-to-matches" label={backLabel} disabled={busy} onPress={() => void home()}>
+        {showRecordingNotes && width / fontScale < 355 ? '' : backLabel}
+      </Button>}
       {busy ? <View accessibilityLiveRegion="polite"><T small muted>{state.busyLabel}</T></View>
         : screen === 'home' ? <Button icon="settings" compact style={{ paddingHorizontal: 12, borderRadius: 16 }} disabled={!available} onPress={() => openPanel('settings')}>Settings</Button>
         : screen === 'match' && record && <Row style={{ flex: 1, minWidth: 0, justifyContent: 'flex-end', gap: narrowHeader ? 3 : 6, flexWrap: 'nowrap' }}>

@@ -228,10 +228,16 @@ export function useNotebook(dependencies: NotebookDependencies) {
       return;
     }
     if (screen === 'home') setCurrent(null);
-    setPanel(panel?.kind === 'favourites' || panel?.kind === 'rename-player' || panel?.kind === 'delete-player' || panel?.kind === 'backup-parts' ? { kind: 'settings' } : null);
+    const fromSettings = screen === 'home' && (panel?.kind === 'favourites' || panel?.kind === 'rename-player'
+      || panel?.kind === 'delete-player' || panel?.kind === 'backup-parts');
+    setPanel(fromSettings ? { kind: 'settings' } : null);
     setError('');
   };
-  const openPanel = (kind: 'observations' | 'finish' | 'recording-mode' | 'correct' | 'settings' | 'match-details'
+  const openBehaviour = (section: 'previous' | 'ongoing' = 'previous') => {
+    setError('');
+    setPanel({ kind: 'observations', section });
+  };
+  const openPanel = (kind: 'favourites' | 'finish' | 'recording-mode' | 'correct' | 'settings' | 'match-details'
     | 'pick-event-for-match' | 'pick-event-for-report') => {
     setError('');
     if (kind === 'settings') setNotice('');
@@ -355,7 +361,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
   const saveFavourites = (keys: readonly Incident[]) => run('Saving…', async () => {
     await repository.current!.setObservationFavourites(keys);
     setFavourites(keys);
-    setPanel({ kind: 'settings' });
+    setPanel(screen === 'home' ? { kind: 'settings' } : null);
   });
   const markIncident = (side: Side, key: Incident) => {
     const last = projection?.pointEntries.at(-1);
@@ -497,7 +503,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
     filter, search, setSearch, createdMatchId, backToEvent, eventReturn, setupEvent, reportPlayerId, reportEventKey, projection, canRecord, tab,
     pointServer, serverCheck, confirmServer, endingDraft, strokeMenuOpen, allowServeStroke, selectedEntry, groups, events, reportEvent,
     available: repository.current !== null, canRetrySave: !!failure?.retry, canReload: !!failure?.reload,
-    setFilter, setReportPlayerId, setReportEventKey, selectTab, openPanel, setPanel, setGuideOpen, setError, setNotice,
+    setFilter, setReportPlayerId, setReportEventKey, selectTab, openPanel, openBehaviour, setPanel, setGuideOpen, setError, setNotice,
     dismissSavedPoint, home, openMatch, closePanel, handleBack, togglePointServer,
     showSetup, showPlayerReport, saveSetup, editPreMatch, savePreMatch, startMatch, recheckLibrary, renamePlayer, deletePlayer,
     favourites, saveFavourites, markIncident, changeObservation, editPeriod,
