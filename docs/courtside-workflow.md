@@ -26,8 +26,8 @@ Remember useful defaults and offer a rematch shortcut that copies relevant setup
 
 In either last-shot mode, **Ask after the point** offers two optional checkboxes. Both start off for a new event. Adding another match to an event carries forward the last match’s choices. During play, open **Recording** to change them and tap **Save settings**.
 
-- **Rally length** uses five estimated shot counts. Short is 3–4, normal is 5–10, long is 11–15, very long is 16–20 and extremely long is 21 or more. The prompt and point notes skip this choice for aces, double faults, missed returns and return winners. Changing a point to one of those outcomes clears the estimate and keeps the other notes.
-- **Unforced error type** records long, wide or in the net for your player only, including unforced missed returns and double faults. Choose **Unknown** if you saw the error but missed where the ball went.
+- **Points by rally length** uses five estimated shot counts. Short is 3–4, normal is 5–10, long is 11–15, very long is 16–20 and extremely long is 21 or more. The prompt and point notes skip this choice for aces, double faults, missed returns and return winners. Changing a point to one of those outcomes clears the estimate and keeps the other notes.
+- **Unforced errors by type** records long, wide or in the net for your player only, including unforced missed returns and double faults. Choose **Unknown** if you saw the error but missed where the ball went.
 
 When both questions apply, unforced error type comes first. Tick **Don’t ask again this match** under either question before saving to skip it on future points. You can still answer it for this point. Back cancels the change. To bring the question back, open **Recording**, tick it under **Ask after the point** and save. Skips do not carry over to the next match at the event.
 
@@ -53,7 +53,7 @@ If only the point winner is known, tap the player's name under **Not sure how it
 
 In **Serve information, point winner & last shot** mode, both serves appear on one card. Tap **In** or **Ace** in the appropriate row, or **Double fault**. Any second-serve choice also records a first fault. When recording live, optionally tap **Fault** in the first row to save the first fault and focus on the second serve. **Back** restores both rows. An ace or double fault finishes the point immediately.
 
-Enable **Serve fault type** in match setup or **Recording** to see **Long**, **Wide**, **Net** and **Not sure** for your player’s faults. The first row records the miss and leaves the second serve to play. The double fault row awards the opponent the point and records one unforced serve error using the same direction. **Not sure** records a fault with unknown direction. **Serve unknown** skips the serve result. Going straight to any second-serve option records the first fault with an unknown direction.
+Enable **Serve faults by type** in match setup or **Recording** to see **Long**, **Wide**, **Net** and **Not sure** for your player’s faults. The first row records the miss and leaves the second serve to play. The double fault row awards the opponent the point and records one unforced serve error using the same direction. **Not sure** records a fault with unknown direction. **Serve unknown** skips the serve result. Going straight to any second-serve option records the first fault with an unknown direction.
 
 The **Serve faults by type** table appears once a fault has been tracked. The first and second serve percentages each use all of your player’s faults on that attempt, including unknown directions. The overall percentages use both attempts together. A double fault contributes one fault to each row.
 

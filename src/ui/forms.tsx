@@ -206,26 +206,27 @@ function RecordingOptions({ mode, extras = noExtras, busy, onMode, onExtras }: {
   mode: RecordingMode; extras?: RecordingExtras | undefined; busy: boolean;
   onMode: (mode: RecordingMode) => void; onExtras: (extras: RecordingExtras) => void;
 }) {
-  const options = [
-    ['errorDirection', 'Unforced error type', 'Long, wide or in the net for your player.'],
-    ['rallyLength', 'Rally length', 'Estimate the number of shots.'],
-  ] as const;
+  const option = (key: keyof RecordingExtras, title: string, detail: string) => (
+    <Checkbox label={title} hint={detail} testID={`extra-${key}`} checked={!!extras[key]} disabled={busy}
+      onPress={() => onExtras({ ...extras, [key]: !extras[key] })}>
+      <T small bold>{title}</T>
+      <T small muted>{detail}</T>
+    </Checkbox>
+  );
   return <View style={{ gap: 7 }}>
     {modeOptions.map(({ value, label, detail }) => <SetupOption key={value} testID={`recording-depth-${value}`} title={label} detail={detail}
       selected={mode === value} disabled={busy} onPress={() => onMode(value)} />)}
     {mode !== 'score' && <View style={{ gap: 4, marginTop: 6 }}>
       {mode === 'detailed' && <>
         <T small bold>During the serve</T>
-        <Checkbox label="Serve fault type" testID="extra-serveFaults" checked={!!extras.serveFaults} disabled={busy}
-          onPress={() => onExtras({ ...extras, serveFaults: !extras.serveFaults })}>
-          <T small bold>Serve fault type</T><T small muted>Long, wide or in the net on your player’s first and second serves.</T>
-        </Checkbox>
+        {option('serveFaults', 'Serve faults by type',
+          'See how often your player missed long, wide or into the net on first and second serves.')}
       </>}
       <T small bold>Ask after the point</T>
-      {options.map(([key, title, detail]) => <Checkbox key={key} label={title} testID={`extra-${key}`}
-        checked={extras[key]} disabled={busy} onPress={() => onExtras({ ...extras, [key]: !extras[key] })}>
-        <T small bold>{title}</T><T small muted>{detail}</T>
-      </Checkbox>)}
+      {option('errorDirection', 'Unforced errors by type',
+        'For each stroke, see how many of your player’s errors went long, wide or into the net.')}
+      {option('rallyLength', 'Points by rally length',
+        'See points won, points lost and win percentage for each estimated rally length.')}
     </View>}
   </View>;
 }

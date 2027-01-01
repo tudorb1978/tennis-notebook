@@ -18,12 +18,12 @@ export function useTheme() { return useContext(Theme); }
 export function T({ children, small = false, muted = false, bold = false, style }: { children: React.ReactNode; small?: boolean; muted?: boolean; bold?: boolean; style?: object }) {
   const c = useTheme(); return <Text style={[{ color: muted ? c.sub : c.ink, fontSize: small ? 13 : 16, lineHeight: small ? 19 : 23, fontWeight: bold ? '700' : '400' }, style]}>{children}</Text>;
 }
-export function Checkbox({ label, checked, disabled, testID, onPress, compact = false, children }: {
-  label: string; checked: boolean; disabled: boolean; testID: string; onPress: () => void; compact?: boolean; children: React.ReactNode;
+export function Checkbox({ label, hint, checked, disabled, testID, onPress, compact = false, children }: {
+  label: string; hint?: string; checked: boolean; disabled: boolean; testID: string; onPress: () => void; compact?: boolean; children: React.ReactNode;
 }) {
   const c = useTheme();
   const size = compact ? 18 : 22;
-  return <Pressable accessibilityRole="checkbox" accessibilityLabel={label} aria-checked={checked}
+  return <Pressable accessibilityRole="checkbox" accessibilityLabel={label} accessibilityHint={hint} aria-checked={checked}
     accessibilityState={{ checked, disabled }} testID={testID} disabled={disabled} onPress={onPress}
     style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: compact ? 8 : 12,
       minHeight: compact ? 44 : 54, paddingHorizontal: compact ? 3 : 10, borderRadius: 10,
