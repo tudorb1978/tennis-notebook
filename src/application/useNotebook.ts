@@ -13,7 +13,7 @@ import type { ReturnEnding, ReturnStroke, ServiceEnding } from '../domain/serveE
 import { other } from '../domain/scoring.ts';
 import type { LifecycleAction, ScoreCorrection, Side } from '../domain/scoring.ts';
 import { matchDestination } from './navigation.ts';
-import type { Panel, PointPanel, Screen, Tab, OpenChoice } from './navigation.ts';
+import type { Panel, PointPanel, PreMatchSetting, Screen, Tab, OpenChoice } from './navigation.ts';
 import { reportActions } from './reportActions.ts';
 import { backupActions } from './backupActions.ts';
 import type { ReadIssue } from '../storage/library.ts';
@@ -27,8 +27,8 @@ import type { PerformanceFilters } from '../reports/playerPerformance.ts';
 import { pointSavedSummary } from '../reports/pointSaved.ts';
 import type { PointSavedSummary } from '../reports/pointSaved.ts';
 import type { NotebookDependencies, NotebookRepository } from './ports.ts';
-import { appendMatchEvent, backDraftService, canRecordMatch, changeDraftObservations, pendingServerCheck, createMatch, currentServer, preparePointInput, selectPointDetail as changePointDetail, selectStrokeInput, serviceEndingInput, revisitDraftService, skipDraftService, skipDraftToLastShot, selectServer, undoMatch } from './matchCommands.ts';
-import type { MatchDetailsValues, SetupValues } from './matchCommands.ts';
+import { appendMatchEvent, backDraftService, canRecordMatch, changeDraftObservations, pendingServerCheck, changePreMatchSettings, createMatch, currentServer, preparePointInput, selectPointDetail as changePointDetail, selectStrokeInput, serviceEndingInput, revisitDraftService, skipDraftService, skipDraftToLastShot, selectServer, undoMatch } from './matchCommands.ts';
+import type { MatchDetailsValues, PreMatchChange, SetupValues } from './matchCommands.ts';
 
 export function useNotebook(dependencies: NotebookDependencies) {
   const repository = useRef<NotebookRepository | null>(null);
@@ -208,15 +208,15 @@ export function useNotebook(dependencies: NotebookDependencies) {
     });
     if (resume) await addLifecycle({ type: 'resume' });
   };
-  const finishMatchNotes = (match: MatchRecord) => {
+  const finishMatchEditor = (match: MatchRecord) => {
     if (screen === 'home') setCurrent(null);
-    // Starting from the menu must use the revision just saved, including its notes.
-    setPanel(panel?.kind === 'match-notes' && panel.fromMenu && match.firstServer === null
-      ? { kind: 'open-unstarted-match', match } : null);
+    // Keep the tentative server selection, but start from the latest saved revision.
+    const previous = panel && 'returnTo' in panel ? panel.returnTo : null;
+    setPanel(previous && match.firstServer === null ? { ...previous, match } : null);
   };
   const closePanel = () => {
-    if (panel?.kind === 'match-notes' && record) {
-      finishMatchNotes(record);
+    if (panel && 'returnTo' in panel && record) {
+      finishMatchEditor(record);
       setError('');
       return;
     }
@@ -374,12 +374,16 @@ export function useNotebook(dependencies: NotebookDependencies) {
     setSavedPoint(null);
     setError(''); setPanel({ kind, id });
   };
-  const openMatchNotes = (match: MatchRecord) => {
+  const openMatchEditor = (match: MatchRecord, kind: 'match-notes' | PreMatchSetting) => {
     setCurrent(match);
     setSavedPoint(null);
     setError('');
-    setPanel({ kind: 'match-notes', fromMenu: panel?.kind === 'open-unstarted-match' });
+    const returnTo = panel?.kind === 'open-unstarted-match' || panel?.kind === 'start-match' ? panel : null;
+    setPanel({ kind, returnTo });
   };
+  const openMatchNotes = (match: MatchRecord) => openMatchEditor(match, 'match-notes');
+  const editPreMatch = (match: UnstartedMatchRecord, kind: PreMatchSetting) => openMatchEditor(match, kind);
+  const savePreMatch = (change: PreMatchChange) => mutate(m => changePreMatchSettings(m, change), finishMatchEditor);
   const saveSelectedPoint = (input: PointInput, confirmed = false): EditImpact | null => {
     if (!record || record.firstServer === null || !projection || !selectedEntry || (!canRecord && panel?.kind !== 'point-notes')) return null;
     const event: MatchEvent = { id: dependencies.createId(), type: 'edit-point', targetId: selectedEntry.id, input };
@@ -433,7 +437,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
     setPanel(null); setCurrent(null); setEventReturn(null); setScreen('home'); setNotice('Match deleted.');
   });
   const saveMatchNotes = (matchNotes: string) => mutate(m => ({ ...m, matchNotes }), saved => {
-    finishMatchNotes(saved); setNotice('Match notes saved.');
+    finishMatchEditor(saved); setNotice('Match notes saved.');
   });
   const changeRecordingMode = (mode: RecordingMode, extras: RecordingExtras) =>
     mutate(m => ({ ...m, mode, ...updateExtras(extras, m.skippedExtras) }), () => setPanel(null));
@@ -468,7 +472,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
     available: repository.current !== null, canRetrySave: !!failure?.retry, canReload: !!failure?.reload,
     setFilter, setReportPlayerId, setReportEventKey, selectTab, openPanel, setPanel, setGuideOpen, setError, setNotice,
     dismissSavedPoint, home, openMatch, closePanel, handleBack, togglePointServer,
-    showSetup, showPlayerReport, saveSetup, startMatch, recheckLibrary, renamePlayer, deletePlayer,
+    showSetup, showPlayerReport, saveSetup, editPreMatch, savePreMatch, startMatch, recheckLibrary, renamePlayer, deletePlayer,
     favourites, saveFavourites, markIncident, changeObservation, editPeriod,
     openPointPanel, openMatchNotes, saveSelectedPoint, saveWithoutReturn, selectPointDetail, stroke, saveServiceEnding,
     saveDraft, recordReturnEnding, skipServiceDetail, skipToLastShot, revisitService, stepBack, showUndo, undo,

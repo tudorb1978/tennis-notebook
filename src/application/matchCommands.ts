@@ -8,7 +8,7 @@ import type { PointInput, PointObservations, Stroke } from '../domain/points.ts'
 import { presets, singleTieBreak } from '../domain/presets.ts';
 import type { PresetId, TieBreakOptions } from '../domain/presets.ts';
 import { correctCurrentStage, standaloneTieBreak } from '../domain/scoring.ts';
-import type { MatchScore, ScoreCorrection, Side } from '../domain/scoring.ts';
+import type { MatchFormat, MatchScore, ScoreCorrection, Side } from '../domain/scoring.ts';
 import { effectiveServer, scheduledAfterAdjustment } from '../domain/serviceOrder.ts';
 import { answerServeEntry, clearFirstFault, previousServeEntryStep, serveInObservations, skipServeEntry, skipToLastShot } from '../domain/serveEntry.ts';
 import type { ServiceEnding } from '../domain/serveEntry.ts';
@@ -50,11 +50,12 @@ export function canRecordMatch(status: MatchScore['status'] | undefined): boolea
   return status === 'in-progress' || status === 'suspended';
 }
 
-export function setupFormat(id: PresetId, event: MatchGroup | null, options?: TieBreakOptions) {
-  const format = event?.latest.format.id === id ? event.latest.format : presets[id];
+// Keep the actual saved rules when reviewing a match or reusing an event preset.
+export function setupFormat(id: PresetId, previous: MatchFormat | undefined, options?: TieBreakOptions): MatchFormat {
+  const format = previous?.id === id ? previous : presets[id];
   if (id === 'single-tiebreak' && options) {
-    const previous = standaloneTieBreak(format);
-    if (previous?.pointsToWin !== options.pointsToWin || previous.winBy !== options.winBy) {
+    const tie = standaloneTieBreak(format);
+    if (tie?.pointsToWin !== options.pointsToWin || tie.winBy !== options.winBy) {
       return singleTieBreak(options);
     }
   }
@@ -77,10 +78,17 @@ export function createMatch(values: SetupValues, players: readonly PlayerProfile
     schemaVersion: 1, id: runtime.id(), revision: 0, createdAt: now, updatedAt: now, timingStartedAt: null,
     players: [{ id: ownerId, name }, { id: null, name: values.opponent.trim() }], ...details, ...(eventId ? { eventId } : {}),
     ...(values.matchNotes?.trim() && { matchNotes: values.matchNotes.trim() }),
-    format: setupFormat(values.preset, setupEvent, values.tieBreak),
+    format: setupFormat(values.preset, setupEvent?.latest.format, values.tieBreak),
     firstServer: null, mode: values.mode, ...(values.extras && { extras: values.extras }), events: [], draft: emptyDraft(),
   };
   return { match, newPlayer };
+}
+
+export type PreMatchChange = { format: MatchFormat } | { mode: RecordingMode; extras: RecordingExtras };
+
+export function changePreMatchSettings(match: MatchRecord, change: PreMatchChange): UnstartedMatchRecord {
+  if (match.firstServer !== null) throw new Error('The match has already started. Reload the match to continue.');
+  return { ...match, ...change };
 }
 
 export function appendMatchEvent(match: MatchRecord, event: MatchEvent, clearDraft = false): MatchRecord {

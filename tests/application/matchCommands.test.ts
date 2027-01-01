@@ -3,7 +3,7 @@ import { activeProjection, matchSummary } from '../../src/storage/validateHistor
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  appendMatchEvent, backDraftService, canRecordMatch, changeDraftObservations, createMatch, pendingServerCheck, scoreAdjustment,
+  appendMatchEvent, backDraftService, canRecordMatch, changeDraftObservations, changePreMatchSettings, createMatch, pendingServerCheck, scoreAdjustment,
   preparePointInput, selectPointDetail, selectStrokeInput, serviceEndingInput, skipDraftService, selectServer, undoMatch,
 } from '../../src/application/matchCommands.ts';
 import type { CommandRuntime, SetupValues } from '../../src/application/matchCommands.ts';
@@ -72,6 +72,18 @@ test('Warm-up notes belong to one unstarted match and do not affect the clock or
   assert.equal(match.timingStartedAt, null);
   assert.deepEqual(match.events, []);
   assert.equal(createMatch({ ...values, matchNotes: '  ' }, [player], null, runtime()).match.matchNotes, undefined);
+});
+
+test('Pre-match edits leave the clock, notes and other match settings untouched and lock at start', () => {
+  const original = createMatch({ ...values, matchNotes: 'Ready' }, [player], null, runtime()).match;
+  const before = structuredClone(original);
+  const formatted = changePreMatchSettings(original, { format: presets['normal-single'] });
+  const extras = { errorDirection: true, rallyLength: false };
+  const ready = changePreMatchSettings(formatted, { mode: 'endings', extras });
+  validateMatch(ready);
+  assert.deepEqual(original, before);
+  assert.deepEqual(ready, { ...before, format: presets['normal-single'], mode: 'endings', extras });
+  assert.throws(() => changePreMatchSettings(fixture(), { format: presets['normal-single'] }), /already started/);
 });
 
 test('Adding a match to an event preserves its identity and historical rules snapshot', () => {

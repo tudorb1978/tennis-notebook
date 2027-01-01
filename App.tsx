@@ -134,6 +134,7 @@ function Main() {
             onStart={match => { state.setError(''); state.setPanel({ kind: 'start-match', match }); }}
             onDetails={state.showMatchDetails}
             onNotes={openMatchNotes}
+            onEditSettings={state.editPreMatch}
             onOpenMatch={id => void openMatch(id)}
           />
         </Content>

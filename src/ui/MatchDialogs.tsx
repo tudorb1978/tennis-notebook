@@ -1,12 +1,12 @@
 import { FinishPoint } from './PointDetails.tsx';
 import { pointWinner } from '../domain/points.ts';
 import { Button, Heading, Notice, Stack, T } from './kit.tsx';
-import { CorrectionForm, FinishForm, MatchDetailsForm, MatchNotesEditor, RecordingForm } from './forms.tsx';
+import { CorrectionForm, FinishForm, MatchDetailsForm, MatchFormatForm, MatchNotesEditor, RecordingForm } from './forms.tsx';
 import { PointEditor } from './PointEditor.tsx';
 import type { NotebookController } from '../application/useNotebook.ts';
 
 type DialogState = Pick<NotebookController,
-  'record' | 'panel' | 'projection' | 'busy' | 'saveMatchDetails' | 'deleteMatch' | 'saveMatchNotes' |
+  'record' | 'panel' | 'projection' | 'busy' | 'saveMatchDetails' | 'savePreMatch' | 'deleteMatch' | 'saveMatchNotes' |
   'finishDetails' | 'changeRecordingMode' | 'correctScore' | 'finishMatch' | 'saveWithoutReturn' | 'closePanel' |
   'selectedEntry' | 'saveSelectedPoint' | 'setGuideOpen' | 'deleteSelectedPoint'>;
 
@@ -25,6 +25,10 @@ export function MatchDialogs({ state }: { state: DialogState }) {
     {panel?.kind === 'match-notes' && record && <MatchNotesEditor record={record} busy={busy}
       onSave={notes => void saveMatchNotes(notes)}
     />}
+    {panel?.kind === 'edit-format' && record?.firstServer === null && <MatchFormatForm record={record} busy={busy}
+      onSave={format => void state.savePreMatch({ format })} />}
+    {panel?.kind === 'edit-depth' && record?.firstServer === null && <RecordingForm record={record} busy={busy}
+      onSave={(mode, extras) => void state.savePreMatch({ mode, extras })} />}
     {panel?.kind === 'recording-mode' && record && <RecordingForm record={record} busy={busy} onSave={changeRecordingMode} />}
     {panel?.kind === 'point-details' && record?.draft.finishing && <FinishPoint
       record={record} input={record.draft.finishing.input} busy={busy} onFinish={state.finishDetails} />}

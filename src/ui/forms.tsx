@@ -10,9 +10,10 @@ import type { MatchDetails, MatchDetailsValues, SetupValues } from '../applicati
 import type { MatchGroup } from '../storage/matchGroups.ts';
 import { presets, type PresetId, type TieBreakOptions } from '../domain/presets.ts';
 import { pointLabels, standaloneTieBreak } from '../domain/scoring.ts';
-import type { LifecycleAction, MatchScore, Pair, ScoreCorrection, Side } from '../domain/scoring.ts';
+import type { LifecycleAction, MatchFormat, MatchScore, Pair, ScoreCorrection, Side } from '../domain/scoring.ts';
 import { matchNotesMaxLength } from '../storage/model.ts';
-import type { MatchRecord, PlayerProfile, RecordingMode } from '../storage/model.ts';
+import type { PreMatchSetting } from '../application/navigation.ts';
+import type { MatchRecord, PlayerProfile, RecordingMode, UnstartedMatchRecord } from '../storage/model.ts';
 import { Button, Card, Checkbox, Choices, Divider, Field, Heading, Notice, playerBadgeColors, Row, Stack, T, useTheme } from './kit.tsx';
 import { ScreenTitle, SectionTitle } from './ScreenTitle.tsx';
 import { Icon } from './Icon.tsx';
@@ -128,6 +129,72 @@ function SetupOption({ testID, title, detail, selected, disabled, onPress }: {
   </Button>;
 }
 
+function useFormatChoice(preset: PresetId | undefined, previous?: MatchFormat) {
+  const initialTie = (previous?.id === 'single-tiebreak' && standaloneTieBreak(previous))
+    || presets['single-tiebreak'].stages[0].tieBreak;
+  const [target, setTarget] = useState<7 | 10 | 'other'>(() =>
+    initialTie.pointsToWin === 7 || initialTie.pointsToWin === 10 ? initialTie.pointsToWin : 'other');
+  const [customTarget, setCustomTarget] = useState(() => target === 'other' ? String(initialTie.pointsToWin) : '');
+  const [winBy, setWinBy] = useState<1 | 2>(initialTie.winBy === 1 ? 1 : 2);
+  const targetRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const standalone = preset === 'single-tiebreak';
+  const customPoints = /^\d+$/.test(customTarget.trim()) ? Number(customTarget) : NaN;
+  const pointsToWin = target === 'other' ? customPoints : target;
+  const targetError = standalone && (!Number.isSafeInteger(pointsToWin) || pointsToWin < 1)
+    ? 'Enter a whole number greater than zero for the tie-break target.' : '';
+  const tieBreak: TieBreakOptions | undefined = standalone && !targetError ? { pointsToWin, winBy } : undefined;
+  const format = preset ? setupFormat(preset, previous, tieBreak) : previous;
+  return { preset, format, standalone, target, setTarget, customTarget, setCustomTarget, targetError, targetRef, winBy, setWinBy, tieBreak };
+}
+
+function FormatOptions({ choice, attempted, busy, onSelect }: {
+  choice: ReturnType<typeof useFormatChoice>; attempted: boolean; busy: boolean; onSelect: (preset: PresetId) => void;
+}) {
+  const c = useTheme();
+  const { standalone, target, setTarget, customTarget, setCustomTarget, targetError, targetRef, winBy, setWinBy } = choice;
+  return <>
+    <View style={{ gap: 7 }}>
+      {setupFormats.map(({ id, title, detail }) => <SetupOption key={id} testID={id} title={title} detail={detail}
+        selected={choice.preset === id} disabled={busy} onPress={() => onSelect(id)} />)}
+    </View>
+    {standalone && <View style={{ gap: 12 }}>
+      <Choices<7 | 10 | 'other'> label="Points to win" columns={3} value={target} disabled={busy}
+        options={[{ value: 7, label: '7' }, { value: 10, label: '10' }, { value: 'other', label: 'Other' }]}
+        onChange={value => {
+          setTarget(value);
+          if (value === 'other') requestAnimationFrame(() => targetRef.current?.focus());
+        }} />
+      {target === 'other' && <Field inputRef={targetRef} numeric label="Custom points to win" testID="tie-break-target"
+        value={customTarget} placeholder="e.g. 5" onChange={setCustomTarget} />}
+      <Choices<1 | 2> label="Winning margin" columns={2} value={winBy} disabled={busy}
+        options={[{ value: 2, label: 'Two points clear' }, { value: 1, label: 'Sudden death' }]} onChange={setWinBy} />
+    </View>}
+    {targetError ? ((attempted || customTarget.length > 0) && <Notice error>{targetError}</Notice>) : choice.format &&
+      <View testID="match-format-summary" style={{ backgroundColor: c.bg, borderRadius: 10, paddingHorizontal: 11, paddingVertical: 8 }}>
+        <T small muted>{describeFormat(choice.format)}</T>
+      </View>}
+  </>;
+}
+
+export function MatchFormatForm({ record, busy, onSave }: {
+  record: UnstartedMatchRecord; busy: boolean; onSave: (format: MatchFormat) => void;
+}) {
+  const [preset, setPreset] = useState(() => setupFormats.find(item => item.id === record.format.id)?.id);
+  const [attempted, setAttempted] = useState(false);
+  const choice = useFormatChoice(preset, record.format);
+  const save = () => {
+    setAttempted(true);
+    if (choice.targetError) choice.targetRef.current?.focus();
+    else if (choice.format) onSave(choice.format);
+  };
+  return <Stack>
+    <Heading>Match format</Heading>
+    {!preset && <T small muted>Current format · {record.format.name}</T>}
+    <FormatOptions choice={choice} attempted={attempted} busy={busy} onSelect={setPreset} />
+    <Button primary icon="check" disabled={busy} onPress={save}>Save format</Button>
+  </Stack>;
+}
+
 function RecordingOptions({ mode, extras = noExtras, busy, onMode, onExtras }: {
   mode: RecordingMode; extras?: RecordingExtras | undefined; busy: boolean;
   onMode: (mode: RecordingMode) => void; onExtras: (extras: RecordingExtras) => void;
@@ -162,7 +229,7 @@ export function RecordingForm({ record, busy, onSave }: {
   const [mode, setMode] = useState(record.mode);
   const [extras, setExtras] = useState(() => activeExtras(record));
   return <Stack>
-    <Heading>Recording mode</Heading>
+    <Heading>{record.firstServer === null ? 'Recording depth' : 'Recording mode'}</Heading>
     <RecordingOptions mode={mode} extras={extras} busy={busy} onMode={setMode} onExtras={setExtras} />
     <Button primary testID="save-recording" disabled={busy} onPress={() => onSave(mode, extras)}>Save settings</Button>
   </Stack>;
@@ -184,18 +251,8 @@ export function SetupForm({ players, event, preferredPlayerId, busy, onSave }: {
     date: localDate(), group: event?.name ?? '', round: '', venue: event?.latest.venue ?? '',
     surface: event?.latest.surface ?? '', courtSetting: event?.latest.courtSetting ?? '', conditions: event?.latest.conditions ?? '',
   }));
-  const initialTie = standaloneTieBreak(setupFormat('single-tiebreak', event)) ?? presets['single-tiebreak'].stages[0].tieBreak;
-  const [target, setTarget] = useState<7 | 10 | 'other'>(() =>
-    initialTie.pointsToWin === 7 || initialTie.pointsToWin === 10 ? initialTie.pointsToWin : 'other');
-  const [customTarget, setCustomTarget] = useState(() => target === 'other' ? String(initialTie.pointsToWin) : '');
-  const [winBy, setWinBy] = useState<1 | 2>(initialTie.winBy === 1 ? 1 : 2);
-  const targetRef = useRef<React.ComponentRef<typeof TextInput>>(null);
-  const standalone = values.preset === 'single-tiebreak';
-  const customPoints = /^\d+$/.test(customTarget.trim()) ? Number(customTarget) : NaN;
-  const pointsToWin = target === 'other' ? customPoints : target;
-  const targetError = standalone && (!Number.isSafeInteger(pointsToWin) || pointsToWin < 1)
-    ? 'Enter a whole number greater than zero for the tie-break target.' : '';
-  const tieBreak: TieBreakOptions | undefined = standalone && !targetError ? { pointsToWin, winBy } : undefined;
+  const format = useFormatChoice(values.preset, event?.latest.format);
+  const { targetError, tieBreak, targetRef } = format;
   const [extra, setExtra] = useState(Boolean(event));
   const [notesOpen, setNotesOpen] = useState(false);
   const [attempted, setAttempted] = useState(false);
@@ -259,26 +316,7 @@ export function SetupForm({ players, event, preferredPlayerId, busy, onSave }: {
     </Card>
     <Card>
       <SectionTitle icon="court" title="Match format" />
-      <View style={{ gap: 7 }}>
-        {setupFormats.map(({ id, title, detail }) => <SetupOption key={id} testID={id} title={title} detail={detail}
-          selected={values.preset === id} disabled={busy} onPress={() => update('preset', id)} />)}
-      </View>
-      {standalone && <View style={{ gap: 12 }}>
-        <Choices<7 | 10 | 'other'> label="Points to win" columns={3} value={target} disabled={busy}
-          options={[{ value: 7, label: '7' }, { value: 10, label: '10' }, { value: 'other', label: 'Other' }]}
-          onChange={value => {
-            setTarget(value);
-            if (value === 'other') requestAnimationFrame(() => targetRef.current?.focus());
-          }} />
-        {target === 'other' && <Field inputRef={targetRef} numeric label="Custom points to win" testID="tie-break-target"
-          value={customTarget} placeholder="e.g. 5" onChange={setCustomTarget} />}
-        <Choices<1 | 2> label="Winning margin" columns={2} value={winBy} disabled={busy}
-          options={[{ value: 2, label: 'Two points clear' }, { value: 1, label: 'Sudden death' }]} onChange={setWinBy} />
-      </View>}
-      {targetError ? ((attempted || customTarget.length > 0) && <Notice error>{targetError}</Notice>) :
-        <View testID="match-format-summary" style={{ backgroundColor: c.bg, borderRadius: 10, paddingHorizontal: 11, paddingVertical: 8 }}>
-          <T small muted>{describeFormat(setupFormat(values.preset, event, tieBreak))}</T>
-        </View>}
+      <FormatOptions choice={format} attempted={attempted} busy={busy} onSelect={id => update('preset', id)} />
     </Card>
     <Card>
       <SectionTitle icon="sliders" title="Recording depth" />
@@ -290,10 +328,53 @@ export function SetupForm({ players, event, preferredPlayerId, busy, onSave }: {
   </Stack>;
 }
 
-export function StartMatchForm({ record, busy, onStart }: { record: MatchRecord; busy: boolean; onStart: (firstServer: Side) => void }) {
-  const [firstServer, setFirstServer] = useState<Side | null>(null);
+interface PreMatchProps {
+  record: UnstartedMatchRecord;
+  busy: boolean;
+  onEdit: (match: UnstartedMatchRecord, setting: PreMatchSetting) => void;
+}
+
+export function PreMatchSettings({ record, busy, onEdit, dark = false }: PreMatchProps & { dark?: boolean }) {
+  const c = useTheme();
+  const ink = dark ? c.courtInk : c.ink;
+  const muted = dark ? c.courtSub : c.sub;
+  const extras = activeExtras(record);
+  const prompts = record.mode === 'score' ? [] : [
+    record.mode === 'detailed' && extras.serveFaults && 'Serve faults',
+    extras.errorDirection && 'Unforced error type',
+    extras.rallyLength && 'Rally length',
+  ].filter(Boolean);
+  const rows = [
+    { kind: 'edit-format', icon: 'court', label: 'Match format', value: record.format.name },
+    { kind: 'edit-depth', icon: 'sliders', label: 'Recording depth', value: modeOptions.find(o => o.value === record.mode)!.label },
+  ] as const;
+  return <View style={{ borderRadius: 14, borderWidth: 1, borderColor: dark ? c.courtLine : c.line, backgroundColor: dark ? c.court : c.card }}>
+    {rows.map(({ kind, icon, label, value }, i) => {
+      const detail = kind === 'edit-depth' ? prompts.join(' · ') : '';
+      return <Button key={kind} quiet compact disabled={busy} testID={kind}
+        label={['Edit ' + label.toLowerCase(), value, detail].filter(Boolean).join(', ')}
+        onPress={() => onEdit(record, kind)}
+        style={{ paddingHorizontal: 10, paddingVertical: 8, borderWidth: 0, borderTopWidth: i === 0 ? 0 : 1, borderRadius: 0, borderColor: dark ? c.courtLine : c.line }}>
+        <Row style={{ flexWrap: 'nowrap', gap: 10 }}>
+          <Icon name={icon} size={17} color={dark ? c.lime : c.accent} />
+          <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+            <T small muted style={{ color: muted, fontSize: 12, lineHeight: 16 }}>{label}</T>
+            <T small bold style={{ color: ink }}>{value}</T>
+            {!!detail && <T small style={{ color: muted, fontSize: 12, lineHeight: 16 }}>{detail}</T>}
+          </View>
+          <Icon name="edit" size={15} color={muted} />
+        </Row>
+      </Button>;
+    })}
+  </View>;
+}
+
+export function StartMatchForm({ record, busy, onStart, firstServer, onSelect, onEdit }: PreMatchProps & {
+  firstServer: Side | undefined; onSelect: (server: Side) => void; onStart: (server: Side) => void;
+}) {
   const c = useTheme();
   return <Stack>
+    <PreMatchSettings record={record} busy={busy} onEdit={onEdit} />
     <Heading>Who serves first?</Heading>
     <View style={{ flexDirection: 'row', alignItems: 'stretch', gap: 8 }}>
       {([0, 1] as const).map(side => {
@@ -302,7 +383,7 @@ export function StartMatchForm({ record, busy, onStart }: { record: MatchRecord;
         const { backgroundColor, borderColor, ink } = playerBadgeColors(c, side);
         return <Button key={side} toggle selected={selected} disabled={busy} testID={`first-server-${side}`} label={player.name}
           style={{ flex: 1, minWidth: 0, backgroundColor, borderWidth: 2, borderColor: selected ? ink : borderColor }}
-          onPress={() => setFirstServer(side)}>
+          onPress={() => onSelect(side)}>
           <View style={{ alignItems: 'center', gap: 3 }}>
             <T bold style={{ color: ink, textAlign: 'center' }}>{player.name}</T>
             <T small style={{ color: ink }}>{side === 0 ? 'Your player' : 'Opponent'}</T>
@@ -310,8 +391,8 @@ export function StartMatchForm({ record, busy, onStart }: { record: MatchRecord;
         </Button>;
       })}
     </View>
-    <Button primary icon="record" testID="start-match" disabled={busy || firstServer === null}
-      onPress={() => { if (firstServer !== null) onStart(firstServer); }}>Start match</Button>
+    <Button primary icon="record" testID="start-match" disabled={busy || firstServer === undefined}
+      onPress={() => { if (firstServer !== undefined) onStart(firstServer); }}>Start match</Button>
   </Stack>;
 }
 

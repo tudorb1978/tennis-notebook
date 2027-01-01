@@ -1,3 +1,4 @@
+import type { Side } from '../domain/scoring.ts';
 import type { PointInput } from '../domain/points.ts';
 import type { PlayerPerformanceReport } from '../reports/playerPerformance.ts';
 import type { Backup, MatchRecord, PlayerProfile, StartedMatchRecord, UnstartedMatchRecord } from '../storage/model.ts';
@@ -9,6 +10,10 @@ import type { NotebookRepository, PreparedPDF } from './ports.ts';
 export type Screen = 'loading' | 'home' | 'setup' | 'match' | 'player-report';
 export type Tab = 'record' | 'history' | 'report';
 export type PointPanel = 'edit-point' | 'point-notes' | 'delete-point';
+export type PreMatchSetting = 'edit-format' | 'edit-depth';
+type PreMatchReview =
+  | { kind: 'open-unstarted-match'; match: UnstartedMatchRecord }
+  | { kind: 'start-match'; match: UnstartedMatchRecord; selectedServer?: Side };
 export type Panel =
   | { kind: 'return-conflict'; input: PointInput; issue: string }
   | { kind: 'backup-parts'; parts: Backup[] }
@@ -17,14 +22,14 @@ export type Panel =
   | { kind: 'finish' }
   | { kind: 'recording-mode' }
   | { kind: 'match-details' }
-  | { kind: 'match-notes'; fromMenu: boolean }
+  | { kind: 'match-notes' | PreMatchSetting; returnTo: PreMatchReview | null }
   | { kind: 'export-match-pdf'; hasInsights: boolean }
   | { kind: 'export-performance-pdf'; report: PlayerPerformanceReport }
   | { kind: 'pdf-ready'; pdf: PreparedPDF; title: string; description: string }
   | { kind: 'pick-event-for-match' }
   | { kind: 'pick-event-for-report' }
   | { kind: 'open-paused-match'; match: MatchRecord }
-  | { kind: 'open-unstarted-match' | 'start-match'; match: UnstartedMatchRecord }
+  | PreMatchReview
   | { kind: 'settings' }
   | { kind: 'observations' }
   | { kind: 'period'; periodId: string }

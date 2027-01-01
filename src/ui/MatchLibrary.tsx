@@ -6,6 +6,8 @@ import { resultLabel, resultParts } from '../reports/report.ts';
 import type { MatchGroup } from '../storage/matchGroups.ts';
 import type { StartedMatchRecord, UnstartedMatchRecord, PlayerProfile } from '../storage/model.ts';
 import { ScreenTitle, SectionTitle } from './ScreenTitle.tsx';
+import type { PreMatchSetting } from '../application/navigation.ts';
+import { PreMatchSettings } from './forms.tsx';
 import { Icon } from './Icon.tsx';
 import { Button, Card, Row, Stack, T, useContentWidth, useTheme } from './kit.tsx';
 
@@ -41,7 +43,7 @@ function libraryShortcut(groups: readonly Pick<MatchGroup, 'matches'>[], created
   return recent;
 }
 
-export function MatchLibrary({ groups, players, filter, search, setSearch, busy, available, incomplete, onFilter, onNewMatch, onAddToEvent, onPerformance, onOpenMatch, createdMatchId, onStart, onDetails, onNotes, before, after }: {
+export function MatchLibrary({ groups, players, filter, search, setSearch, busy, available, incomplete, onFilter, onNewMatch, onAddToEvent, onPerformance, onOpenMatch, createdMatchId, onStart, onDetails, onNotes, onEditSettings, before, after }: {
   before: React.ReactNode;
   after: React.ReactNode;
   groups: readonly MatchGroup[];
@@ -59,6 +61,7 @@ export function MatchLibrary({ groups, players, filter, search, setSearch, busy,
   createdMatchId: string | null;
   onStart: (match: UnstartedMatchRecord) => void;
   onDetails: (match: UnstartedMatchRecord) => void;
+  onEditSettings: (match: UnstartedMatchRecord, setting: PreMatchSetting) => void;
   onNotes: (match: UnstartedMatchRecord) => void;
   onOpenMatch: (id: string) => void;
 }) {
@@ -107,6 +110,7 @@ export function MatchLibrary({ groups, players, filter, search, setSearch, busy,
       </Row>
       <T bold style={{ color: c.courtInk, fontSize: 21, lineHeight: 26 }}>{ready.players[0].name} vs {ready.players[1].name}</T>
       {ready.group ? <T small style={{ color: c.courtSub }}>{ready.group}</T> : null}
+      <PreMatchSettings dark record={ready} busy={busy} onEdit={onEditSettings} />
       <Button compact icon="record" label="Start saved match" disabled={busy} onPress={() => onStart(ready)}
         style={{ backgroundColor: c.lime, borderColor: c.lime }}>Start match</Button>
       <Row style={{ flexWrap: 'nowrap' }}>

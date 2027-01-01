@@ -1,5 +1,5 @@
 import { Button, Heading, Notice, Stack, T } from './kit.tsx';
-import { StartMatchForm } from './forms.tsx';
+import { PreMatchSettings, StartMatchForm } from './forms.tsx';
 import { BackupPartNotice, BackupParts, BackupSettings } from './BackupSettings.tsx';
 import { DeletePlayerConfirmation, PlayerSettings, RenamePlayerForm } from './PlayerSettings.tsx';
 import type { NotebookController } from '../application/useNotebook.ts';
@@ -8,13 +8,13 @@ type DialogState = Pick<NotebookController,
   'panel' | 'players' | 'matches' | 'busy' | 'issues' | 'notice' | 'setNotice' | 'setError' | 'setPanel' |
   'exportBackup' | 'exportRecovery' | 'restore' | 'recheckLibrary' | 'exportPart' | 'renamePlayer' |
   'deletePlayer' | 'closePanel' | 'reportEventKey' | 'setReportEventKey' | 'events' | 'showSetup' |
-  'openMatch' | 'openMatchNotes' | 'showMatchDetails' | 'startMatch' | 'importBackup'>;
+  'openMatch' | 'openMatchNotes' | 'showMatchDetails' | 'editPreMatch' | 'startMatch' | 'importBackup'>;
 
 export function LibraryDialogs({ state }: { state: DialogState }) {
   const {
     panel, players, matches, busy, issues, notice, setNotice, setError, setPanel, exportBackup,
     exportRecovery, restore, recheckLibrary, exportPart, renamePlayer, deletePlayer, closePanel,
-    reportEventKey, setReportEventKey, events, showSetup, openMatch, openMatchNotes, showMatchDetails, startMatch,
+    reportEventKey, setReportEventKey, events, showSetup, openMatch, openMatchNotes, showMatchDetails, editPreMatch, startMatch,
     importBackup
   } = state;
   return <>
@@ -54,6 +54,7 @@ export function LibraryDialogs({ state }: { state: DialogState }) {
     {panel?.kind === 'open-unstarted-match' && <Stack>
       <Heading>Match not started</Heading>
       <T>{panel.match.players[0].name} vs {panel.match.players[1].name}</T>
+      <PreMatchSettings record={panel.match} busy={busy} onEdit={editPreMatch} />
       <Button primary icon="record" disabled={busy} onPress={() => setPanel({ kind: 'start-match', match: panel.match })}>Start match</Button>
       <Button icon="note" disabled={busy} onPress={() => openMatchNotes(panel.match)}>
         {panel.match.matchNotes?.trim() ? 'Edit match notes' : 'Add match notes'}
@@ -61,6 +62,7 @@ export function LibraryDialogs({ state }: { state: DialogState }) {
       <Button icon="sliders" disabled={busy} onPress={() => showMatchDetails(panel.match)}>Match details</Button>
     </Stack>}
     {panel?.kind === 'start-match' && <StartMatchForm record={panel.match} busy={busy}
+      onEdit={editPreMatch} firstServer={panel.selectedServer} onSelect={selectedServer => setPanel({ ...panel, selectedServer })}
       onStart={firstServer => void startMatch(panel.match, firstServer)} />}
     {panel?.kind === 'import' && <Stack>
       <Heading>Restore backup</Heading>
