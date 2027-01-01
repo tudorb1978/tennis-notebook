@@ -1,5 +1,6 @@
 import { View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { finalHitter } from '../domain/pointDecision.ts';
 import type { ShotEnding } from '../domain/pointDecision.ts';
 import type { Side } from '../domain/scoring.ts';
 import { endingNames, strokeNames } from '../reports/report.ts';
@@ -13,7 +14,8 @@ type MoreShotStroke = 'volley' | 'overhead' | 'other' | 'unknown' | 'serve';
 
 const quickStrokes: readonly QuickShotStroke[] = ['forehand', 'backhand'];
 
-export function LastShotCard({ name, side, busy, onShot, onMore, tight }: {
+export function LastShotCard({ name, side, winner, busy, onShot, onMore, tight }: {
+  winner: Side;
   tight: boolean;
   name: string;
   side: Side;
@@ -32,7 +34,7 @@ export function LastShotCard({ name, side, busy, onShot, onMore, tight }: {
       <PlayerBadge side={side} numberOfLines={tight ? 1 : 2}>{name}</PlayerBadge>
       <View style={{ height: 2, flex: 1, borderRadius: 1, backgroundColor: player.backgroundColor }} />
     </Row>
-    {outcomeOrder.map(ending => {
+    {outcomeOrder.filter(ending => finalHitter(winner, ending) === side).map(ending => {
       const { backgroundColor, ink, icon } = shotOutcome(ending);
       const buttonStyle = { flex: 1, minWidth: 0, minHeight: compact ? 48 : 52, borderRadius: 10,
         paddingHorizontal: 1, paddingVertical: 4, backgroundColor, borderColor: backgroundColor };

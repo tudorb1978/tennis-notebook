@@ -4,7 +4,7 @@ import type { ErrorDirection, RecordingExtras } from '../domain/pointDetails.ts'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { previewEdit } from '../domain/history.ts';
 import type { EditImpact, MatchEvent } from '../domain/history.ts';
-import { canChooseServe, decidePoint } from '../domain/pointDecision.ts';
+import { canChooseServe, decidePoint, finalHitter } from '../domain/pointDecision.ts';
 import { clearReturn, emptyObservations, pointWinner } from '../domain/points.ts';
 import type { PointInput, PointObservations, Stroke } from '../domain/points.ts';
 import { activeProjection, matchSummary } from '../storage/validateHistory.ts';
@@ -227,8 +227,8 @@ export function useNotebook(dependencies: NotebookDependencies) {
       });
       return;
     }
-    if (strokeMenuOpen && endingDraft) {
-      void selectPointDetail(null);
+    if (strokeMenuOpen && selectedWinner !== undefined) {
+      void selectPointDetail({ winner: selectedWinner });
       return;
     }
     if (screen === 'home') setCurrent(null);
@@ -275,7 +275,13 @@ export function useNotebook(dependencies: NotebookDependencies) {
   const scheduledServer = projection?.score.current?.server;
   const pointServer = !serverCheck && record && scheduledServer !== undefined
     ? currentServer(record, scheduledServer) : undefined;
-  const endingDraft = record?.draft.pending && !('winner' in record.draft.pending) ? record.draft.pending : null;
+  const pending = record?.draft.pending;
+  const endingDraft = pending && 'actor' in pending ? pending : null;
+  // More shot types temporarily replaces the winner draft with a specific outcome.
+  // Derive the same winner on reload and when the menu is dismissed.
+  const selectedWinner = endingDraft
+    ? pointWinner({ type: 'ending', ...endingDraft, stroke: 'unknown' })
+    : pending && 'winner' in pending ? pending.winner : undefined;
   const strokeMenuOpen = screen === 'match' && tab === 'record' && projection?.score.status === 'in-progress'
     && !serverCheck && endingDraft !== null && panel === null && !guideOpen;
   const allowServeStroke = !!record && !!endingDraft && pointServer !== undefined &&
@@ -440,7 +446,10 @@ export function useNotebook(dependencies: NotebookDependencies) {
     finishMatchEditor(saved); setNotice('Match notes saved.');
   });
   const changeRecordingMode = (mode: RecordingMode, extras: RecordingExtras) =>
-    mutate(m => ({ ...m, mode, ...updateExtras(extras, m.skippedExtras) }), () => setPanel(null));
+    mutate(m => ({
+      ...m, mode, ...updateExtras(extras, m.skippedExtras),
+      draft: mode === 'score' ? { ...m.draft, pending: null } : m.draft,
+    }), () => setPanel(null));
   const correctScore = (correction: ScoreCorrection, reason: string) => {
     if (!record) return;
     return addEvent({ id: dependencies.createId(), type: 'correction', correction, reason },
@@ -456,10 +465,16 @@ export function useNotebook(dependencies: NotebookDependencies) {
       () => { setPanel(null); setNotice('Point deleted. Tap Undo to restore it.'); }, true);
   };
   const recordShot = (actor: Side, ending: 'winner' | 'unforced-error' | 'forced-error', stroke: Stroke) => {
-    if (record) return savePoint({ type: 'ending', actor, ending, stroke, observations: record.draft.observations }, `${actor}:${ending}:${stroke}`);
+    if (!record || selectedWinner === undefined || actor !== finalHitter(selectedWinner, ending)) return;
+    return savePoint({ type: 'ending', actor, ending, stroke, observations: record.draft.observations }, `${actor}:${ending}:${stroke}`);
   };
-  const choosePointWinner = (winner: Side) => {
+  const saveWinnerOnly = (winner: Side) => {
     if (record) return savePoint({ type: 'winner-only', winner, observations: record.draft.observations }, `winner:${winner}`);
+  };
+  const choosePointWinner = (winner: Side) => record?.mode === 'score'
+    ? saveWinnerOnly(winner) : selectPointDetail({ winner });
+  const skipLastShot = () => {
+    if (selectedWinner !== undefined) return saveWinnerOnly(selectedWinner);
   };
   const recordReturnEnding = (ending: ReturnEnding, stroke: ReturnStroke) => {
     if (record && pointServer !== undefined) return savePoint(returnEndingInput(record.draft.observations, pointServer, ending, stroke));
@@ -479,7 +494,7 @@ export function useNotebook(dependencies: NotebookDependencies) {
     pauseMatch: () => addLifecycle({ type: 'suspend' }), resumeMatch: () => addLifecycle({ type: 'resume' }),
     reloadSavedRecords, retrySave, showMatchDetails, saveMatchDetails, deleteMatch, saveMatchNotes,
     changeRecordingMode, finishDetails, correctScore, finishMatch, deleteSelectedPoint,
-    choosePointWinner, recordShot,
+    choosePointWinner, selectedWinner, skipLastShot, recordShot,
     ...reportActions(dependencies.files, record, run, setPanel),
     ...backupActions({ dependencies, repo: () => repository.current!, panel, issues, run, setPanel, setIssues, setNotice,
       refreshPlayerRecords, returnHome: () => setScreen('home') }),

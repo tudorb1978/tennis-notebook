@@ -108,7 +108,7 @@ export function ServeRecordingCard({ step, names, server, trackFaults, observati
           {trackFaults ? 'Serve unknown' : 'Not sure'}
         </Button>
         <Button compact icon="arrow" testID="skip-to-last-shot" style={{ flex: 1 }} disabled={busy} onPress={onSkipToLastShot}>
-          Skip to last shot
+          Skip to winner
         </Button>
       </View>
     </Card>

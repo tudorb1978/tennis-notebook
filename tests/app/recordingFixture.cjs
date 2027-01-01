@@ -17,7 +17,7 @@ module.exports = function recordingFixture(getPage) {
       const question=getPage().getByTestId(`service-step-${name}`);
       if(name===step)await expect(question).toBeVisible();else await expect(question).toHaveCount(0);
     }
-    const stage=step==='point-ending'?'Last shot, step 3 of 3':step==='return-result'?'Return, step 2 of 3':'Serve, step 1 of 3';
+    const stage=step==='point-ending'?'Winner, step 3 of 4':step==='return-result'?'Return, step 2 of 4':'Serve, step 1 of 4';
     const progress=getPage().getByTestId('point-progress');
     await expect(progress).toBeVisible();
     await expect(progress.getByTestId('current-stage')).toHaveAttribute('aria-label',stage+', current');
@@ -34,9 +34,7 @@ module.exports = function recordingFixture(getPage) {
     await expect(getPage().locator('[data-testid^="missed-"]')).toHaveCount(step==='return-result'?9:0);
     await expect(getPage().locator('[data-testid^="return-winner-"]')).toHaveCount(step==='return-result'?3:0);
     await expect(getPage().locator('[data-testid^="return-in-"]')).toHaveCount(step==='return-result'?3:0);
-    if(step!=='point-ending'){
-      await expect(getPage().locator('[data-testid^="ending-section-"]')).toHaveCount(0);
-    }
+    await expect(getPage().locator('[data-testid^="ending-section-"]')).toHaveCount(0);
   };
   const openStart=async(opponent)=>{
     await getPage().getByRole('button',{name:`Alex vs ${opponent}, Not started`,exact:true}).click();

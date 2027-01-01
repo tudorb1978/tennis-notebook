@@ -125,6 +125,7 @@ fs.mkdirSync(output, { recursive: true });
     await expect(page.getByTestId('service-step-second-serve')).toBeVisible();
     await page.getByTestId('second-in').click();
     await page.getByTestId('return-in-backhand').click();
+    await page.getByTestId('point-winner-0').click();
     await idle();
     for (const size of sizes) {
       await resize(size);

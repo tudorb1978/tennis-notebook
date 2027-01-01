@@ -76,6 +76,7 @@ const { expect } = require(pw + '/test');
     await tap('return-in-forehand');
     await serviceQuestion('point-ending');
     await expect(id('point-winner-1')).toBeInViewport({ ratio: 1 });
+    await tap('point-winner-0');
     await capture('shots');
     await tap('shot-0-winner-forehand');
     await points('30', '0');

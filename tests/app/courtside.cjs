@@ -73,6 +73,7 @@ const { expect } = require(pw + '/test');
     await capture('return');
     await checkTargets('[data-testid^="missed-"],[data-testid^="return-winner-"],[data-testid^="return-in-"],[data-testid="skip-service-detail"]', 16);
     await tap('return-in-forehand');
+    await tap('point-winner-0');
     const normal = await id('shot-1-forced-error-backhand').boundingBox();
     await tap('shot-0-winner-backhand');
     await points('15', '0');
@@ -96,23 +97,24 @@ const { expect } = require(pw + '/test');
     await expect(id('point-stakes-1')).toHaveAccessibleName(opponent + ' · Match point · Break point');
     await tap('first-in');
     await tap('return-in-backhand');
+    await tap('point-winner-0');
     const target = id('shot-1-forced-error-backhand');
     await expect(target).toBeVisible();
     expect((await target.boundingBox()).y).toEqual(normal.y);
     for (const [width, height] of [[360, 740], [360, 800], [390, 844], [412, 915]]) {
       await page.setViewportSize({ width, height });
       await capture(String(height));
-      await checkTargets('[data-testid^="shot-"],[data-testid^="more-shots-"],[data-testid^="point-winner-"]', 20);
+      await checkTargets('[data-testid^="shot-"],[data-testid^="more-shots-"],[data-testid="skip-last-shot"]', 10);
       await expect(id('match-clock')).toBeInViewport();
       await expect(id('point-stakes-1')).toBeInViewport();
     }
-    console.log('PASS Both players’ shot buttons and score-only fallbacks fit at phone sizes under pressure with long names');
+    console.log('PASS Filtered shot buttons and the skip action fit at phone sizes under pressure with long names');
 
     // A short screen needs scrolling. Keep every action wide enough to tap and
     // distinguish the repeated stroke buttons without relying on their colours.
     await page.setViewportSize({ width: 320, height: 640 });
-    const shots = page.locator('[data-testid^="shot-"],[data-testid^="more-shots-"],[data-testid^="point-winner-"]');
-    await expect(shots).toHaveCount(20);
+    const shots = page.locator('[data-testid^="shot-"],[data-testid^="more-shots-"],[data-testid="skip-last-shot"]');
+    await expect(shots).toHaveCount(10);
     await expect.poll(() => shots.evaluateAll(nodes => nodes.map(node => {
       const { left, right, width, height } = node.getBoundingClientRect();
       if (left < 0 || right > window.innerWidth || width < 48 || height < 48) return node.dataset.testid;
@@ -122,7 +124,7 @@ const { expect } = require(pw + '/test');
       return node.getAttribute('aria-label');
     }));
     expect(names.every(Boolean)).toBe(true);
-    expect(new Set(names).size).toBe(20);
+    expect(new Set(names).size).toBe(10);
     await expect(target).toHaveAccessibleName(opponent + ' Forced error Backhand');
     await tap('shot-1-forced-error-backhand');
     await points('0', '0');
