@@ -115,7 +115,7 @@ function Main() {
         : screen === 'home' ? <Button icon="settings" compact style={{ paddingHorizontal: 12, borderRadius: 16 }} disabled={!available} onPress={() => openPanel('settings')}>Settings</Button>
         : screen === 'match' && record && <Row style={{ flex: 1, minWidth: 0, justifyContent: 'flex-end', gap: narrowHeader ? 3 : 6, flexWrap: 'nowrap' }}>
           {showRecordingNotes && <ObservationButton state={state} />}
-          {showRecordingNotes && <Button compact icon="note" label="Match notes" onPress={() => openMatchNotes(record)} style={{ paddingHorizontal: 7 }}>{narrowHeader ? '' : 'Match notes'}</Button>}
+          {showRecordingNotes && <Button quiet compact icon="note" label="Match notes" onPress={() => openMatchNotes(record)}>{narrowHeader ? '' : 'Match notes'}</Button>}
           <Button quiet compact icon="sliders" label="Match details" onPress={() => openPanel('match-details')}>{narrowHeader ? '' : 'Details'}</Button>
         </Row>}
     </View>
